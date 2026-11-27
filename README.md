@@ -8,12 +8,14 @@ Goals:
 - build a first thermal model in a day,
 - solve a one-orbit transient in seconds,
 - trust the results: every physical feature is checked against an analytic
-  case, a reference solution or a physical experiment (see `VALIDATION.md`).
+  case, published data or an independent open-source solver (see
+  `VALIDATION.md`).
 
 > Status: **Phase 0 complete**, not yet released. Steady-state (Newton) and
 > transient (backward Euler) solvers, validated against seven analytic cases
-> (`VALIDATION.md`). Next: orbital loads, YAML input, a physical validation
-> experiment and a first release on PyPI.
+> (`VALIDATION.md`). Next: time-varying and orbital loads, comparison with
+> published data and an open-source finite-element reference, YAML input and a
+> first release on PyPI.
 
 ## Quick look
 
@@ -59,7 +61,7 @@ tests/                 pytest suite, incl. analytic validation cases
 examples/              runnable example models
 docs/notes/            theory notes: thermal networks, steady state, transient
 scripts/               maintenance scripts (fills VALIDATION.md)
-experiments/           physical validation experiment (Phase 1)
+experiments/           test data for model correlation (synthetic for now, D-012)
 DECISIONS.md           design decisions log
 VALIDATION.md          validation cases and results
 ```

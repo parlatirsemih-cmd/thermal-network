@@ -1,5 +1,7 @@
 # Experiments
 
-Physical validation experiment (Phase 1): heated aluminium plate with 4–6
-temperature sensors. Design notes, acquisition code and cleaned data will live
-here. Raw logs go in `*/raw/` and are not committed.
+Test data for model correlation. No physical experiment is planned at present
+(see DECISIONS.md D-012); the first data set will be synthetic: results of an
+open-source finite-element reference model with a known parameter error and
+added sensor noise, clearly labelled as such. Raw files go in `*/raw/` and are
+not committed.

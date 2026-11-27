@@ -267,3 +267,38 @@ closer and increases $\mathbf C/\Delta t$, which makes each step more linear.
 
 **Not done.** Adaptive steps or automatic step halving on non-convergence;
 time-varying loads.
+
+---
+
+## D-012 Validation without a physical experiment — accepted
+
+**Decision.** Beyond the analytic cases, Phase 1 and 2 validation uses:
+
+1. analytic cases for time-varying loads (e.g. a single node under a
+   sinusoidal load, eclipse duration versus beta angle);
+2. published reference data from the open literature, e.g. NASA technical
+   reports on orbital heat loads on flat plates (R-01);
+3. reference solutions from an open-source finite-element code, candidate
+   Elmer FEM (R-02);
+4. for model correlation, synthetic test data: R-02 results with a known
+   parameter error (e.g. a contact conductance) and added sensor noise,
+   always labelled as synthetic (S-01).
+
+The planned bench experiment (heated plate with 4–6 sensors) and the
+comparison with an earlier undergraduate FORTRAN model are dropped for now.
+
+**Alternatives.** A physical bench test; a commercial finite-element code;
+the earlier FORTRAN model.
+
+**Rationale.** No lab space or budget is available for a bench test, and no
+data of the earlier model is left. A commercial code is not installed, its
+student licences may restrict publishing results, and readers could not
+reproduce the reference. With open literature and open-source tools every
+reference can be rerun by anyone. For correlation, synthetic data with a known
+error is a stricter test than a measurement: the right answer is known, so we
+can check that the method finds it.
+
+**Risk.** Synthetic data contain no real-world effects (variable contact
+resistance, sensor placement and self-heating, convection in a lab). If a test
+setup becomes available, add a physical experiment (E-01) and compare.
+

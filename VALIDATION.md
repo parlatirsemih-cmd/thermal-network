@@ -34,14 +34,17 @@ halvings of the time step, and "Error" is their largest deviation from 1.
 Pre-check of the expected backward-Euler error for V-04 from
 $\frac{\Delta t}{2e\tau}\Delta T$: 0.018 K, well inside the 0.05 K tolerance.
 
-## Reference solutions
+## Reference data and solutions
+
+No physical experiment is planned at present; see DECISIONS.md D-012.
 
 | ID | Case | Reference | Status |
 |---|---|---|---|
-| R-01 | CubeSat model | Own FORTRAN nodal code (undergraduate) | Phase 1 |
+| R-01 | Orbital heat loads on flat plates (solar, albedo, Earth IR) | Published data from the open literature (e.g. NASA technical reports) | Phase 1, planned |
+| R-02 | Conduction and radiation in a small box or plate | Open-source finite-element code (candidate: Elmer FEM) | Phase 1, planned |
 
-## Physical experiment
+## Synthetic test data
 
 | ID | Case | Status |
 |---|---|---|
-| E-01 | Heated Al plate, 4–6 sensors | Phase 1 |
+| S-01 | Correlation test: R-02 results with a known parameter error and sensor noise, clearly labelled as synthetic | Phase 2, planned |
