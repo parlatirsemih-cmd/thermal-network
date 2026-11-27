@@ -106,9 +106,23 @@ guess, solves the resulting *linear* conduction problem with the assembly rule
 of 2.2, and repeats.
 
 Geometrically this is a **secant**: a straight line through two points of the
-$T^4$ curve. Picard is simple and robust, but it converges **linearly**: each
-iteration reduces the error by roughly a constant factor. If that factor is
-close to 1, it takes many iterations.
+$T^4$ curve. Picard is simple, but it converges at best **linearly** (each
+iteration reduces the error by roughly a constant factor), and only if that
+factor is smaller than 1 in magnitude. For radiation driven by a heat load it
+often is not.
+
+Take a node whose load $q$ leaves only by radiation to a much colder sink, like
+the radiator of chapter 1. The Picard update is then roughly
+$T_\mathrm{new} \approx q / (\sigma R T_\mathrm{old}^3)$, whose slope at the
+solution is $-3$: every iteration multiplies the error by about $-3$. Undamped
+Picard therefore diverges on the worked example of chapter 1 even when started
+within 1 K of the solution, with the guess jumping back and forth further each
+time.
+
+The fix is **under-relaxation**: move only a fraction $\omega$ of the way to
+the new Picard value, $T \leftarrow T + \omega (T_\mathrm{new} - T)$. The
+error factor becomes $1 - 4\omega$, so here $\omega$ must be below 0.5. The
+right $\omega$ depends on the problem, and a safe choice is often a slow one.
 
 ### Newton's method: the tangent
 
@@ -178,9 +192,19 @@ overshoot can also push a node to a negative, unphysical temperature.
 Standard protections, from simplest to most elaborate:
 
 - **A good initial guess**: e.g. the initial temperatures of the model, or the
-  result of a few Picard iterations.
-- **Damping**: take only a fraction of the step, or limit the change per
-  iteration (for example to 50 K).
+  solution of a similar case.
+- **Step limits (damping)**: limit how much each node may change in one
+  iteration, for example to at most a factor of 2 up or down. A relative limit
+  suits radiation: the range over which the tangent of $T^4$ can be trusted
+  grows with $T$, and the lower limit keeps every temperature above 0 K.
+  Limit each node separately. Scaling the whole step by one factor
+  keeps the Newton direction, which sounds better, but one meaningless
+  component can then freeze every other node: a very cold node next to a hot
+  one has an almost zero slope $4\sigma R T^3$, Newton prescribes it an enormous
+  step, and the common factor shrinks to almost nothing. In a two-node example
+  of exactly this kind, scaling the whole step converged from 4 of 16 starting
+  guesses; per-node limits converged from all 16. Near the solution the limits
+  are inactive, so Newton's fast convergence is kept.
 - **Line search**: shorten the step until the residual $\lVert\mathbf F\rVert$
   actually decreases.
 
@@ -241,7 +265,7 @@ That is the real trade-off between the two methods:
 | Matrix per iteration | Symmetric positive definite | Non-symmetric |
 | Cost per iteration | Lower | Higher |
 | Iterations | Many (linear convergence) | Few (quadratic convergence) |
-| Far from the solution | Robust | Needs damping or a good guess |
+| Far from the solution | Often diverges unless under-relaxed | Needs step limits or a good guess |
 
 **What this means for a small model.** For up to a few hundred nodes, a dense
 LU solve (`numpy.linalg.solve`) takes microseconds to milliseconds; symmetry

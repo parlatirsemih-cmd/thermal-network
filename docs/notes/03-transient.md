@@ -236,7 +236,7 @@ Modern tools also use sparse direct solvers.
 |---|---|---|
 | Conduction only, steady | One linear solve | $\mathbf F$ is linear |
 | Radiation, steady, reasonable guess | Newton | Quadratic convergence |
-| Radiation, steady, poor or extreme guess | Damped Newton, or a few Picard steps first | Avoids overshoot on the $T^4$ curve |
+| Radiation, steady, poor or extreme guess | Newton with per-node step limits | Avoids overshoot on the $T^4$ curve |
 | Transient, low stiffness | Explicit, or adaptive `RK45` | Simple; small steps anyway |
 | Transient, stiff model | Backward Euler, BDF or Radau | No stability limit |
 | Very small, unimportant capacity | Arithmetic node ($C = 0$) | Removes stiffness at the source |
