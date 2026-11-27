@@ -20,6 +20,7 @@ def test_hand_calculated_mixed_case() -> None:
     assert Q[1] == pytest.approx(5.9895, abs=1e-4)
     assert Q[2] == pytest.approx(4.0105, abs=1e-4)
 
+
 def test_link_orientation_does_not_matter() -> None:
     """A link defined as (a, b) or as (b, a) is the same physical link."""
     reverse = Model()
@@ -33,6 +34,7 @@ def test_link_orientation_does_not_matter() -> None:
     np.testing.assert_allclose(
         net_heat(reverse, T), net_heat(make_mixed_model(), T), rtol=0, atol=1e-12
     )
+
 
 @pytest.mark.parametrize("seed", range(5))
 def test_sum_equals_total_load_for_any_temperatures(seed: int) -> None:
