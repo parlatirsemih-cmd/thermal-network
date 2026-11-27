@@ -1,6 +1,6 @@
 """Steady-state and transient solvers.
 
-Energy balance for diffusion node i (see docs/physics.md):
+Energy balance for diffusion node i (see docs/notes/01-thermal-networks.md):
 
     C_i dT_i/dt = q_i + sum_j G_ij (T_j - T_i) + sigma sum_j R_ij (T_j^4 - T_i^4)
 

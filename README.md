@@ -28,6 +28,15 @@ m.add_radiative_link("radiator", "space", R=0.01)  # m^2 (eps*A*F)
 T = solve_steady(m)  # kelvin, in node insertion order
 ```
 
+## Learn the theory
+
+New to thermal networks, or want to know why the solver is built the way it
+is? Start with the notes in `docs/notes/`:
+
+1. [Thermal networks: the idea](docs/notes/01-thermal-networks.md)
+2. [Steady state: solving for equilibrium](docs/notes/02-steady-state.md)
+3. [Transient: following temperatures in time](docs/notes/03-transient.md)
+
 ## Development
 
 ```bash
@@ -44,7 +53,7 @@ Units are SI everywhere; temperatures are kelvin internally.
 src/thermal_network/   package
 tests/                 pytest suite, incl. analytic validation cases
 examples/              runnable example models
-docs/                  physics notes (MkDocs later)
+docs/notes/            theory notes: thermal networks, steady state, transient
 experiments/           physical validation experiment (Phase 1)
 DECISIONS.md           design decisions log
 VALIDATION.md          validation cases and results
