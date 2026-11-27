@@ -27,9 +27,9 @@ one question over and over:
 The exact answer comes from the **heat equation**, a partial differential
 equation for the temperature field $T(x, y, z, t)$ inside every solid:
 
-$$
+```math
 \rho c_p \frac{\partial T}{\partial t} = \nabla \cdot (k \nabla T) + \dot q
-$$
+```
 
 where $\rho$ is density, $c_p$ specific heat, $k$ thermal conductivity and
 $\dot q$ internal heat generation per volume. Solving this in full 3D, for a
@@ -52,9 +52,9 @@ Why is that allowed? Because heat spreads quickly through a piece of material
 that is small, thin or highly conductive, compared with how fast heat enters or
 leaves it through its surface. The **Biot number** measures this:
 
-$$
+```math
 \mathrm{Bi} = \frac{h L_c}{k}
-$$
+```
 
 with $h$ the heat transfer coefficient at the surface, $L_c$ a characteristic
 length (volume divided by surface area) and $k$ the conductivity. If
@@ -71,16 +71,16 @@ with a limit) and where temperatures actually differ.
 
 Each node can store thermal energy. Its **heat capacity** is
 
-$$
+```math
 C = m\, c_p \qquad [\mathrm{J/K}]
-$$
+```
 
 the energy needed to raise the node's temperature by one kelvin. A node with
 large $C$ (a thick aluminium plate) changes temperature slowly; a node with
 small $C$ (a thin film, a small chip) reacts almost instantly.
 
 *Example (illustrative numbers):* a 0.1 kg aluminium plate with
-$c_p \approx 900\ \mathrm{J/(kg\,K)}$ has $C \approx 90\ \mathrm{J/K}$.
+$c_p \approx 900\ \mathrm{J/(kg{\cdot}K)}$ has $C \approx 90\ \mathrm{J/K}$.
 Supplying 9 W for 10 s, with no losses, warms it by 1 K. Always take $c_p$ for
 your actual alloy from a datasheet or a reference table (e.g. Incropera,
 Appendix A); it also varies with temperature.
@@ -90,18 +90,18 @@ Appendix A); it also varies with temperature.
 Heat flows through solids from hot to cold. **Fourier's law** for a slab of
 cross-section $A$ and length $L$ gives the heat flow
 
-$$
+```math
 Q = \frac{k A}{L}\,(T_a - T_b) = G\,(T_a - T_b)
 \qquad
 G = \frac{k A}{L} \quad [\mathrm{W/K}]
-$$
+```
 
 $G$ is the **conductance** of the link: how many watts flow per kelvin of
 temperature difference. Its inverse $R_\mathrm{th} = 1/G$ is the **thermal
 resistance**.
 
 *Example:* two nodes on an aluminium strip 100 mm wide and 2 mm thick, with
-node centres 50 mm apart. With an illustrative $k = 150\ \mathrm{W/(m\,K)}$
+node centres 50 mm apart. With an illustrative $k = 150\ \mathrm{W/(m{\cdot}K)}$
 (aluminium alloys span roughly 100–240 W/(m·K); check yours),
 $G = 150 \times (0.1 \times 0.002) / 0.05 = 0.6\ \mathrm{W/K}$.
 
@@ -134,7 +134,7 @@ flow. That makes it easy to solve.
 
 Every surface emits thermal radiation. A perfect emitter (a *black body*)
 emits $\sigma T^4$ per unit area, where
-$\sigma = 5.670374419 \times 10^{-8}\ \mathrm{W\,m^{-2}\,K^{-4}}$ is the
+$\sigma = 5.670374419 \times 10^{-8}\ \mathrm{W{\cdot}m^{-2}{\cdot}K^{-4}}$ is the
 Stefan–Boltzmann constant. At 300 K that is about 459 W/m². Real surfaces emit
 a fraction $\varepsilon$ of that; $\varepsilon$ is the **emissivity**
 (between 0 and 1; white paint is high, polished metal is low).
@@ -153,9 +153,9 @@ The net radiative exchange between two surfaces $a$ and $b$ depends on:
 In these notes all of that is collected into one number per link, the
 **radiative exchange factor** $R_{ab}$ [m²]:
 
-$$
+```math
 Q_{a \to b} = \sigma\, R_{ab}\,\left(T_a^4 - T_b^4\right)
-$$
+```
 
 Common cases, for gray, diffuse surfaces (Incropera, radiation exchange
 between surfaces):
@@ -174,9 +174,9 @@ the numerical methods in chapters 2 and 3.
 A useful trick: near a temperature $T$, a radiation link behaves *like* a
 conduction link with conductance
 
-$$
+```math
 G_\mathrm{rad} \approx 4 \sigma R\, T^3
-$$
+```
 
 (the derivative of $\sigma R T^4$). For $R = 0.0085\ \mathrm{m^2}$
 ($\varepsilon = 0.85$, $A = 0.01\ \mathrm{m^2}$) at 300 K this is about
@@ -208,21 +208,21 @@ Now put it together. For each non-boundary node $i$ (we call these
 
 > rate of energy stored = heat generated + heat flowing in from all neighbours
 
-$$
+```math
 C_i \frac{dT_i}{dt}
 = q_i
 + \sum_j G_{ij}\,(T_j - T_i)
 + \sigma \sum_j R_{ij}\,\left(T_j^4 - T_i^4\right)
-$$
+```
 
 Each term flows *into* node $i$ when the neighbour $j$ is hotter. This is
 Kirchhoff's current law with a capacitor at every node. We write the
 right-hand side as $F_i(\mathbf T)$, the **net heat into node $i$**, so the
 whole model is
 
-$$
+```math
 \mathbf C\,\frac{d\mathbf T}{dt} = \mathbf F(\mathbf T)
-$$
+```
 
 That is all a thermal network is: a set of coupled ordinary differential
 equations (ODEs), one per node. (In the `thermal-network` package,
@@ -251,18 +251,18 @@ At steady state nothing changes, so all 10 W must flow from the heater to the
 radiator, and then from the radiator to space. The heat goes through the two
 links in series. Start at the end that is known:
 
-$$
+```math
 10 = \sigma \times 0.01 \times \left(T_\mathrm{rad}^4 - 3^4\right)
 \;\Rightarrow\;
 T_\mathrm{rad} = \left(\frac{10}{\sigma \times 0.01} + 81\right)^{1/4}
 \approx 364.4\ \mathrm{K}
-$$
+```
 
-$$
+```math
 10 = 1 \times (T_\mathrm{heater} - T_\mathrm{rad})
 \;\Rightarrow\;
 T_\mathrm{heater} \approx 374.4\ \mathrm{K}
-$$
+```
 
 This is validation case V-03 in `VALIDATION.md`. It only works by hand because
 the network is a simple chain. As soon as there are loops (node A connects to

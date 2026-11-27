@@ -8,12 +8,12 @@
 At **steady state** nothing changes in time: $dT_i/dt = 0$ for every node.
 The energy balance of chapter 1 becomes
 
-$$
+```math
 \mathbf F(\mathbf T) = \mathbf 0
 \qquad\text{i.e.}\qquad
 q_i + \sum_j G_{ij}(T_j - T_i) + \sigma\sum_j R_{ij}(T_j^4 - T_i^4) = 0
 \quad\text{for every diffusion node } i.
-$$
+```
 
 Heat capacities have dropped out: at equilibrium it does not matter how much
 energy a node *can* store.
@@ -47,7 +47,7 @@ Balance at n2: $G_{12}(T_1 - T_2) + G_{23}(T_3 - T_2) = 0$.
 
 Move the known boundary temperature $T_3$ to the right-hand side:
 
-$$
+```math
 \underbrace{\begin{bmatrix}
 G_{12} & -G_{12} \\
 -G_{12} & G_{12} + G_{23}
@@ -55,7 +55,7 @@ G_{12} & -G_{12} \\
 \begin{bmatrix} T_1 \\ T_2 \end{bmatrix}
 =
 \underbrace{\begin{bmatrix} q \\ G_{23} T_3 \end{bmatrix}}_{\mathbf b}
-$$
+```
 
 $\mathbf K$ is the **conductance matrix**. You can build it for any network by
 a simple rule, for every link between $i$ and $j$:
@@ -68,7 +68,7 @@ One call to a linear solver gives the answer. The rule is the same
 "assembly" idea as in finite element codes.
 
 **Why a boundary node is required.** Without $T_3$, every row of $\mathbf K$
-sums to zero, so $\mathbf K\,[1, 1, \dots]^\top = \mathbf 0$: adding the same
+sums to zero, so $\mathbf K [1, 1, \dots]^\top = \mathbf 0$: adding the same
 constant to all temperatures changes nothing. The matrix is singular and the
 solution is not unique. Physically: if heat cannot leave, the absolute
 temperature level is undefined (and with any heat input there is no steady
@@ -90,15 +90,15 @@ The methods differ only in *how* they linearise the $T^4$ terms.
 
 Factorise the radiation term exactly:
 
-$$
+```math
 T_j^4 - T_i^4 = (T_j + T_i)(T_j^2 + T_i^2)\,(T_j - T_i)
-$$
+```
 
 so a radiation link looks like a conduction link with conductance
 
-$$
+```math
 G^\mathrm{sec}_{ij} = \sigma R_{ij}\,(T_i + T_j)(T_i^2 + T_j^2).
-$$
+```
 
 This is the **radiation heat transfer coefficient** $h_r$ from Incropera,
 multiplied by area. Picard iteration evaluates $G^\mathrm{sec}$ at the current
@@ -115,23 +115,23 @@ close to 1, it takes many iterations.
 Newton instead uses the **tangent** of $\mathbf F$ at the current guess. For
 one unknown it is the familiar formula:
 
-$$
+```math
 T^{(n+1)} = T^{(n)} - \frac{F(T^{(n)})}{F'(T^{(n)})}
-$$
+```
 
 For many unknowns, $F'$ becomes the **Jacobian matrix**
 
-$$
+```math
 J_{ik} = \frac{\partial F_i}{\partial T_k} \qquad [\mathrm{W/K}]
-$$
+```
 
 and each iteration solves a linear system:
 
-$$
+```math
 \mathbf J(\mathbf T^{(n)})\,\Delta\mathbf T = -\mathbf F(\mathbf T^{(n)}),
 \qquad
 \mathbf T^{(n+1)} = \mathbf T^{(n)} + \Delta\mathbf T.
-$$
+```
 
 Near the solution Newton converges **quadratically**: the number of correct
 digits roughly doubles every iteration. A well-posed thermal model typically
@@ -181,7 +181,7 @@ Standard protections, from simplest to most elaborate:
   result of a few Picard iterations.
 - **Damping**: take only a fraction of the step, or limit the change per
   iteration (for example to 50 K).
-- **Line search**: shorten the step until the residual $\|\mathbf F\|$
+- **Line search**: shorten the step until the residual $\lVert\mathbf F\rVert$
   actually decreases.
 
 Validation case V-03 deliberately starts from 50 K and 1000 K to test this.
@@ -210,9 +210,9 @@ matrix decides which linear solvers you can use.
 **The conductance matrix is symmetric.** $G_{ij} = G_{ji}$: the same link
 carries heat both ways. It is also **positive semi-definite**:
 
-$$
+```math
 \mathbf T^\top \mathbf K\,\mathbf T = \sum_{\text{links}} G_{ij}\,(T_i - T_j)^2 \ \ge 0
-$$
+```
 
 This is the second law of thermodynamics in matrix form: heat only flows
 downhill. With at least one boundary node, $\mathbf K$ becomes positive
@@ -259,9 +259,9 @@ The same matrix appears again later in the project:
 - **Sensitivity**: how much does a temperature change if a parameter $p$ (a
   conductance, an emissivity) changes? Differentiating $\mathbf F(\mathbf T, p)=0$
   gives
-  $$
+  ```math
   \frac{\partial \mathbf T}{\partial p} = -\mathbf J^{-1}\,\frac{\partial \mathbf F}{\partial p}.
-  $$
+  ```
 - **Test correlation**: fitting model parameters to measured
   temperatures uses exactly these sensitivities (Gauss–Newton and related
   methods).

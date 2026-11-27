@@ -74,3 +74,19 @@ YAML support will be optional extras when they are needed.
 
 **Rationale.** A solver library should install fast and not pull plotting
 stacks into headless CI or embedded use.
+
+---
+
+## D-006 Display math uses fenced `math` blocks — accepted
+
+**Decision.** Display equations in Markdown are written as fenced code blocks
+with the `math` info string; inline math stays `$...$` without
+backslash-punctuation escapes such as `\,` or `\|`.
+
+**Alternatives.** `$$ ... $$` blocks; images of equations.
+
+**Rationale.** GitHub parses Markdown inside `$$` blocks before rendering the
+math: lines starting with `+` became list items, `\\` became `\` and `\,`
+became `,`. Fenced blocks are passed through untouched. When the docs move to
+MkDocs, configure `pymdownx.superfences` with a custom `math` fence
+(arithmatex) so the same files render there too.

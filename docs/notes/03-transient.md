@@ -11,10 +11,10 @@ a box warms up after power-on. Orbit-averaged steady states hide the peaks;
 the real minimum and maximum temperatures come from following the energy
 balance in time:
 
-$$
+```math
 \mathbf C\,\frac{d\mathbf T}{dt} = \mathbf F(\mathbf T, t),
 \qquad \mathbf T(0) = \mathbf T_0.
-$$
+```
 
 This is an **initial value problem**. A **time integrator** advances the
 solution step by step: from $\mathbf T^n$ at time $t_n$ to $\mathbf T^{n+1}$ at
@@ -25,13 +25,13 @@ $t_{n+1} = t_n + \Delta t$.
 Start with the simplest case, a single node of capacity $C$ linked by $G$ to a
 boundary at $T_b$ (validation case V-04):
 
-$$
+```math
 C\,\frac{dT}{dt} = G\,(T_b - T)
 \quad\Rightarrow\quad
 T(t) = T_b + (T_0 - T_b)\,e^{-t/\tau},
 \qquad
 \tau = \frac{C}{G}.
-$$
+```
 
 The **time constant** $\tau$ [s] is "storage divided by leakage". After one
 $\tau$ the node has covered 63 % of the way to equilibrium, after $5\tau$
@@ -44,14 +44,14 @@ $\tau \approx C / (4\sigma R T^3)$, which grows as the node cools.
 ## 3.3 Many nodes: modes and stiffness
 
 A network of $n$ nodes does not have one time constant but $n$ of them. For a
-linear network, $\mathbf C\,\dot{\mathbf T} = -\mathbf K\,\mathbf T + \mathbf b$,
+linear network, $\mathbf C \dot{\mathbf T} = -\mathbf K \mathbf T + \mathbf b$,
 the solution is a sum of decaying **modes**:
 
-$$
+```math
 \mathbf T(t) = \mathbf T_\mathrm{ss} + \sum_k a_k\,\mathbf v_k\,e^{\lambda_k t},
 \qquad
 \tau_k = -\frac{1}{\lambda_k},
-$$
+```
 
 where $\lambda_k$ are the eigenvalues of $-\mathbf C^{-1}\mathbf K$ and
 $\mathbf v_k$ the corresponding mode shapes. Because $\mathbf K$ is symmetric
@@ -66,9 +66,9 @@ other; the slow mode is the pair cooling to the boundary together.
 The ratio between the slowest and fastest time constants is the **stiffness
 ratio**:
 
-$$
+```math
 S = \frac{\tau_\mathrm{max}}{\tau_\mathrm{min}}.
-$$
+```
 
 Real spacecraft models are **stiff**: a thick structural panel may have a time
 constant of hours, while a small, well-connected component (a chip, a thin
@@ -79,29 +79,29 @@ common. As the next section shows, this decides which integrator you can use.
 
 The simplest integrator evaluates the right-hand side at the *known* state:
 
-$$
+```math
 C_i\,\frac{T_i^{n+1} - T_i^{n}}{\Delta t} = F_i(\mathbf T^{n})
 \quad\Rightarrow\quad
 T_i^{n+1} = T_i^n + \frac{\Delta t}{C_i}\,F_i(\mathbf T^n).
-$$
+```
 
 No equations to solve: each step is a direct update. Cheap and easy. The
 catch is stability. For a conduction-only node, expand $F_i$:
 
-$$
+```math
 T_i^{n+1}
 = \Big(1 - \frac{\Delta t}{C_i}\sum_j G_{ij}\Big)\,T_i^n
 + \frac{\Delta t}{C_i}\sum_j G_{ij}\,T_j^n
 + \frac{\Delta t}{C_i}\,q_i.
-$$
+```
 
 If the coefficient in brackets becomes negative, a node that is warmer now
 will be *colder* at the next step, and the error flips sign and grows. That is
 physically impossible. To keep all coefficients non-negative:
 
-$$
+```math
 \Delta t \;\le\; \min_i \frac{C_i}{\sum_j G_{ij}}.
-$$
+```
 
 (With radiation, include $4\sigma R_{ij} T^3$ in the sum.) Strictly, the
 method stays stable up to about twice this value, but in that range the
@@ -123,17 +123,17 @@ Making the model more detailed (smaller nodes) makes this worse.
 
 Evaluate the right-hand side at the *unknown* new state instead:
 
-$$
+```math
 C_i\,\frac{T_i^{n+1} - T_i^{n}}{\Delta t} = F_i(\mathbf T^{n+1}).
-$$
+```
 
 Now $\mathbf T^{n+1}$ appears on both sides, so each step requires solving a
 (nonlinear) system, exactly like a steady-state problem. Using Newton:
 
-$$
+```math
 \Big(\frac{\mathbf C}{\Delta t} - \mathbf J\Big)\,\Delta\mathbf T
 = -\Big[\frac{\mathbf C}{\Delta t}\big(\mathbf T - \mathbf T^n\big) - \mathbf F(\mathbf T)\Big].
-$$
+```
 
 The term $\mathbf C/\Delta t$ acts like an extra conductance tying each node to
 its own previous temperature. It makes the matrix better conditioned than the
@@ -143,9 +143,9 @@ steady one, and a good initial guess is free: the previous step.
 problems: no step size makes it blow up. A mode with time constant $\tau$ is
 multiplied each step by
 
-$$
+```math
 g = \frac{1}{1 + \Delta t/\tau},
-$$
+```
 
 which lies between 0 and 1 for any $\Delta t$. Fast modes with
 $\Delta t \gg \tau$ are simply damped to their equilibrium, which is the right
@@ -155,9 +155,9 @@ stability.
 **Accuracy.** Backward Euler is **first order**: halving $\Delta t$ halves the
 error. For a single exponential mode, the error peaks near $t = \tau$ at about
 
-$$
+```math
 e_\mathrm{max} \approx \frac{\Delta t}{2e\,\tau}\,|T_0 - T_\infty|.
-$$
+```
 
 With $\Delta t / \tau = 10^{-3}$ and a 100 K swing that is about 0.018 K; the
 test of case V-04 measures 0.0184 K. Practical guidance:
@@ -180,10 +180,10 @@ test of case V-04 measures 0.0184 K. Practical guidance:
 **Crank–Nicolson** deserves a warning. It is more accurate per step and
 unconditionally stable, but for a fast mode its amplification factor is
 
-$$
+```math
 g = \frac{1 - \Delta t/(2\tau)}{1 + \Delta t/(2\tau)} \;\to\; -1
 \quad\text{as}\quad \Delta t/\tau \to \infty.
-$$
+```
 
 A stiff mode is not damped but flips sign every step: a small, non-physical
 oscillation that slowly fades. With $\Delta t/\tau = 10$, $g \approx -0.67$;
@@ -242,7 +242,7 @@ Modern tools also use sparse direct solvers.
 | Very small, unimportant capacity | Arithmetic node ($C = 0$) | Removes stiffness at the source |
 | Need high accuracy with large steps | BDF/Radau, or CN if no stiff modes | Higher order |
 | Very large model ($10^4$+ nodes) | Sparse matrices; CG if symmetric, otherwise sparse LU or GMRES | Memory and speed |
-| Sensitivities, test correlation | Reuse the Jacobian | $\partial\mathbf T/\partial p = -\mathbf J^{-1}\,\partial\mathbf F/\partial p$ |
+| Sensitivities, test correlation | Reuse the Jacobian | $\partial\mathbf T/\partial p = -\mathbf J^{-1} \partial\mathbf F/\partial p$ |
 
 ## 3.10 Exercises
 
