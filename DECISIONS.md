@@ -51,6 +51,9 @@ marked `xfail(raises=NotImplementedError, strict=True)`.
 `strict=True` makes the run fail as soon as a test unexpectedly passes, so the
 marker must be removed once the core works.
 
+**Status.** All markers were removed as the core was completed in Phase 0;
+the policy applies again to future core features.
+
 ---
 
 ## D-004 License — accepted

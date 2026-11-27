@@ -1,15 +1,21 @@
 """Test networks, defined once and shared by the tests and scripts/update_validation.py.
 
-The steady validation cases V-01..V-03 (VALIDATION.md) each have a model
-builder and an ``expected_*`` function next to it, so that the parameters of a
-case live in exactly one place. Closed-form formulas are in
-``analytic_solutions.py``. The remaining networks are for unit tests.
+Each validation case of VALIDATION.md (V-01..V-07) has a model builder and an
+``expected_*`` function next to it, and the transient cases also their run
+parameters (end time, time step), so that a case lives in exactly one place.
+Closed-form formulas are in ``analytic_solutions.py``. The remaining networks
+are for unit tests.
 """
 
 from __future__ import annotations
 
 import numpy as np
-from analytic_solutions import radiative_equilibrium
+from analytic_solutions import (
+    linear_network_transient,
+    radiative_equilibrium,
+    single_node_conductive_cooling,
+    single_node_radiative_cooling,
+)
 from numpy.typing import NDArray
 
 from thermal_network import Model
@@ -62,7 +68,7 @@ V03_Q, V03_G, V03_R = 10.0, 1.0, 0.01
 
 
 def make_mixed_model(T0: float = 300.0, capacitance: float = 1.0) -> Model:
-    """V-03 (and V-07). heater (load q) -G- radiator -R- space.
+    """V-03 (and, with capacitance, V-07). heater (load q) -G- radiator -R- space.
 
     ``capacitance`` [J/K] of both diffusion nodes only matters for transients.
     """
@@ -79,6 +85,87 @@ def expected_mixed() -> NDArray[np.float64]:
     """The full load q passes through both links in series."""
     T_rad = radiative_equilibrium(V03_Q, V03_R, T_SPACE)
     return np.array([T_rad + V03_Q / V03_G, T_rad, T_SPACE])
+
+
+# --- V-04: single node, conductive cooling ----------------------------------
+
+V04_C, V04_G, V04_T0, V04_T_B = 1000.0, 1.0, 373.15, 273.15  # tau = C / G = 1000 s
+V04_T_END, V04_DT = 5000.0, 1.0
+V04B_T_END, V04B_DTS = 2000.0, (20.0, 10.0, 5.0)  # observed order of accuracy
+
+
+def make_v04_model() -> Model:
+    """V-04. One node cooling through G to a boundary at T_b."""
+    m = Model()
+    m.add_node("n", capacitance=V04_C, T0=V04_T0)
+    m.add_boundary("b", T=V04_T_B)
+    m.add_conductor("n", "b", G=V04_G)
+    return m
+
+
+def expected_v04(t: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Temperature of the diffusion node at times t."""
+    return single_node_conductive_cooling(t, V04_T0, V04_T_B, C=V04_C, G=V04_G)
+
+
+# --- V-05: two diffusion nodes, linear --------------------------------------
+
+V05_C1, V05_C2, V05_G12, V05_G2B, V05_Q1, V05_T_B = 500.0, 1500.0, 2.0, 1.0, 20.0, 293.15
+V05_T_END, V05_DT = 10_000.0, 1.0
+
+
+def make_v05_model() -> Model:
+    """V-05. n1 (load q1) -G12- n2 -G2b- boundary, all starting at T_b.
+
+    Time constants ~2.1e3 s and ~1.8e2 s.
+    """
+    m = Model()
+    m.add_node("n1", capacitance=V05_C1, T0=V05_T_B, q=V05_Q1)
+    m.add_node("n2", capacitance=V05_C2, T0=V05_T_B)
+    m.add_boundary("b", T=V05_T_B)
+    m.add_conductor("n1", "n2", V05_G12)
+    m.add_conductor("n2", "b", V05_G2B)
+    return m
+
+
+def expected_v05(t: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Temperatures of n1 and n2 at times t, shape (len(t), 2)."""
+    K = np.array([[V05_G12, -V05_G12], [-V05_G12, V05_G12 + V05_G2B]])
+    b = np.array([V05_Q1, V05_G2B * V05_T_B])
+    T0 = np.array([V05_T_B, V05_T_B])
+    return linear_network_transient(t, np.array([V05_C1, V05_C2]), K, b, T0)
+
+
+# --- V-06: single node, radiative cooling to 0 K ----------------------------
+
+V06_C, V06_R, V06_T0 = 1000.0, 0.01, 400.0  # linearised tau ~ 6.9e3 s at T0
+V06_T_END, V06_DT = 20_000.0, 1.0
+
+
+def make_v06_model() -> Model:
+    """V-06. One node radiating to a sink at exactly 0 K."""
+    m = Model()
+    m.add_node("n", capacitance=V06_C, T0=V06_T0)
+    m.add_boundary("space", T=0.0)
+    m.add_radiative_link("n", "space", V06_R)
+    return m
+
+
+def expected_v06(t: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Temperature of the diffusion node at times t."""
+    return single_node_radiative_cooling(t, V06_T0, V06_C, V06_R)
+
+
+# --- V-07: V-03 network, long transient -------------------------------------
+
+V07_T0, V07_C = 293.15, 50.0
+V07_T_END, V07_DT = 20_000.0, 10.0  # ~20 times the slowest mode (~0.9e3 s)
+
+
+def make_v07_model() -> Model:
+    """V-07. The V-03 network with capacitance, starting at room temperature;
+    after a long run it must reach ``expected_mixed()``."""
+    return make_mixed_model(T0=V07_T0, capacitance=V07_C)
 
 
 # --- unit-test networks -----------------------------------------------------

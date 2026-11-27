@@ -1,10 +1,17 @@
-"""Compute the steady-state validation cases and fill their rows in VALIDATION.md.
+"""Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-03. "Error" is
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-07. "Error" is
 the largest absolute temperature error over the diffusion nodes, and in
-brackets the largest error relative to the node's expected rise above the
-boundary temperature, |T - T_exp| / (T_exp - T_b). For V-03 both are the worst
-over all starting guesses. The tolerance (in K) is read from the table itself.
+brackets a relative error:
+
+- steady cases and V-07 (end state): relative to the node's expected rise
+  above the boundary temperature, |T - T_exp| / (T_exp - T_b);
+- transient histories (V-04, V-05, V-06): relative to the largest change of
+  the exact solution during the run.
+
+V-04b reports the observed orders of accuracy; its error is max |p - 1|.
+For V-03 the errors are the worst over all starting guesses. The tolerance is
+read from the table itself (its leading number).
 
 The cases are taken from tests/models.py, the same definitions the tests use.
 
@@ -13,6 +20,7 @@ Run:  python scripts/update_validation.py
 
 from __future__ import annotations
 
+import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -24,31 +32,50 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
 
 from models import (  # noqa: E402
+    V04_DT,
+    V04_T_END,
+    V04B_DTS,
+    V04B_T_END,
+    V05_DT,
+    V05_T_END,
+    V06_DT,
+    V06_T_END,
+    V07_DT,
+    V07_T_END,
     expected_mixed,
     expected_v01,
     expected_v02,
+    expected_v04,
+    expected_v05,
+    expected_v06,
     make_mixed_model,
     make_v01_model,
     make_v02_model,
+    make_v04_model,
+    make_v05_model,
+    make_v06_model,
+    make_v07_model,
 )
 
-from thermal_network import Model, net_heat, solve_steady  # noqa: E402
+from thermal_network import Model, net_heat, solve_steady, solve_transient  # noqa: E402
 
 VALIDATION = ROOT / "VALIDATION.md"
 
-Result = tuple[str, float, float, str]  # obtained, error [K], error [%], extra
+Result = tuple[str, float, str]  # obtained, error compared with the tolerance, error text
 
 
 def v01() -> Result:
     m = make_v01_model()
     T = solve_steady(m)
-    return f"T1 = {T[0]:.6f} K, T2 = {T[1]:.6f} K", *_errors(m, T, expected_v01()), ""
+    error, percent = _errors(m, T, expected_v01())
+    return f"T1 = {T[0]:.6f} K, T2 = {T[1]:.6f} K", error, _error_text(error, percent)
 
 
 def v02() -> Result:
     m = make_v02_model()
     T = solve_steady(m)
-    return f"T = {T[0]:.6f} K", *_errors(m, T, expected_v02()), ""
+    error, percent = _errors(m, T, expected_v02())
+    return f"T = {T[0]:.6f} K", error, _error_text(error, percent)
 
 
 def v03() -> Result:
@@ -60,7 +87,52 @@ def v03() -> Result:
         error, percent = max(error, e), max(percent, p)
         balance = max(balance, _energy_balance_error(m, T))
     obtained = f"{T[0]:.6f} K / {T[1]:.6f} K"
-    return obtained, error, percent, f"; energy balance {balance:.1e} (rel.)"
+    text = _error_text(error, percent) + f"; energy balance {balance:.1e} (rel.)"
+    return obtained, error, text
+
+
+def v04() -> Result:
+    t, T = solve_transient(make_v04_model(), t_end=V04_T_END, dt=V04_DT)
+    exact = expected_v04(t)
+    error, percent = _history_errors(T[:, 0], exact)
+    k = int(np.argmax(np.abs(T[:, 0] - exact)))
+    obtained = f"max error at t = {t[k]:g} s (tau = 1000 s)"
+    return obtained, error, _error_text(error, percent)
+
+
+def v04b() -> Result:
+    m = make_v04_model()
+    errors = []
+    for dt in V04B_DTS:
+        t, T = solve_transient(m, t_end=V04B_T_END, dt=dt)
+        errors.append(float(np.abs(T[:, 0] - expected_v04(t)).max()))
+    orders = np.log2(np.array(errors[:-1]) / np.array(errors[1:]))
+    deviation = float(np.abs(orders - 1.0).max())
+    obtained = "p = " + ", ".join(f"{p:.3f}" for p in orders)
+    # No "|" in the text: it is the Markdown table separator.
+    return obtained, deviation, f"{deviation:.1e} (largest deviation of p from 1)"
+
+
+def v05() -> Result:
+    t, T = solve_transient(make_v05_model(), t_end=V05_T_END, dt=V05_DT)
+    error, percent = _history_errors(T[:, :2], expected_v05(t))
+    obtained = f"T1 = {T[-1, 0]:.3f} K, T2 = {T[-1, 1]:.3f} K at t = {t[-1]:g} s"
+    return obtained, error, _error_text(error, percent)
+
+
+def v06() -> Result:
+    t, T = solve_transient(make_v06_model(), t_end=V06_T_END, dt=V06_DT)
+    error, percent = _history_errors(T[:, 0], expected_v06(t))
+    obtained = f"T = {T[-1, 0]:.3f} K at t = {t[-1]:g} s"
+    return obtained, error, _error_text(error, percent)
+
+
+def v07() -> Result:
+    m = make_v07_model()
+    t, T = solve_transient(m, t_end=V07_T_END, dt=V07_DT)
+    error, percent = _errors(m, T[-1], expected_mixed())
+    obtained = f"{T[-1, 0]:.6f} K / {T[-1, 1]:.6f} K at t = {t[-1]:g} s"
+    return obtained, error, _error_text(error, percent)
 
 
 def _errors(m: Model, T: NDArray[np.float64], expected: NDArray[np.float64]) -> tuple[float, float]:
@@ -74,6 +146,18 @@ def _errors(m: Model, T: NDArray[np.float64], expected: NDArray[np.float64]) -> 
     error = np.abs(T[free] - expected[free])
     rise = expected[free] - T_b[0]
     return float(error.max()), float(100.0 * (error / rise).max())
+
+
+def _history_errors(T: NDArray[np.float64], exact: NDArray[np.float64]) -> tuple[float, float]:
+    """Largest absolute error [K] over a time history, and that error relative
+    to the largest change of the exact solution during the run [%]."""
+    error = float(np.abs(T - exact).max())
+    swing = float(np.abs(exact - exact[0]).max())
+    return error, 100.0 * error / swing
+
+
+def _error_text(error: float, percent: float) -> str:
+    return f"{error:.1e} K ({percent:.1e} %)"
 
 
 def _energy_balance_error(m: Model, T: NDArray[np.float64]) -> float:
@@ -93,6 +177,11 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-01": v01,
     "V-02": v02,
     "V-03": v03,
+    "V-04": v04,
+    "V-04b": v04b,
+    "V-05": v05,
+    "V-06": v06,
+    "V-07": v07,
 }
 
 
@@ -106,13 +195,15 @@ def main() -> None:
         i = rows[0]
         # Cells: "", ID, Case, Feature, Expected, Tolerance, Obtained, Error, Status, ""
         cells = lines[i].rstrip("\n").split("|")
-        # Only plain kelvin tolerances ("1e-6 K") for now; the transient rows
-        # ("0.05 K (dt = 1 s)", "±0.1") will need their own parsing.
-        tolerance = float(cells[5].strip().removesuffix("K").strip())
+        # The tolerance is the leading number of the cell: "1e-6 K",
+        # "0.05 K (dt = 1 s)" or "±0.1" (for an order of accuracy).
+        match = re.search(r"[0-9.]+(?:e[-+]?[0-9]+)?", cells[5])
+        if match is None:
+            raise SystemExit(f"no tolerance found for {case_id}: {cells[5]!r}")
+        tolerance = float(match.group())
 
-        obtained, error, percent, extra = run()
+        obtained, error, error_text = run()
         status = "pass" if error <= tolerance else "FAIL"
-        error_text = f"{error:.1e} K ({percent:.1e} %){extra}"
         cells[6:9] = [f" {obtained} ", f" {error_text} ", f" {status} "]
         lines[i] = "|".join(cells) + "\n"
         print(f"{case_id}: {obtained}, error {error_text} -> {status}")

@@ -10,13 +10,15 @@ Goals:
 - trust the results: every physical feature is checked against an analytic
   case, a reference solution or a physical experiment (see `VALIDATION.md`).
 
-> Status: **Phase 0**, pre-alpha. The model API exists; the solver core is
-> being written. Not usable yet.
+> Status: **Phase 0 complete**, not yet released. Steady-state (Newton) and
+> transient (backward Euler) solvers, validated against seven analytic cases
+> (`VALIDATION.md`). Next: orbital loads, YAML input, a physical validation
+> experiment and a first release on PyPI.
 
 ## Quick look
 
 ```python
-from thermal_network import Model, solve_steady
+from thermal_network import Model, solve_steady, solve_transient
 
 m = Model()
 m.add_node("heater", capacitance=50.0, T0=293.15, q=10.0)  # J/K, K, W
@@ -26,6 +28,8 @@ m.add_conductor("heater", "radiator", G=1.0)  # W/K
 m.add_radiative_link("radiator", "space", R=0.01)  # m^2 (eps*A*F)
 
 T = solve_steady(m)  # kelvin, in node insertion order
+
+t, T_hist = solve_transient(m, t_end=3600.0, dt=10.0)  # T_hist[k] is the state at t[k]
 ```
 
 ## Learn the theory
