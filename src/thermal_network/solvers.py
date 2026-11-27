@@ -197,7 +197,8 @@ def solve_steady(
         F = net_heat(model, T)[free]
         J = jacobian(model, T)[np.ix_(free, free)]
         try:
-            dT = np.linalg.solve(J, -F)
+            # float64 explicitly: older NumPy stubs type solve() as generic floating.
+            dT = np.asarray(np.linalg.solve(J, -F), dtype=np.float64)
         except np.linalg.LinAlgError as err:
             raise RuntimeError(
                 f"singular Jacobian at iteration {iteration}; check for nodes at or "
@@ -345,7 +346,7 @@ def solve_transient(
             # C / h - J is strictly column diagonally dominant (the columns of
             # J sum to zero), so it is never singular.
             A = np.diag(C_over_h) - jacobian(model, T)[np.ix_(free, free)]
-            dT = np.linalg.solve(A, -R)
+            dT = np.asarray(np.linalg.solve(A, -R), dtype=np.float64)
             step = float(np.abs(dT).max())
             if step < TRANSIENT_TOL:
                 T[free] += dT
