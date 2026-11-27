@@ -252,19 +252,21 @@ before you need to.
 
 ## 2.8 The Jacobian keeps coming back
 
-The same matrix appears again later in the project:
+The same matrix appears in several other places.
 
-- **Implicit time stepping** (chapter 3): every time step is a small
-  steady-state-like problem with Jacobian $\mathbf C/\Delta t - \mathbf J$.
-- **Sensitivity**: how much does a temperature change if a parameter $p$ (a
-  conductance, an emissivity) changes? Differentiating $\mathbf F(\mathbf T, p)=0$
-  gives
-  ```math
-  \frac{\partial \mathbf T}{\partial p} = -\mathbf J^{-1}\,\frac{\partial \mathbf F}{\partial p}.
-  ```
-- **Test correlation**: fitting model parameters to measured
-  temperatures uses exactly these sensitivities (Gauss–Newton and related
-  methods).
+**Implicit time stepping** (chapter 3). Every time step is a small
+steady-state-like problem with Jacobian $\mathbf C/\Delta t - \mathbf J$.
+
+**Sensitivity.** How much does a temperature change if a parameter $p$ (a
+conductance, an emissivity) changes? Differentiating $\mathbf F(\mathbf T, p)=0$
+with respect to $p$ gives
+
+```math
+\frac{\partial \mathbf T}{\partial p} = -\mathbf J^{-1}\,\frac{\partial \mathbf F}{\partial p}.
+```
+
+**Test correlation.** Fitting model parameters to measured temperatures uses
+exactly these sensitivities (Gauss–Newton and related methods).
 
 ## 2.9 Exercises
 
