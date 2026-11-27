@@ -113,7 +113,7 @@ close to 1, it takes many iterations.
 ### Newton's method: the tangent
 
 Newton instead uses the **tangent** of $\mathbf F$ at the current guess. For
-one unknown you have seen it before:
+one unknown it is the familiar formula:
 
 $$
 T^{(n+1)} = T^{(n)} - \frac{F(T^{(n)})}{F'(T^{(n)})}
@@ -250,7 +250,7 @@ structure starts to matter at $10^4$ nodes and above, where sparse storage and
 specialised solvers become necessary. Know the reasoning, but do not optimise
 before you need to.
 
-## 2.8 Beyond Phase 0: the Jacobian keeps coming back
+## 2.8 The Jacobian keeps coming back
 
 The same matrix appears again later in the project:
 
@@ -262,13 +262,13 @@ The same matrix appears again later in the project:
   $$
   \frac{\partial \mathbf T}{\partial p} = -\mathbf J^{-1}\,\frac{\partial \mathbf F}{\partial p}.
   $$
-- **Test correlation** (Phase 2): fitting model parameters to measured
+- **Test correlation**: fitting model parameters to measured
   temperatures uses exactly these sensitivities (Gauss–Newton and related
   methods).
 
 ## 2.9 Exercises
 
-These are the questions to answer *before* writing `solve_steady`.
+Work through these before implementing a steady-state solver.
 
 1. Derive $\partial F_i / \partial T_i$ for a node with conduction and radiation
    links.
@@ -283,4 +283,4 @@ These are the questions to answer *before* writing `solve_steady`.
    from 50 K, roughly where does the first step land? Sketch the curve and the
    tangent.
 6. Write down the global energy balance check for a steady solution in terms
-   of `net_heat`.
+   of the net heat into each node.

@@ -122,7 +122,8 @@ Two practical sources of conductance that are not plain slabs:
 - **Contact (interface) conductance** where two parts are bolted or bonded:
   $G = h_c A$, with $h_c$ the contact conductance per area. It depends strongly
   on pressure, surface finish and filler, and is one of the most uncertain
-  numbers in any model. Test correlation (Phase 2) often adjusts it.
+  numbers in any model. When a model is correlated against test data, contact
+  conductances are often among the first parameters adjusted.
 - **Conductance through a long path** (a strap, a harness, a bracket): sum the
   resistances of its parts in series.
 
@@ -149,7 +150,7 @@ The net radiative exchange between two surfaces $a$ and $b$ depends on:
 - the **view factor** $F_{ab}$: the fraction of radiation leaving $a$ that
   arrives directly at $b$ (pure geometry).
 
-In this project all of that is collected into one number per link, the
+In these notes all of that is collected into one number per link, the
 **radiative exchange factor** $R_{ab}$ [m²]:
 
 $$
@@ -185,8 +186,9 @@ colder, which is why cold cases are often hard to keep warm.
 ## 1.6 Heat loads and boundary nodes
 
 A **heat load** $q$ [W] is energy put directly into a node: electrical
-dissipation of a component, a heater, or absorbed sunlight. In Phase 0 loads
-are constant; orbital loads that change with time come later.
+dissipation of a component, a heater, or absorbed sunlight. In these notes
+loads are constant; time-varying loads (for example orbital heating) enter the
+same equations as $q_i(t)$.
 
 A **boundary node** has a prescribed temperature that does not change no matter
 how much heat flows into it. Deep space at 3 K is the classic example; a
@@ -223,8 +225,8 @@ $$
 $$
 
 That is all a thermal network is: a set of coupled ordinary differential
-equations (ODEs), one per node. In code, `net_heat(model, T)` computes
-$\mathbf F(\mathbf T)$.
+equations (ODEs), one per node. (In the `thermal-network` package,
+`net_heat(model, T)` computes $\mathbf F(\mathbf T)$.)
 
 Relation to the heat equation: if you cut a solid into small cells and apply
 this balance to each cell, you get the finite-difference (or finite-volume)
@@ -271,15 +273,15 @@ B and C, and B connects to C), you need the solvers of chapter 2.
 | Assumption | When it breaks | What to do |
 |---|---|---|
 | Each node is isothermal | Large Biot number, steep gradients | More nodes |
-| Constant material properties | Large temperature range | Temperature-dependent $k$, $c_p$ (later) |
-| Gray, diffuse surfaces | Solar vs infrared optical properties differ | Separate solar absorptivity (Phase 1) |
-| $R$ is supplied by the user | Complex geometry, shadowing | Monte Carlo view factors (Phase 2) |
+| Constant material properties | Large temperature range | Temperature-dependent $k$, $c_p$ |
+| Gray, diffuse surfaces | Solar vs infrared optical properties differ | Separate solar absorptivity and infrared emissivity |
+| $R$ is supplied by the user | Complex geometry, shadowing | Compute view factors, e.g. by Monte Carlo ray tracing |
 | No convection | Ground tests in air | Add convective conductances $hA$ for test cases |
 
 A model is only as good as its inputs. The most uncertain inputs are usually
 contact conductances, emissivities and the node breakdown itself. This is why
-validation against analytic cases and against measurements is part of the
-project, not an afterthought.
+validation against analytic cases and against measurements is part of any
+serious thermal analysis, not an afterthought.
 
 ## 1.10 Exercises
 

@@ -107,7 +107,7 @@ $$
 method stays stable up to about twice this value, but in that range the
 results oscillate unphysically, so the bound above is the practical limit.
 
-**You have seen this before.** In Incropera's finite-difference chapter the
+**Connection to the textbook criterion.** In Incropera's finite-difference chapter the
 explicit method requires $\mathrm{Fo} = \alpha \Delta t / \Delta x^2 \le 1/2$
 for a 1D interior node. For such a node $C = \rho c_p A \Delta x$ and
 $\sum G = 2kA/\Delta x$, so $C/\sum G = \Delta x^2/(2\alpha)$: the Fourier
@@ -172,7 +172,7 @@ test of case V-04 measures 0.0184 K. Practical guidance:
 | Method | Order | Stability | Behaviour on stiff modes | Notes |
 |---|---|---|---|---|
 | Forward Euler | 1 | $\Delta t \lesssim \min C/\sum G$ | Unstable if step too large | Simplest; only for non-stiff models |
-| Backward Euler | 1 | Unconditional | Damped (correct) | Robust default; our Phase 0 choice |
+| Backward Euler | 1 | Unconditional | Damped (correct) | Robust default for stiff models |
 | Crank–Nicolson | 2 | Unconditional | Barely damped, oscillates | Average of forward and backward |
 | BDF (orders 1–5) | 1–5 | Unconditional up to order 2, nearly so above | Damped | Adaptive step; `solve_ivp(method="BDF")` |
 | Radau IIA | 5 | Unconditional | Damped | Adaptive step; `solve_ivp(method="Radau")` |
