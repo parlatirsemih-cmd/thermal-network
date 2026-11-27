@@ -90,3 +90,20 @@ math: lines starting with `+` became list items, `\\` became `\` and `\,`
 became `,`. Fenced blocks are passed through untouched. When the docs move to
 MkDocs, configure `pymdownx.superfences` with a custom `math` fence
 (arithmatex) so the same files render there too.
+
+---
+
+## D-007 Jacobian as a separate function — accepted
+
+**Decision.** `jacobian(model, T)` in `solvers.py` returns the dense matrix
+J_ik = dF_i/dT_k for all nodes, in the same index order as `net_heat`.
+The solvers extract the diffusion-node block they need.
+
+**Alternatives.** Build the Jacobian inside `solve_steady`; let SciPy
+approximate it by finite differences; return only the diffusion-node block.
+
+**Rationale.** The same matrix is needed by the steady solver, by the implicit
+transient solver (C/dt - J) and later for sensitivities. As its own function it
+can be tested against a finite-difference derivative of `net_heat`, which is
+the standard way to catch Jacobian errors. Dense storage is enough for
+hundreds of nodes; switch to sparse when models grow.

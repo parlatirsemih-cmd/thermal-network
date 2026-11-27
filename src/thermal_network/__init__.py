@@ -1,7 +1,7 @@
 """thermal-network: code-first lumped-parameter thermal solver."""
 
 from thermal_network.model import Conductor, Model, Node, RadiativeLink
-from thermal_network.solvers import SIGMA, net_heat, solve_steady, solve_transient
+from thermal_network.solvers import SIGMA, jacobian, net_heat, solve_steady, solve_transient
 
 __all__ = [
     "SIGMA",
@@ -9,6 +9,7 @@ __all__ = [
     "Model",
     "Node",
     "RadiativeLink",
+    "jacobian",
     "net_heat",
     "solve_steady",
     "solve_transient",

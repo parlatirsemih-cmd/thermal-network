@@ -68,6 +68,56 @@ def net_heat(model: Model, T: NDArray[np.float64]) -> NDArray[np.float64]:
     return Q
 
 
+def jacobian(model: Model, T: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Jacobian of :func:`net_heat`: ``J[i, k] = dQ_i / dT_k`` [W/K].
+
+    Covers all nodes, boundaries included, in model index order. A solver
+    that treats boundary temperatures as fixed uses the diffusion-node block
+    ``J[np.ix_(free, free)]`` with ``free = ~model.boundary_mask()``.
+
+    ``J[i, k]`` is nonzero only if ``i == k`` or nodes i and k share a link.
+    Every column sums to zero, because ``net_heat(T).sum()`` does not
+    depend on ``T``.
+
+    Args:
+        model: The thermal network.
+        T: Temperatures of all nodes, shape (n_nodes,), in model index order.
+
+    Returns:
+        Dense array of shape (n_nodes, n_nodes).
+
+    Raises:
+        ValueError: If ``T`` does not have shape (n_nodes,).
+    """
+    T = np.asarray(T, dtype=np.float64)
+    n = model.n_nodes
+    if T.shape != (n,):
+        raise ValueError(f"T must have shape ({n},), got {T.shape}")
+
+    J = np.zeros((n, n), dtype=np.float64)
+
+    # Same pattern as net_heat. A link carries flux_ab(T_a, T_b) out of a and
+    # into b, so it adds four entries: -/+ d(flux_ab)/dT_a in column a, and
+    # -/+ d(flux_ab)/dT_b in column b.
+    def add_link(ia: int, ib: int, dflux_dTa: float, dflux_dTb: float) -> None:
+        J[ia, ia] -= dflux_dTa
+        J[ib, ia] += dflux_dTa
+        J[ia, ib] -= dflux_dTb
+        J[ib, ib] += dflux_dTb
+
+    for c in model.conductors:
+        # flux_ab = G (T_a - T_b)
+        add_link(model.index(c.a), model.index(c.b), c.G, -c.G)
+
+    for r in model.radiative_links:
+        # flux_ab = sigma R (T_a^4 - T_b^4)
+        ia, ib = model.index(r.a), model.index(r.b)
+        k = 4.0 * SIGMA * r.R
+        add_link(ia, ib, k * T[ia] ** 3, -k * T[ib] ** 3)
+
+    return J
+
+
 def solve_steady(
     model: Model,
     T_guess: NDArray[np.float64] | None = None,
