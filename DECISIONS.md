@@ -107,3 +107,57 @@ transient solver (C/dt - J) and later for sensitivities. As its own function it
 can be tested against a finite-difference derivative of `net_heat`, which is
 the standard way to catch Jacobian errors. Dense storage is enough for
 hundreds of nodes; switch to sparse when models grow.
+
+---
+
+## D-008 Steady-state convergence: step criterion in kelvin — accepted
+
+**Decision.** `solve_steady` stops when the full (undamped) Newton step
+satisfies max|ΔT| < tol, with tol in kelvin (default 1e-9 K).
+
+**Alternatives.** Residual max|F| < tol in watts; both criteria; relative
+criteria.
+
+**Rationale.** Users care about temperatures, so tol has the unit of the
+answer. Near the solution Newton converges quadratically, so the last step
+bounds the remaining error. A residual in watts maps to a temperature error
+only through the network's conductances, which vary by orders of magnitude
+between models.
+
+---
+
+## D-009 Newton step control: per-node clipping — accepted
+
+**Decision.** Each component of the Newton step is clipped separately: no
+node changes by more than 100 K per iteration, and no node loses more than
+half of its temperature in one iteration.
+
+**Alternatives.** Undamped Newton; scaling the whole step by one factor (keeps
+the Newton direction); line search; trust region.
+
+**Rationale.** Scaling the whole step was tried first and fails on 12 of 16
+starting guesses in `test_cold_node_next_to_hot_node`: far from the solution,
+the tangent at a hot node overestimates the change of T^4, Newton prescribes a
+meaningless step of order 1e6 K for a cold neighbour, and that one component
+shrinks the scaling factor to ~1e-5 so no node moves. The half-temperature
+guard then drives the cold node towards 0 K, where its slope 4σRT³ vanishes.
+Clipping per node converges on all 16 (7–13 iterations). Near the solution no
+clipping occurs, so quadratic convergence is kept. Clipping gives no global
+convergence guarantee; switch to a line search or trust region if a model
+needs it.
+
+---
+
+## D-010 Singular networks are rejected before solving — accepted
+
+**Decision.** Before iterating, `solve_steady` checks that every diffusion
+node is connected, through conductive or radiative links, to at least one
+boundary node, and raises `ValueError` naming the isolated nodes. A
+`LinAlgError` during the solve is re-raised as a `ValueError` as a fallback.
+
+**Alternatives.** Rely on `numpy.linalg.solve` errors only.
+
+**Rationale.** A clear message ("nodes X, Y have no path to a boundary") is
+far more useful than a linear-algebra error. The fallback covers cases the
+graph check cannot see, e.g. a node linked only by radiation at 0 K, whose
+linearised conductance 4σRT³ is zero.

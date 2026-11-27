@@ -9,6 +9,7 @@ Boundary nodes keep their prescribed temperature.
 ``net_heat`` evaluates the right-hand side of this balance. The solvers are
 checked against closed-form solutions in ``tests/test_analytic_*.py``; their
 signatures and docstrings are the contract those tests rely on.
+``solve_transient`` is not implemented yet.
 """
 
 from __future__ import annotations
@@ -21,6 +22,11 @@ from thermal_network.model import Model
 
 SIGMA: float = Stefan_Boltzmann
 """Stefan-Boltzmann constant [W m^-2 K^-4] (exact in the 2019 SI)."""
+
+
+STEP_FACTOR: float = 2.0
+"""In one Newton step a node temperature changes by at most this factor, up or
+down: T_new is kept within [T / STEP_FACTOR, T * STEP_FACTOR] (D-009)."""
 
 
 def net_heat(model: Model, T: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -126,23 +132,132 @@ def solve_steady(
 ) -> NDArray[np.float64]:
     """Solve net_heat(T) = 0 on all diffusion nodes.
 
+    Newton's method on the diffusion nodes, boundary temperatures fixed. Far
+    from the solution each node's step is limited on its own so that its
+    temperature changes by at most a factor ``STEP_FACTOR`` up or down; this
+    also keeps every temperature above 0 K. See DECISIONS.md D-008 to D-010.
+
     Args:
         model: The thermal network. Must contain at least one boundary node,
             otherwise the steady state is not unique.
         T_guess: Starting temperatures [K], shape (n_nodes,). Defaults to the
             model's initial temperatures. Boundary entries are ignored.
-        tol: Convergence tolerance (definition is part of the implementation;
-            document it here).
+        tol: Convergence tolerance [K]. The iteration stops when the largest
+            temperature change of a full (undamped) Newton step is below
+            ``tol``; that step is applied before returning. Close to the
+            solution Newton converges quadratically, so the remaining error is
+            far below ``tol``.
         max_iter: Maximum number of iterations.
 
     Returns:
         Temperatures of all nodes [K], shape (n_nodes,).
 
     Raises:
-        ValueError: If the model has no boundary node.
-        RuntimeError: If the iteration does not converge within ``max_iter``.
+        ValueError: If the model has no boundary node, if a diffusion node has
+            no path to any boundary node, or if ``T_guess`` is invalid.
+        RuntimeError: If the iteration does not converge within ``max_iter``,
+            or if the Jacobian becomes singular.
     """
-    raise NotImplementedError("solver core: to be written")
+    boundary = model.boundary_mask()
+    if not boundary.any():
+        raise ValueError("model has no boundary node, so the steady state is not unique")
+    _check_paths_to_boundary(model)
+    if not tol > 0.0:
+        raise ValueError(f"tol must be > 0, got {tol!r}")
+    if max_iter < 1:
+        raise ValueError(f"max_iter must be >= 1, got {max_iter!r}")
+
+    free = ~boundary
+    T_fixed = model.initial_temperatures()
+    if T_guess is None:
+        T = T_fixed.copy()
+    else:
+        T = np.array(T_guess, dtype=np.float64)  # copy: the caller's array is kept
+        if T.shape != (model.n_nodes,):
+            raise ValueError(f"T_guess must have shape ({model.n_nodes},), got {T.shape}")
+        T[boundary] = T_fixed[boundary]
+    if not (np.all(np.isfinite(T[free])) and np.all(T[free] > 0.0)):
+        raise ValueError(
+            "T_guess (or the model's T0 when T_guess is None) must be finite and "
+            "> 0 K on every diffusion node"
+        )
+
+    free_idx = np.flatnonzero(free)
+    steps: list[float] = []  # max |dT| of each full Newton step, for diagnostics
+
+    for iteration in range(1, max_iter + 1):
+        F = net_heat(model, T)[free]
+        J = jacobian(model, T)[np.ix_(free, free)]
+        try:
+            dT = np.linalg.solve(J, -F)
+        except np.linalg.LinAlgError as err:
+            raise RuntimeError(
+                f"singular Jacobian at iteration {iteration}; check for nodes at or "
+                "near 0 K that are linked by radiation only"
+            ) from err
+
+        step = float(np.abs(dT).max())
+        if not np.isfinite(step):
+            raise RuntimeError(f"non-finite Newton step at iteration {iteration}")
+        steps.append(step)
+
+        if step < tol:
+            T[free] += dT
+            return T
+
+        # Damping, per node and relative (D-009). Radiation scales with T^4, so
+        # how far a tangent can be trusted depends on T itself: limit each node
+        # to a factor STEP_FACTOR. Limiting nodes one by one changes the Newton
+        # direction, but scaling the whole step would let one node with a huge,
+        # meaningless step (a cold node, whose own slope 4 sigma R T^3 is ~0)
+        # freeze all the others. The lower limit also keeps T > 0: T^4 is even,
+        # so Newton could otherwise converge to a negative "solution".
+        T_free = T[free]
+        T[free] = np.clip(T_free + dT, T_free / STEP_FACTOR, T_free * STEP_FACTOR)
+
+    names = [model.nodes[i].name for i in free_idx]
+    F = net_heat(model, T)[free]
+    i_F = int(np.argmax(np.abs(F)))
+    i_T = int(np.argmax(np.abs(dT)))
+    recent = ", ".join(f"{s:.2g}" for s in steps[-5:])
+    raise RuntimeError(
+        f"solve_steady did not converge in {max_iter} iterations (tol = {tol:g} K):\n"
+        f"  last max|dT| = {steps[-1]:.2e} K at node {names[i_T]!r} "
+        f"(T = {T[free_idx[i_T]]:.1f} K)\n"
+        f"  last max|F|  = {abs(F[i_F]):.2e} W at node {names[i_F]!r}\n"
+        f"  step sizes, last {min(5, len(steps))} iterations: {recent} K\n"
+        "Try a better T_guess or a larger max_iter."
+    )
+
+
+def _check_paths_to_boundary(model: Model) -> None:
+    """Raise ValueError if some diffusion node has no path to a boundary node.
+
+    Such a sub-network has no unique steady state (singular Jacobian block).
+    Breadth-first search over all links, starting from every boundary node.
+    """
+    neighbours: list[list[int]] = [[] for _ in range(model.n_nodes)]
+    pairs = [(c.a, c.b) for c in model.conductors] + [(r.a, r.b) for r in model.radiative_links]
+    for a, b in pairs:
+        ia, ib = model.index(a), model.index(b)
+        neighbours[ia].append(ib)
+        neighbours[ib].append(ia)
+
+    reached = model.boundary_mask()
+    queue = [int(i) for i in np.flatnonzero(reached)]
+    while queue:
+        i = queue.pop()
+        for j in neighbours[i]:
+            if not reached[j]:
+                reached[j] = True
+                queue.append(j)
+
+    if not reached.all():
+        isolated = ", ".join(repr(model.nodes[i].name) for i in np.flatnonzero(~reached))
+        raise ValueError(
+            f"nodes {isolated} have no conductive or radiative path to any boundary "
+            "node, so their steady state is not unique"
+        )
 
 
 def solve_transient(

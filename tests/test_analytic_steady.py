@@ -6,12 +6,6 @@ from analytic_solutions import radiative_equilibrium
 
 from thermal_network import Model, net_heat, solve_steady
 
-# Remove this marker once net_heat and solve_steady are implemented.
-# strict=True: an unexpected pass fails the run, so the marker cannot go stale.
-pytestmark = pytest.mark.xfail(
-    raises=NotImplementedError, strict=True, reason="solver core not implemented yet"
-)
-
 T_SPACE = 3.0  # K, deep-space sink used by the radiative cases
 
 
