@@ -126,25 +126,30 @@ between models.
 
 ---
 
-## D-009 Newton step control: per-node clipping — accepted
+## D-009 Newton step control: per-node relative limit — accepted
 
-**Decision.** Each component of the Newton step is clipped separately: no
-node changes by more than 100 K per iteration, and no node loses more than
-half of its temperature in one iteration.
+**Decision.** Each component of the Newton step is limited separately: in one
+iteration a node's temperature may change by at most a factor
+`STEP_FACTOR = 2` up or down, i.e. it stays within [T/2, 2T].
 
 **Alternatives.** Undamped Newton; scaling the whole step by one factor (keeps
-the Newton direction); line search; trust region.
+the Newton direction); an absolute limit per node (e.g. 100 K); line search;
+trust region.
 
-**Rationale.** Scaling the whole step was tried first and fails on 12 of 16
-starting guesses in `test_cold_node_next_to_hot_node`: far from the solution,
-the tangent at a hot node overestimates the change of T^4, Newton prescribes a
-meaningless step of order 1e6 K for a cold neighbour, and that one component
-shrinks the scaling factor to ~1e-5 so no node moves. The half-temperature
-guard then drives the cold node towards 0 K, where its slope 4σRT³ vanishes.
-Clipping per node converges on all 16 (7–13 iterations). Near the solution no
-clipping occurs, so quadratic convergence is kept. Clipping gives no global
-convergence guarantee; switch to a line search or trust region if a model
-needs it.
+**Rationale.** Scaling the whole step fails on 12 of 16 starting guesses in
+`test_cold_node_next_to_hot_node`: far from the solution, the tangent at a hot
+node overestimates the change of T^4, Newton prescribes a meaningless step of
+order 1e6 K for a cold neighbour, and that one component shrinks the common
+factor to ~1e-5 so no node moves. Limiting each node separately converges on
+all 16 (8–13 iterations).
+
+A relative limit suits radiation: the range over which the tangent of T^4 can
+be trusted grows with T. It also keeps every temperature above 0 K, so Newton
+cannot drift towards the negative root of T^4. In the V-03 network it needs 8
+iterations from 50 K and 9 from 1000 K; an absolute 100 K limit needs 8 and 11,
+undamped Newton 22 and 9. Near the solution the limit is inactive, so
+quadratic convergence is kept. The limit gives no global convergence
+guarantee; switch to a line search or trust region if a model needs it.
 
 ---
 
@@ -152,12 +157,16 @@ needs it.
 
 **Decision.** Before iterating, `solve_steady` checks that every diffusion
 node is connected, through conductive or radiative links, to at least one
-boundary node, and raises `ValueError` naming the isolated nodes. A
-`LinAlgError` during the solve is re-raised as a `ValueError` as a fallback.
+boundary node, and raises `ValueError` naming the isolated nodes. Starting
+temperatures must be finite and above 0 K. If the Jacobian still turns out
+singular during the iteration, `solve_steady` raises `RuntimeError`.
 
-**Alternatives.** Rely on `numpy.linalg.solve` errors only.
+**Alternatives.** Rely on `numpy.linalg.solve` errors only; report a singular
+Jacobian as `ValueError`.
 
 **Rationale.** A clear message ("nodes X, Y have no path to a boundary") is
-far more useful than a linear-algebra error. The fallback covers cases the
-graph check cannot see, e.g. a node linked only by radiation at 0 K, whose
-linearised conductance 4σRT³ is zero.
+far more useful than a linear-algebra error. A singular Jacobian found during
+the iteration is a numerical failure rather than invalid input, hence
+`RuntimeError`. It is rare: a radiation-only link loses its linearised
+conductance 4σRT³ only at 0 K, and the T > 0 check together with D-009 keeps
+temperatures away from 0 K.
