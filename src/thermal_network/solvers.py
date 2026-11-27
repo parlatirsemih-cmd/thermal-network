@@ -6,9 +6,9 @@ Energy balance for diffusion node i (see docs/notes/01-thermal-networks.md):
 
 Boundary nodes keep their prescribed temperature.
 
-The bodies of these functions are the solver core and are intentionally left
-unimplemented: they are written by the project owner. The signatures and
-docstrings are the contract that ``tests/test_analytic_*.py`` checks.
+``net_heat`` evaluates the right-hand side of this balance. The solvers are
+checked against closed-form solutions in ``tests/test_analytic_*.py``; their
+signatures and docstrings are the contract those tests rely on.
 """
 
 from __future__ import annotations
@@ -44,8 +44,8 @@ def net_heat(model: Model, T: NDArray[np.float64]) -> NDArray[np.float64]:
     if T.shape != (model.n_nodes,):
         raise ValueError(f"T must have shape ({model.n_nodes},), got {T.shape}")
 
-    # Start from the internal loads (always 0 for boundary nodes). New array:
-    # the caller's T is never modified.
+    # Start from the internal loads (always 0 for boundary nodes);
+    # model.loads() returns a new array.
     Q = model.loads()
 
     # Each link: compute the flux once, add it at one end, subtract it at the
