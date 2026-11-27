@@ -52,4 +52,4 @@ VALIDATION.md          validation cases and results
 
 ## License
 
-Not decided yet (see `DECISIONS.md`, D-004).
+Apache-2.0, see `LICENSE`.

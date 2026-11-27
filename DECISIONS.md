@@ -53,26 +53,17 @@ marker must be removed once the core works.
 
 ---
 
-## D-004 License — proposed (owner decides)
+## D-004 License — accepted
 
-**Options.**
+**Decision.** Apache-2.0.
 
-| | MIT | Apache-2.0 |
-|---|---|---|
-| Length / readability | Very short | Long, more formal |
-| Explicit patent grant | No | Yes, with patent-retaliation clause |
-| Requirements on redistributors | Keep copyright + license text | Same, plus state changes, keep `NOTICE` |
-| Compatible with GPLv2 | Yes | No (GPLv3 yes) |
-| Common in scientific Python | NumPy/SciPy use BSD-3 (similar to MIT) | Common in industry-backed projects |
+(options table stays as is)
 
-**Considerations for this project.** If the tool may later attract companies
-(TVAC correlation, ECSS reporting), Apache-2.0's patent grant gives users more
-legal certainty and is often preferred by corporate legal teams. MIT is
-simpler and maximally permissive. Both allow a later commercial offering by the
-author. I am not a lawyer; check <https://choosealicense.com> and the license
-texts themselves.
-
-**Next action.** Pick one, add `LICENSE`, set `license` in `pyproject.toml`.
+**Rationale.** The explicit patent grant and patent-retaliation clause give
+companies (the long-term audience: TVAC correlation, ECSS reporting) more
+legal certainty than MIT. The extra obligations (state changes, keep NOTICE)
+are small for users. GPLv2 incompatibility is not relevant for this project.
+No per-file license headers, to keep sources short.
 
 ---
 

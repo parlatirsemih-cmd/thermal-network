@@ -8,12 +8,12 @@ version = "0.0.1"
 description = "Code-first lumped-parameter (nodal) thermal solver for small spacecraft and electronics."
 readme = "README.md"
 requires-python = ">=3.11"
+license = "Apache-2.0"
 authors = [{ name = "Semih Parlatır" }]
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.11",
 ]
-# License: not decided yet, see DECISIONS.md (D-004).
 
 [project.optional-dependencies]
 dev = [
