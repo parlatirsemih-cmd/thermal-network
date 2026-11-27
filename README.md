@@ -54,6 +54,7 @@ src/thermal_network/   package
 tests/                 pytest suite, incl. analytic validation cases
 examples/              runnable example models
 docs/notes/            theory notes: thermal networks, steady state, transient
+scripts/               maintenance scripts (fills VALIDATION.md)
 experiments/           physical validation experiment (Phase 1)
 DECISIONS.md           design decisions log
 VALIDATION.md          validation cases and results

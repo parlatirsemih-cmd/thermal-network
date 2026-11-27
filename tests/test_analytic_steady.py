@@ -1,59 +1,34 @@
-"""Analytic validation cases for the steady-state solver (VALIDATION.md V-01..V-03)."""
+"""Analytic validation cases for the steady-state solver (VALIDATION.md V-01..V-03).
+
+The cases themselves (models and expected solutions) are defined in models.py,
+shared with scripts/update_validation.py.
+"""
 
 import numpy as np
 import pytest
-from analytic_solutions import radiative_equilibrium
+from models import (
+    T_SPACE,
+    expected_mixed,
+    expected_v01,
+    expected_v02,
+    make_mixed_model,
+    make_v01_model,
+    make_v02_model,
+)
 
 from thermal_network import Model, net_heat, solve_steady
 
-T_SPACE = 3.0  # K, deep-space sink used by the radiative cases
-
 
 def test_v01_linear_chain() -> None:
-    """Heater -G12- middle -G23- boundary. Series resistances, exact."""
-    q, G12, G23, T_b = 10.0, 0.5, 2.0, 293.15
-    m = Model()
-    m.add_node("n1", capacitance=1.0, T0=300.0, q=q)
-    m.add_node("n2", capacitance=1.0, T0=300.0)
-    m.add_boundary("n3", T=T_b)
-    m.add_conductor("n1", "n2", G12)
-    m.add_conductor("n2", "n3", G23)
-
-    T = solve_steady(m)
-
-    T2 = T_b + q / G23
-    T1 = T2 + q / G12
-    np.testing.assert_allclose(T, [T1, T2, T_b], rtol=0, atol=1e-6)
+    """Series resistances, exact."""
+    T = solve_steady(make_v01_model())
+    np.testing.assert_allclose(T, expected_v01(), rtol=0, atol=1e-6)
 
 
 def test_v02_radiative_equilibrium() -> None:
-    q, R = 10.0, 0.01
-    m = Model()
-    m.add_node("n", capacitance=1.0, T0=300.0, q=q)
-    m.add_boundary("space", T=T_SPACE)
-    m.add_radiative_link("n", "space", R)
-
-    T = solve_steady(m)
-
-    assert T[0] == pytest.approx(radiative_equilibrium(q, R, T_SPACE), abs=1e-6)
+    T = solve_steady(make_v02_model())
+    np.testing.assert_allclose(T, expected_v02(), rtol=0, atol=1e-6)
     assert T[1] == T_SPACE
-
-
-def make_mixed_model(T0: float = 300.0) -> Model:
-    """V-03. Heater -G- radiator -R- space. Conduction and radiation in series."""
-    m = Model()
-    m.add_node("heater", capacitance=1.0, T0=T0, q=10.0)
-    m.add_node("radiator", capacitance=1.0, T0=T0)
-    m.add_boundary("space", T=T_SPACE)
-    m.add_conductor("heater", "radiator", G=1.0)
-    m.add_radiative_link("radiator", "space", R=0.01)
-    return m
-
-
-def expected_mixed() -> np.ndarray:
-    # All 10 W pass through both links in series.
-    T_rad = radiative_equilibrium(10.0, 0.01, T_SPACE)
-    return np.array([T_rad + 10.0 / 1.0, T_rad, T_SPACE])
 
 
 def test_v03_mixed_conduction_radiation() -> None:
