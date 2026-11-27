@@ -9,17 +9,12 @@ import numpy as np
 import pytest
 from analytic_solutions import (
     linear_network_transient,
-    radiative_equilibrium,
     single_node_conductive_cooling,
     single_node_radiative_cooling,
 )
+from models import expected_mixed, make_mixed_model
 
 from thermal_network import Model, solve_transient
-
-# Remove this marker once solve_transient is implemented.
-pytestmark = pytest.mark.xfail(
-    raises=NotImplementedError, strict=True, reason="solver core not implemented yet"
-)
 
 ATOL_K = 0.05
 
@@ -89,15 +84,9 @@ def test_v06_single_node_radiative_cooling() -> None:
 
 def test_v07_transient_reaches_steady_state() -> None:
     """Long transient must converge to the steady solution (consistency check)."""
-    m = Model()
-    m.add_node("heater", capacitance=50.0, T0=293.15, q=10.0)
-    m.add_node("radiator", capacitance=50.0, T0=293.15)
-    m.add_boundary("space", T=3.0)
-    m.add_conductor("heater", "radiator", G=1.0)
-    m.add_radiative_link("radiator", "space", R=0.01)
+    m = make_mixed_model(T0=293.15, capacitance=50.0)  # the V-03 network
 
     # Slowest linearised mode: (C1 + C2) / (4 sigma R T_rad^3) ~ 0.9e3 s; run ~20 of them.
     _, T = solve_transient(m, t_end=20_000.0, dt=10.0)
 
-    T_rad = radiative_equilibrium(10.0, 0.01, 3.0)
-    np.testing.assert_allclose(T[-1, :2], [T_rad + 10.0, T_rad], rtol=0, atol=1e-3)
+    np.testing.assert_allclose(T[-1], expected_mixed(), rtol=0, atol=1e-3)

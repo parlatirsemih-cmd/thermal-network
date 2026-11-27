@@ -61,11 +61,14 @@ def expected_v02() -> NDArray[np.float64]:
 V03_Q, V03_G, V03_R = 10.0, 1.0, 0.01
 
 
-def make_mixed_model(T0: float = 300.0) -> Model:
-    """V-03. heater (load q) -G- radiator -R- space."""
+def make_mixed_model(T0: float = 300.0, capacitance: float = 1.0) -> Model:
+    """V-03 (and V-07). heater (load q) -G- radiator -R- space.
+
+    ``capacitance`` [J/K] of both diffusion nodes only matters for transients.
+    """
     m = Model()
-    m.add_node("heater", capacitance=1.0, T0=T0, q=V03_Q)
-    m.add_node("radiator", capacitance=1.0, T0=T0)
+    m.add_node("heater", capacitance=capacitance, T0=T0, q=V03_Q)
+    m.add_node("radiator", capacitance=capacitance, T0=T0)
     m.add_boundary("space", T=T_SPACE)
     m.add_conductor("heater", "radiator", G=V03_G)
     m.add_radiative_link("radiator", "space", R=V03_R)

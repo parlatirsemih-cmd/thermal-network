@@ -57,7 +57,15 @@ marker must be removed once the core works.
 
 **Decision.** Apache-2.0.
 
-(options table stays as is)
+**Alternatives.** MIT.
+
+| | MIT | Apache-2.0 |
+|---|---|---|
+| Length / readability | Very short | Long, more formal |
+| Explicit patent grant | No | Yes, with patent-retaliation clause |
+| Requirements on redistributors | Keep copyright + license text | Same, plus state changes, keep `NOTICE` |
+| Compatible with GPLv2 | Yes | No (GPLv3 yes) |
+| Common in scientific Python | NumPy/SciPy use BSD-3 (similar to MIT) | Common in industry-backed projects |
 
 **Rationale.** The explicit patent grant and patent-retaliation clause give
 companies (the long-term audience: TVAC correlation, ECSS reporting) more
@@ -124,32 +132,56 @@ bounds the remaining error. A residual in watts maps to a temperature error
 only through the network's conductances, which vary by orders of magnitude
 between models.
 
+The residual is also a poor stopping test at high temperatures: it cannot
+get below its rounding floor $\varepsilon \sigma R T^4$ (seen in a test model
+at 31 700 K: floor ~4e-6 W while the last Newton step was 1e-12 K). The
+residual is still reported in error messages.
+
 ---
 
 ## D-009 Newton step control: per-node relative limit — accepted
 
 **Decision.** Each component of the Newton step is limited separately: in one
-iteration a node's temperature may change by at most a factor
-`STEP_FACTOR = 2` up or down, i.e. it stays within [T/2, 2T].
+iteration a node's temperature stays within $[T/2, 2T]$ (`STEP_FACTOR = 2`,
+applied by `_limit_step`). This also keeps every temperature above 0 K. A node
+at exactly 0 K (possible as a transient initial state) has no upper limit,
+since $2 \cdot 0 = 0$ would pin it there.
 
-**Alternatives.** Undamped Newton; scaling the whole step by one factor (keeps
-the Newton direction); an absolute limit per node (e.g. 100 K); line search;
-trust region.
+**Alternatives.** Undamped Newton; scaling the whole step so that no node
+changes by more than 100 K, which keeps the Newton direction; per-node
+absolute clipping; backtracking line search; Picard (secant) iteration;
+pseudo-transient continuation.
 
-**Rationale.** Scaling the whole step fails on 12 of 16 starting guesses in
-`test_cold_node_next_to_hot_node`: far from the solution, the tangent at a hot
-node overestimates the change of T^4, Newton prescribes a meaningless step of
-order 1e6 K for a cold neighbour, and that one component shrinks the common
-factor to ~1e-5 so no node moves. Limiting each node separately converges on
-all 16 (8–13 iterations).
+**Rationale.** Measured on 3000 random networks (2–5 diffusion nodes,
+$q \ge 0$, mixed links, each node guessed independently in 5–2000 K) with
+`max_iter = 50`:
 
-A relative limit suits radiation: the range over which the tangent of T^4 can
-be trusted grows with T. It also keeps every temperature above 0 K, so Newton
-cannot drift towards the negative root of T^4. In the V-03 network it needs 8
-iterations from 50 K and 9 from 1000 K; an absolute 100 K limit needs 8 and 11,
-undamped Newton 22 and 9. Near the solution the limit is inactive, so
-quadratic convergence is kept. The limit gives no global convergence
-guarantee; switch to a line search or trust region if a model needs it.
+| Damping | Converged | Median iterations |
+|---|---|---|
+| Whole-step scaling, 100 K | 2588 | 18 |
+| Line search on that | 2588 | 18 |
+| Pseudo-transient continuation | 2651 | 20 |
+| Per-node clip, ±100 K | 2732 | 16 |
+| Undamped, never below $T/2$ | 2981 | 10 |
+| **Per-node, within $[T/2, 2T]$** | **3000** | **10** |
+
+Whole-step scaling fails when one node's step is huge and meaningless: a cold
+node radiating to a hot neighbour has an own slope $4\sigma R T^3 \approx 0$,
+the Jacobian is nearly singular, and scaling the step to that node freezes all
+others (`test_cold_node_next_to_hot_node`: 12 of 16 guesses fail). A relative
+limit fits radiation, which scales with $T^4$: 100 K is a lot at 50 K and
+little at 2000 K. Undamped Newton overshoots from cold guesses (V-03 from
+50 K: first step to ~35 000 K, 22 iterations; with the limit: 8; from 1000 K:
+9 with the limit). Near the solution the limit is inactive, so quadratic
+convergence is kept.
+
+Undamped Picard diverges on V-03 itself: for one radiating node the secant
+update is the fixed-point map $T \mapsto T_s + q/(\sigma R (T+T_s)(T^2+T_s^2))$,
+whose slope at the solution is about $-3$ (see section 2.3 of the notes).
+
+**Risk.** No convergence proof; the random test set has no negative loads
+(which may have no physical steady state) and at most 5 diffusion nodes.
+Revisit with larger models in Phase 1.
 
 ---
 
@@ -170,3 +202,65 @@ the iteration is a numerical failure rather than invalid input, hence
 `RuntimeError`. It is rare: a radiation-only link loses its linearised
 conductance 4σRT³ only at 0 K, and the T > 0 check together with D-009 keeps
 temperatures away from 0 K.
+
+---
+
+## D-011 Transient solver: backward Euler with a per-step Newton — accepted
+
+**Decision.**
+
+1. *Code sharing.* `solve_transient` has its own short Newton loop. Only the
+   step limit is shared (`_limit_step`, the D-009 rule), so that rule lives in
+   one place.
+2. *Newton inside a step.* Stop when the Newton step is below
+   `TRANSIENT_TOL = 1e-6` K and apply it; at most `TRANSIENT_MAX_ITER = 30`
+   iterations. Not user-settable in Phase 0 (the signature stays as is).
+3. *Initial guess and step limit.* The previous time step is the initial
+   guess. Iterates are limited per node as in D-009, except that a node at
+   exactly 0 K has no upper limit.
+4. *Contract checks.* `dt` and `t_end` must be finite and > 0, and
+   `round(t_end / dt) * dt` must equal `t_end` to a relative 1e-9; the time
+   grid is `linspace(0, t_end, n + 1)`, so `t[-1] == t_end` exactly. A
+   diffusion node may start at 0 K, and a model needs no boundary node.
+5. *Non-convergence.* `RuntimeError` naming the time step, `t`, the worst node
+   and the residual, and suggesting a smaller `dt`.
+
+**Alternatives.** (1) One `_newton` helper shared with `solve_steady`.
+(2) The steady `tol = 1e-9`, or a user-facing `tol` argument. (4) Rejecting a
+0 K initial state; requiring a boundary node.
+
+**Rationale.** (1) The two loops differ in what they check and report:
+steady needs the boundary-path check, a user `T_guess` and step history;
+transient needs neither, because $\mathbf C/\Delta t$ makes every step well
+posed ($\mathbf C/\Delta t - \mathbf J$ is strictly column diagonally
+dominant), but reports the time step. A shared loop would need options for
+every difference. Two users are not enough to know the right abstraction.
+
+(2) Measured on V-06 (20 000 steps): `tol` of 1e-3, 1e-6 and 1e-9 K all take
+2 solves per step and give the same end error, 2.4e-3 K, which is backward
+Euler's own error. Since the last step is applied, quadratic convergence
+leaves an error of order (1e-6)^2. 1e-12 K adds a third solve (rounding
+floor). 1e-6 K costs the same as 1e-9 K and keeps a margin from that floor.
+A linear problem takes 2 solves per step: one to solve, one to confirm.
+
+(3) The previous step is within $O(\Delta t/\tau)$ of the answer. It is a poor
+guess when the solution jumps within one step: a load switching on, or
+$\Delta t \gg \tau$ (measured: a cold node with a heater and
+$\Delta t = 100$ s took 9 iterations in its first step, then 4–5). A node
+doubling its temperature within one step means the step does not resolve
+that transient; the limit then only costs iterations, it does not change
+the converged result. At exactly 0 K the relative limit would pin the node
+($2 \cdot 0 = 0$), hence the exception.
+
+(4) `1.0 / 0.1` is 9.999999999999998, so an exact test would reject a valid
+grid. A 0 K initial state and a closed system (no boundary) are physical:
+backward Euler then conserves $\sum_i C_i T_i$ exactly (tested).
+
+(5) A smaller `dt` is the right first fix: it brings the previous state
+closer and increases $\mathbf C/\Delta t$, which makes each step more linear.
+
+**Results.** V-04 0.0184 K (predicted 0.018 K), observed order 0.994 and
+0.997, V-05 0.0056 K, V-06 0.0027 K, V-07 6.5e-8 K. Full test suite 2.7 s.
+
+**Not done.** Adaptive steps or automatic step halving on non-convergence;
+time-varying loads.

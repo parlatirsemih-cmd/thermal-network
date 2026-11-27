@@ -9,10 +9,11 @@ Boundary nodes keep their prescribed temperature.
 ``net_heat`` evaluates the right-hand side of this balance. The solvers are
 checked against closed-form solutions in ``tests/test_analytic_*.py``; their
 signatures and docstrings are the contract those tests rely on.
-``solve_transient`` is not implemented yet.
 """
 
 from __future__ import annotations
+
+import math
 
 import numpy as np
 from numpy.typing import NDArray
@@ -27,6 +28,13 @@ SIGMA: float = Stefan_Boltzmann
 STEP_FACTOR: float = 2.0
 """In one Newton step a node temperature changes by at most this factor, up or
 down: T_new is kept within [T / STEP_FACTOR, T * STEP_FACTOR] (D-009)."""
+
+
+TRANSIENT_TOL: float = 1e-6
+"""Newton stopping tolerance inside one transient time step [K] (D-011)."""
+
+TRANSIENT_MAX_ITER: int = 30
+"""Newton iterations allowed per transient time step (D-011)."""
 
 
 def net_heat(model: Model, T: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -212,8 +220,7 @@ def solve_steady(
         # meaningless step (a cold node, whose own slope 4 sigma R T^3 is ~0)
         # freeze all the others. The lower limit also keeps T > 0: T^4 is even,
         # so Newton could otherwise converge to a negative "solution".
-        T_free = T[free]
-        T[free] = np.clip(T_free + dT, T_free / STEP_FACTOR, T_free * STEP_FACTOR)
+        T[free] = _limit_step(T[free], dT)
 
     names = [model.nodes[i].name for i in free_idx]
     F = net_heat(model, T)[free]
@@ -228,6 +235,18 @@ def solve_steady(
         f"  step sizes, last {min(5, len(steps))} iterations: {recent} K\n"
         "Try a better T_guess or a larger max_iter."
     )
+
+
+def _limit_step(T: NDArray[np.float64], dT: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Apply a Newton step, keeping each temperature within a factor STEP_FACTOR.
+
+    Returns ``T + dT`` clipped to ``[T / STEP_FACTOR, T * STEP_FACTOR]`` node by
+    node (D-009). A node at exactly 0 K (possible as a transient initial
+    state) has no upper limit, since ``STEP_FACTOR * 0`` would pin it there; the
+    lower limit 0 still keeps it from going negative.
+    """
+    upper = np.where(T > 0.0, T * STEP_FACTOR, np.inf)
+    return np.clip(T + dT, T / STEP_FACTOR, upper)
 
 
 def _check_paths_to_boundary(model: Model) -> None:
@@ -267,15 +286,82 @@ def solve_transient(
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Integrate the energy balance from t = 0 to ``t_end`` with fixed step ``dt``.
 
-    Phase 0 target: backward (implicit) Euler, first-order accurate.
+    Backward (implicit) Euler, first-order accurate. Each step solves, for the
+    diffusion nodes,
+
+        R(T) = C / dt * (T - T_prev) - net_heat(T) = 0
+
+    with Newton's method (matrix C / dt - J), starting from the previous step
+    and limiting each iterate with the same per-node rule as ``solve_steady``.
+    Newton stops when its step is below ``TRANSIENT_TOL``; that step is applied.
+    Boundary nodes keep their temperature. Unlike the steady problem, no
+    boundary node is required: C / dt makes every step well posed.
 
     Args:
         model: The thermal network. Initial state is model.initial_temperatures().
-        t_end: End time [s]; must be an integer multiple of ``dt``.
-        dt: Time step [s].
+        t_end: End time [s], > 0; must be an integer multiple of ``dt`` (to a
+            relative tolerance of 1e-9).
+        dt: Time step [s], > 0.
 
     Returns:
         ``(t, T)`` with ``t`` of shape (n_steps + 1,) starting at 0 and ending at
         ``t_end``, and ``T`` of shape (n_steps + 1, n_nodes) in kelvin.
+
+    Raises:
+        ValueError: If ``dt`` or ``t_end`` is not finite and positive, or
+            ``t_end`` is not an integer multiple of ``dt``.
+        RuntimeError: If Newton does not converge within ``TRANSIENT_MAX_ITER``
+            iterations in some time step.
     """
-    raise NotImplementedError("solver core: to be written")
+    if not (math.isfinite(dt) and dt > 0.0):
+        raise ValueError(f"dt must be finite and > 0, got {dt!r}")
+    if not (math.isfinite(t_end) and t_end > 0.0):
+        raise ValueError(f"t_end must be finite and > 0, got {t_end!r}")
+    # 1.0 / 0.1 is 9.999999999999998 in floating point: round, then check.
+    n_steps = round(t_end / dt)
+    if n_steps < 1 or not math.isclose(n_steps * dt, t_end, rel_tol=1e-9):
+        raise ValueError(f"t_end = {t_end!r} s is not an integer multiple of dt = {dt!r} s")
+
+    # The time grid is built from t_end, so t[-1] == t_end exactly; the step
+    # actually taken differs from dt by at most the 1e-9 checked above.
+    t = np.linspace(0.0, t_end, n_steps + 1)
+    h = t_end / n_steps
+
+    free = ~model.boundary_mask()
+    T = model.initial_temperatures()
+    history = np.empty((n_steps + 1, model.n_nodes), dtype=np.float64)
+    history[0] = T
+    if not free.any():
+        history[1:] = T
+        return t, history
+
+    C_over_h = model.capacitances()[free] / h
+    names = [model.nodes[i].name for i in np.flatnonzero(free)]
+
+    for k in range(1, n_steps + 1):
+        T_prev = T[free].copy()
+        for _ in range(TRANSIENT_MAX_ITER):
+            R = C_over_h * (T[free] - T_prev) - net_heat(model, T)[free]
+            # C / h - J is strictly column diagonally dominant (the columns of
+            # J sum to zero), so it is never singular.
+            A = np.diag(C_over_h) - jacobian(model, T)[np.ix_(free, free)]
+            dT = np.linalg.solve(A, -R)
+            step = float(np.abs(dT).max())
+            if step < TRANSIENT_TOL:
+                T[free] += dT
+                break
+            if not np.isfinite(step):
+                raise RuntimeError(f"non-finite Newton step in time step {k} (t = {t[k]:g} s)")
+            T[free] = _limit_step(T[free], dT)
+        else:
+            i = int(np.argmax(np.abs(dT)))
+            raise RuntimeError(
+                f"Newton did not converge in time step {k} of {n_steps} "
+                f"(t = {t[k]:g} s) within {TRANSIENT_MAX_ITER} iterations:\n"
+                f"  last max|dT| = {step:.2e} K at node {names[i]!r} (T = {T[free][i]:.1f} K)\n"
+                f"  last max|R|  = {np.abs(R).max():.2e} W\n"
+                "Try a smaller dt: it makes each step closer to the previous state."
+            )
+        history[k] = T
+
+    return t, history
