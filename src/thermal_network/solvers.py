@@ -1,0 +1,88 @@
+"""Steady-state and transient solvers.
+
+Energy balance for diffusion node i (see docs/physics.md):
+
+    C_i dT_i/dt = q_i + sum_j G_ij (T_j - T_i) + sigma sum_j R_ij (T_j^4 - T_i^4)
+
+Boundary nodes keep their prescribed temperature.
+
+The bodies of these functions are the solver core and are intentionally left
+unimplemented: they are written by the project owner. The signatures and
+docstrings are the contract that ``tests/test_analytic_*.py`` checks.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from numpy.typing import NDArray
+from scipy.constants import Stefan_Boltzmann
+
+from thermal_network.model import Model
+
+SIGMA: float = Stefan_Boltzmann
+"""Stefan-Boltzmann constant [W m^-2 K^-4] (exact in the 2019 SI)."""
+
+
+def net_heat(model: Model, T: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Net heat flow into every node [W] at temperatures ``T`` [K].
+
+    For a diffusion node this is the right-hand side of the energy balance
+    (C_i dT_i/dt). For a boundary node it is the heat the network delivers to
+    that boundary, which the boundary absorbs.
+
+    Args:
+        model: The thermal network.
+        T: Temperatures of all nodes, shape (n_nodes,), in model index order.
+
+    Returns:
+        Array of shape (n_nodes,).
+    """
+    raise NotImplementedError("solver core: to be written")
+
+
+def solve_steady(
+    model: Model,
+    T_guess: NDArray[np.float64] | None = None,
+    tol: float = 1e-9,
+    max_iter: int = 50,
+) -> NDArray[np.float64]:
+    """Solve net_heat(T) = 0 on all diffusion nodes.
+
+    Args:
+        model: The thermal network. Must contain at least one boundary node,
+            otherwise the steady state is not unique.
+        T_guess: Starting temperatures [K], shape (n_nodes,). Defaults to the
+            model's initial temperatures. Boundary entries are ignored.
+        tol: Convergence tolerance (definition is part of the implementation;
+            document it here).
+        max_iter: Maximum number of iterations.
+
+    Returns:
+        Temperatures of all nodes [K], shape (n_nodes,).
+
+    Raises:
+        ValueError: If the model has no boundary node.
+        RuntimeError: If the iteration does not converge within ``max_iter``.
+    """
+    raise NotImplementedError("solver core: to be written")
+
+
+def solve_transient(
+    model: Model,
+    t_end: float,
+    dt: float,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Integrate the energy balance from t = 0 to ``t_end`` with fixed step ``dt``.
+
+    Phase 0 target: backward (implicit) Euler, first-order accurate.
+
+    Args:
+        model: The thermal network. Initial state is model.initial_temperatures().
+        t_end: End time [s]; must be an integer multiple of ``dt``.
+        dt: Time step [s].
+
+    Returns:
+        ``(t, T)`` with ``t`` of shape (n_steps + 1,) starting at 0 and ending at
+        ``t_end``, and ``T`` of shape (n_steps + 1, n_nodes) in kelvin.
+    """
+    raise NotImplementedError("solver core: to be written")
