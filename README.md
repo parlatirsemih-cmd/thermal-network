@@ -59,6 +59,13 @@ DECISIONS.md           design decisions log
 VALIDATION.md          validation cases and results
 ```
 
+## Authorship
+
+Developed by Semih Parlatır, with Claude (Anthropic) as an AI pair
+programmer. Scaffolding, tests and parts of the documentation were written
+together; those commits list Claude as co-author. Design decisions, the solver
+core and validation are the author's responsibility.
+
 ## License
 
 Apache-2.0, see `LICENSE`.
