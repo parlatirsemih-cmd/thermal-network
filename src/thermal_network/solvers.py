@@ -36,8 +36,36 @@ def net_heat(model: Model, T: NDArray[np.float64]) -> NDArray[np.float64]:
 
     Returns:
         Array of shape (n_nodes,).
+
+    Raises:
+        ValueError: If ``T`` does not have shape (n_nodes,).
     """
-    raise NotImplementedError("solver core: to be written")
+    T = np.asarray(T, dtype=np.float64)
+    if T.shape != (model.n_nodes,):
+        raise ValueError(f"T must have shape ({model.n_nodes},), got {T.shape}")
+
+    # Start from the internal loads (always 0 for boundary nodes). New array:
+    # the caller's T is never modified.
+    Q = model.loads()
+
+    # Each link: compute the flux once, add it at one end, subtract it at the
+    # other. flux_ab is the heat flowing from a to b, i.e. into b.
+    for c in model.conductors:
+        ia, ib = model.index(c.a), model.index(c.b)
+        flux_ab = c.G * (T[ia] - T[ib])
+        Q[ia] -= flux_ab
+        Q[ib] += flux_ab
+
+    for r in model.radiative_links:
+        ia, ib = model.index(r.a), model.index(r.b)
+        flux_ab = SIGMA * r.R * (T[ia] ** 4 - T[ib] ** 4)
+        Q[ia] -= flux_ab
+        Q[ib] += flux_ab
+
+    # No special case for boundaries: a boundary has no load, so its entry is
+    # exactly the sum of the fluxes the network sends into it, i.e. the heat it
+    # absorbs.
+    return Q
 
 
 def solve_steady(
