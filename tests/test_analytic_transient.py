@@ -57,7 +57,7 @@ def test_v04_observed_order_of_accuracy() -> None:
 
 
 def test_v05_three_node_linear_transient() -> None:
-    """Two diffusion nodes + boundary. Time constants ~1.7e3 s and ~1.8e2 s."""
+    """Two diffusion nodes + boundary. Time constants ~2.1e3 s and ~1.8e2 s."""
     C1, C2, G12, G2b, q1, T_b = 500.0, 1500.0, 2.0, 1.0, 20.0, 293.15
     m = Model()
     m.add_node("n1", capacitance=C1, T0=T_b, q=q1)

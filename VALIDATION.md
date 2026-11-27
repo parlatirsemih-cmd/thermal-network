@@ -14,7 +14,7 @@ formulas in `tests/analytic_solutions.py`.
 | V-03 | Heater –G– radiator –R– space, steady | Mixed links; convergence from 50 K and 1000 K guesses; energy conservation | 374.416 K / 364.416 K | 1e-6 K | — | — | pending |
 | V-04 | Single node conductive cooling, τ = 1000 s | Transient, linear | T_b + ΔT e^(−t/τ) | 0.05 K (dt = 1 s) | — | — | pending |
 | V-04b | Same, dt = 20/10/5 s | Observed order of accuracy | p = 1 (backward Euler) | ±0.1 | — | — | pending |
-| V-05 | 2 diffusion nodes + boundary, τ ≈ 1.7e3 s and 1.8e2 s | Transient, coupled linear (exact via matrix exponential) | expm solution | 0.05 K | — | — | pending |
+| V-05 | 2 diffusion nodes + boundary, τ ≈ 2.1e3 s and 1.8e2 s | Transient, coupled linear (exact via matrix exponential) | expm solution | 0.05 K | — | — | pending |
 | V-06 | Single node radiating to 0 K | Transient, nonlinear | (T0⁻³ + 3σRt/C)^(−⅓) | 0.05 K | — | — | pending |
 | V-07 | V-03 network, long transient | Transient → steady consistency | V-03 values | 1e-3 K | — | — | pending |
 
