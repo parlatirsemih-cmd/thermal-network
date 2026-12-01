@@ -33,9 +33,10 @@ from thermal_network import (
 from thermal_network.environment import local_frame
 from thermal_network.orbit import EARTH_RADIUS
 
-ENV = Environment(solar_flux=V11_SOLAR, earth_ir=V11_IR, albedo=V11_ALBEDO)
-NO_IR = Environment(solar_flux=V11_SOLAR, earth_ir=0.0, albedo=0.0)  # direct solar only
-NO_SUN = Environment(solar_flux=0.0, earth_ir=V11_IR, albedo=V11_ALBEDO)  # IR only
+ENV = Environment(solar_flux=V11_SOLAR, earth_ir=V11_IR, albedo=V11_ALBEDO, source_altitude=0.0)
+# direct solar only, and IR only
+NO_IR = Environment(solar_flux=V11_SOLAR, earth_ir=0.0, albedo=0.0, source_altitude=0.0)
+NO_SUN = Environment(solar_flux=0.0, earth_ir=V11_IR, albedo=V11_ALBEDO, source_altitude=0.0)
 ZENITH, NADIR, RAM = (0.0, 0.0, 1.0), (0.0, 0.0, -1.0), (1.0, 0.0, 0.0)
 
 
@@ -275,10 +276,17 @@ def test_normal_is_normalised() -> None:
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("solar_flux", -1.0), ("earth_ir", -1.0), ("albedo", -0.1), ("albedo", 1.1)],
+    [
+        ("solar_flux", -1.0),
+        ("earth_ir", -1.0),
+        ("albedo", -0.1),
+        ("albedo", 1.1),
+        ("source_altitude", -1.0),
+    ],
 )
 def test_bad_environment(field: str, value: float) -> None:
-    values = {"solar_flux": 1.0, "earth_ir": 1.0, "albedo": 0.3, field: value}
+    values = {"solar_flux": 1.0, "earth_ir": 1.0, "albedo": 0.3, "source_altitude": 0.0}
+    values[field] = value
     with pytest.raises(ValueError, match=field):
         Environment(**values)
 

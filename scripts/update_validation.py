@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-12. "Error" is
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-13. "Error" is
 the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -60,6 +60,7 @@ from models import (  # noqa: E402
     V12_NORMALS,
     V12_SUN_AZIMUTHS,
     V12_THETA_SS,
+    V13_TABLE,
     backward_euler_v08,
     expected_mixed,
     expected_v01,
@@ -78,6 +79,7 @@ from models import (  # noqa: E402
     make_v07_model,
     make_v08_loads,
     make_v08_model,
+    orbit_average_sza_correction,
     v08_error_bound,
     v12_sun,
 )
@@ -217,7 +219,7 @@ def v10() -> Result:
 
 def v11() -> Result:
     worst = 0.0
-    environment = Environment(solar_flux=V11_SOLAR, earth_ir=0.0, albedo=0.0)
+    environment = Environment(solar_flux=V11_SOLAR, earth_ir=0.0, albedo=0.0, source_altitude=0.0)
     for beta in V11_BETAS:
         orbit = CircularOrbit(altitude=V11_ALTITUDE, beta_deg=beta)
         for normal in V11_NORMALS:
@@ -249,6 +251,15 @@ def v12() -> Result:
     obtained = f"F_a = {F0:.4f} (nadir, Sun at zenith, 400 km)"
     n_cases = len(V12_ALTITUDES) * len(V12_THETA_SS) * len(V12_SUN_AZIMUTHS) * len(normals)
     return obtained, worst, f"{worst:.1e} (absolute, worst of {n_cases} cases)"
+
+
+def v13() -> Result:
+    computed = {beta: orbit_average_sza_correction(beta) for beta in V13_TABLE}
+    worst = max(abs(computed[b] - v) for b, v in V13_TABLE.items())
+    c0, c60, c90 = computed[0.0], computed[60.0], computed[90.0]
+    # not "<c>": GitHub would read it as an HTML tag inside the table
+    obtained = f"⟨c⟩ = {c0:.4f} (beta = 0), {c60:.4f} (60), {c90:.4f} (90)"
+    return obtained, worst, f"{worst:.4f} (absolute, worst of {len(V13_TABLE)} rows)"
 
 
 def _errors(m: Model, T: NDArray[np.float64], expected: NDArray[np.float64]) -> tuple[float, float]:
@@ -303,6 +314,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-10": v10,
     "V-11": v11,
     "V-12": v12,
+    "V-13": v13,
 }
 
 

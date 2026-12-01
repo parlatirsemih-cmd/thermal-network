@@ -311,6 +311,39 @@ def v12_sun(theta_ss_deg: float, azimuth_deg: float) -> NDArray[np.float64]:
     return np.array([np.sin(th) * np.cos(az), np.sin(th) * np.sin(az), np.cos(th)])
 
 
+# --- V-13: SZA albedo correction, orbit averages ----------------------------
+
+# NASA/TM-2001-211221, Table 4.2.1-1: orbital-average albedo correction <c> by
+# beta angle [deg]. Defined as the max(0, cos theta_ss)-weighted orbit average
+# of c(theta_ss) (STEM user's guide, NASA/TM-2001-211222, eq. 2.21).
+V13_TABLE = {
+    0.0: 0.04,
+    10.0: 0.04,
+    20.0: 0.05,
+    30.0: 0.06,
+    40.0: 0.07,
+    50.0: 0.09,
+    60.0: 0.12,
+    70.0: 0.16,
+    80.0: 0.22,
+    90.0: 0.31,
+}
+V13_TOL = 0.005  # the table has two decimals
+
+
+def orbit_average_sza_correction(beta_deg: float, n: int = 200_001) -> float:
+    """<c> = int c(theta) cos(theta) du / int cos(theta) du over the sunlit
+    half, cos(theta) = cos(beta) cos(u). At beta = 90 deg, theta = 90 deg."""
+    from thermal_network.environment import sza_albedo_correction
+
+    if beta_deg >= 90.0:
+        return float(sza_albedo_correction(90.0)[0])
+    u = np.linspace(-np.pi / 2, np.pi / 2, n)
+    cos_theta = np.cos(np.radians(beta_deg)) * np.cos(u)
+    c = sza_albedo_correction(np.degrees(np.arccos(cos_theta)))
+    return float(np.sum(c * cos_theta) / np.sum(cos_theta))
+
+
 # --- unit-test networks -----------------------------------------------------
 
 

@@ -1,5 +1,6 @@
 """thermal-network: code-first lumped-parameter thermal solver."""
 
+from thermal_network.design_environments import averaging_time, design_environments
 from thermal_network.environment import (
     Environment,
     Surface,
@@ -23,6 +24,8 @@ __all__ = [
     "RadiativeLink",
     "Surface",
     "albedo_view_factor",
+    "averaging_time",
+    "design_environments",
     "earth_view_factor",
     "jacobian",
     "net_heat",

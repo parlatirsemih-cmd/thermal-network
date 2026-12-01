@@ -14,9 +14,14 @@ Loads on a surface of area A, solar absorptivity alpha and IR emissivity eps:
 
 - direct solar: alpha * S * A * max(0, n . s), zero in the Earth's shadow;
 - albedo: alpha * a * S * A * F_a, with F_a the albedo factor of a Lambertian
-  Earth of uniform albedo a (``albedo_view_factor``);
+  source sphere of uniform albedo a (``albedo_view_factor``); optionally a
+  depends on the solar zenith angle (``sza_correction``, D-017);
 - Earth IR: eps * q_IR * A * F_E, with F_E the view factor from the surface to
-  the Earth (a sphere of radius R_E emitting q_IR uniformly).
+  the source sphere, which emits q_IR uniformly.
+
+The source sphere of albedo and Earth IR has radius R_E + source_altitude
+(30 km for the NASA data of D-017, "top of atmosphere"); the Earth's shadow
+stays a cylinder of radius R_E (D-014).
 
 The surface emits to deep space through a radiative link R = eps * A, created
 by ``Surface.add_to`` so that eps and A are defined in one place.
@@ -38,6 +43,10 @@ from thermal_network.orbit import EARTH_RADIUS, CircularOrbit
 
 ALBEDO_GRID = (128, 256)  # (polar, azimuth) points on the visible cap, fixed by V-12
 ALBEDO_CHUNK = 256  # table rows per block in the exact albedo sum (memory bound)
+# Albedo correction for the solar zenith angle, c = C4 z^4 + C3 z^3 + C2 z^2 + C1 z
+# with z in degrees (Anderson, Justus, Batts 2001, NASA/TM-2001-211221, 4.2.1).
+SZA_COEFFICIENTS = (4.9115e-9, 6.0372e-8, -2.1793e-5, 1.3798e-3)  # C4, C3, C2, C1
+SZA_CLIP_DEG = 90.0  # the fit used data with SZA <= 65 deg; beyond 90 deg it diverges
 AlbedoModel = Literal["exact", "simple"]
 
 
@@ -51,14 +60,22 @@ class Environment:
         earth_ir: Earth IR flux q_IR, emitted uniformly from a sphere of radius
             R_E [W/m^2].
         albedo: Albedo a of a Lambertian, uniformly reflecting Earth, in [0, 1].
-            A published value may have been derived for a specific albedo model
-            (e.g. with the cos(theta_ss) form of the simple model); check what
-            the source assumes before using it with the exact model (D-016).
+            With ``sza_correction`` this is the value at zero solar zenith
+            angle. A published value may have been derived for a specific
+            albedo model; check what the source assumes (D-016, D-017).
+        source_altitude: Height [m] of the source sphere of albedo and Earth
+            IR above R_E, >= 0. 0 is the Earth's surface; the NASA data of
+            D-017 are referenced to 30 km.
+        sza_correction: If True, the albedo at a table row is
+            a + c(min(theta_ss, 90 deg)), with c the polynomial of D-017 and
+            theta_ss the solar zenith angle at the satellite.
     """
 
     solar_flux: float
     earth_ir: float
     albedo: float
+    source_altitude: float
+    sza_correction: bool = False
 
     def __post_init__(self) -> None:
         for name in ("solar_flux", "earth_ir"):
@@ -67,6 +84,23 @@ class Environment:
                 raise ValueError(f"{name} must be finite and >= 0 W/m^2, got {value!r}")
         if not (math.isfinite(self.albedo) and 0.0 <= self.albedo <= 1.0):
             raise ValueError(f"albedo must be in [0, 1], got {self.albedo!r}")
+        if not (math.isfinite(self.source_altitude) and self.source_altitude >= 0.0):
+            raise ValueError(
+                f"source_altitude must be finite and >= 0 m, got {self.source_altitude!r}"
+            )
+        if self.sza_correction:
+            top = self.albedo + float(sza_albedo_correction(SZA_CLIP_DEG)[0])
+            if top > 1.0:
+                raise ValueError(
+                    f"albedo {self.albedo!r} + SZA correction at 90 deg = {top:.3f} > 1"
+                )
+
+
+def sza_albedo_correction(theta_ss_deg: ArrayLike) -> NDArray[np.float64]:
+    """Albedo correction c(theta_ss) of D-017, with theta_ss clipped to [0, 90] deg."""
+    z = np.clip(np.atleast_1d(np.asarray(theta_ss_deg, dtype=np.float64)), 0.0, SZA_CLIP_DEG)
+    C4, C3, C2, C1 = SZA_COEFFICIENTS
+    return np.asarray(((C4 * z + C3) * z + C2) * z * z + C1 * z, dtype=np.float64)
 
 
 @dataclass(frozen=True)
@@ -280,11 +314,18 @@ def orbital_loads(
     # Sun direction in the local frame, one row per table row.
     sun_local = np.einsum("kij,i->kj", local_frame(orbit, t_rows), orbit.sun_direction())
     normals = np.array([surf.normal for surf in surfaces])
-    H = orbit.radius / EARTH_RADIUS
+    H = orbit.radius / (EARTH_RADIUS + environment.source_altitude)  # source sphere
+    if not H > 1.0:
+        raise ValueError("the orbit must be above the source sphere (source_altitude)")
     cos_sun = np.clip(sun_local @ normals.T, 0.0, None)
     # Not multiplied by the sunlit flag: from inside the cylindrical shadow no
-    # sunlit ground is visible, so F_a is zero there by geometry (D-016).
+    # sunlit part of the source sphere is visible, so F_a is zero there by
+    # geometry (D-016, D-017).
     F_a = albedo_view_factor(sun_local, normals, H, model=albedo)
+    a = np.full(t_rows.size, environment.albedo)
+    if environment.sza_correction:
+        theta_ss = np.degrees(np.arccos(np.clip(sun_local[:, 2], -1.0, 1.0)))
+        a = a + sza_albedo_correction(theta_ss)
     # Nadir pointing: the angle between a normal and the direction to the
     # Earth's centre (0, 0, -1) is fixed, so the IR load is constant.
     F_E = earth_view_factor(np.arccos(np.clip(-normals[:, 2], -1.0, 1.0)), H)
@@ -293,7 +334,7 @@ def orbital_loads(
     loads: dict[str, NDArray[np.float64]] = {}
     for j, surf in enumerate(surfaces):
         solar = surf.absorptivity * S * surf.area * cos_sun[:, j] * lit_rows
-        reflected = surf.absorptivity * environment.albedo * S * surf.area * F_a[:, j]
+        reflected = surf.absorptivity * a * S * surf.area * F_a[:, j]
         ir = surf.emissivity * environment.earth_ir * surf.area * F_E[j]
         total = loads.get(surf.node, np.zeros(t_rows.size))
         loads[surf.node] = total + solar + reflected + ir

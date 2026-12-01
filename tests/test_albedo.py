@@ -31,8 +31,8 @@ from thermal_network.orbit import EARTH_RADIUS
 # Test values. A table cannot hold albedo alone (S also drives the direct
 # solar load, e.g. on a nadir plate between theta_ss = 90 deg and eclipse
 # entry), so the albedo load is the difference of two tables.
-WITH_ALBEDO = Environment(solar_flux=1000.0, earth_ir=0.0, albedo=1.0)
-NO_ALBEDO = Environment(solar_flux=1000.0, earth_ir=0.0, albedo=0.0)
+WITH_ALBEDO = Environment(solar_flux=1000.0, earth_ir=0.0, albedo=1.0, source_altitude=0.0)
+NO_ALBEDO = Environment(solar_flux=1000.0, earth_ir=0.0, albedo=0.0, source_altitude=0.0)
 NADIR, RAM = (0.0, 0.0, -1.0), (1.0, 0.0, 0.0)
 
 
@@ -77,14 +77,18 @@ def test_v12_exact_albedo_matches_fine_cap_integral(
 # --- properties --------------------------------------------------------------
 
 
-def test_exact_albedo_is_zero_inside_the_shadow_cylinder() -> None:
-    """From inside the cylinder no sunlit ground is visible: the angle between
-    r and s exceeds 90 deg + arccos(1/H), the edge of the visible cap."""
+@pytest.mark.parametrize("source_altitude", [0.0, 30e3])
+def test_exact_albedo_is_zero_inside_the_shadow_cylinder(source_altitude: float) -> None:
+    """From inside the cylinder (radius R_E) no sunlit part of the source sphere
+    (radius R_s >= R_E) is visible: there angle(r, s) > 90 deg + arccos(R_E / r)
+    >= 90 deg + arccos(R_s / r), the edge of the visible cap. With R_s = R_E the
+    two coincide, with R_s > R_E the albedo vanishes before eclipse entry."""
     for beta in (0.0, 30.0, 60.0):
         orbit = CircularOrbit(altitude=400e3, beta_deg=beta)
         entry, exit_ = orbit.eclipse_intervals(orbit.period)[0]
         t = np.linspace(entry, exit_, 51)[1:-1]
-        F = f_albedo(orbit, t, V12_NORMALS)
+        H = orbit.radius / (EARTH_RADIUS + source_altitude)
+        F = albedo_view_factor(sun_local(orbit, t), np.array(V12_NORMALS), H)
         assert np.all(F == 0.0)
 
 
@@ -171,7 +175,7 @@ def test_exact_albedo_chord_error_without_kink_rows(
 def test_ir_and_direct_solar_unchanged_by_albedo_model() -> None:
     orbit = CircularOrbit(altitude=400e3, beta_deg=30.0)
     surf = Surface("p", area=1.0, absorptivity=1.0, emissivity=1.0, normal=RAM)
-    env = Environment(solar_flux=1000.0, earth_ir=200.0, albedo=0.0)
+    env = Environment(solar_flux=1000.0, earth_ir=200.0, albedo=0.0, source_altitude=0.0)
     exact = orbital_loads(orbit, [surf], env, orbit.period)
     simple = orbital_loads(orbit, [surf], env, orbit.period, albedo="simple")
     # the simple table has the same rows plus the terminator rows

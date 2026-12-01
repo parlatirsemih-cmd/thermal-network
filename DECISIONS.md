@@ -532,12 +532,105 @@ kink at the terminator but is strongly curved there, so between table rows
 with its terminator rows, 8.4e-3 without.
 
 **Shadow.** The albedo load is not switched off in eclipse; it does not need
-to be. From inside the cylindrical shadow (D-014) the angle between
-$\hat r$ and $\hat s$ exceeds $90° + \arccos(1/H)$, the edge of the visible
-cap, so no sunlit ground is visible and $F_a = 0$ by geometry (tested).
+to be. From inside the cylindrical shadow (D-014, radius $R_E$) the angle
+between $\hat r$ and $\hat s$ exceeds $90° + \arccos(R_E/r)$. The edge of the
+visible cap of the source sphere (radius $R_s \ge R_E$, D-017) is at
+$90° + \arccos(R_s/r)$, no later, so no sunlit part of it is visible and
+$F_a = 0$ by geometry (tested). With $R_s = R_E$ the albedo vanishes exactly
+at eclipse entry for β = 0; with $R_s > R_E$ it vanishes slightly before.
 
 **Caution for environment data.** A published albedo value may
 have been derived together with a specific model, e.g. a correction for the
 Sun's zenith angle that assumes the $\cos\theta_{ss}$ form of the simple
 model. Check what the source assumes before combining its $a$ with the exact
-geometry.
+geometry. For the NASA data used in D-017 this is done there.
+
+## D-017 Design environments: NASA/TM-2001-211221 with a 30 km source sphere — accepted
+
+**Decision.** Hot and cold environments come from NASA/TM-2001-211221
+(Anderson, Justus, Batts 2001; public domain), module
+`design_environments`:
+
+- **Albedo and OLR.** Tables 4.2.3-1 to -3 (low ≤ 30°, medium ≤ 60°, high
+  inclination; retrograde $i$ counts as $180° - i$): "engineering extreme"
+  albedo–OLR *pairs* (0.04 / 99.96 percentiles of ERBE data) for seven
+  averaging times, three cold cases (minimum albedo, combined minimum,
+  minimum OLR) and three hot ones. Albedo and OLR are never combined across
+  pairs: high albedo comes with low OLR and vice versa, and maximum albedo
+  with maximum OLR would be an environment that does not occur.
+- **All six cases are run.** STEM picks one case from the α/ε ratio of a
+  spherical satellite; the TM itself (§5.3) says this may not give the
+  extremes for complex geometry and that the alternatives should be checked.
+  Runs are cheap, so the design extremes are the extremes over all six.
+- **Source sphere at $R_E$ + 30 km** for albedo and OLR ("top of
+  atmosphere", TM §3.2 and §3.4.1); `Environment.source_altitude`, no default.
+  The shadow cylinder stays at $R_E$ (D-014). For a nadir plate the exact
+  sphere gives $(R_E/(R_E + 30\,\text{km}))^2 = 0.9906$ less flux with a
+  surface source, at any altitude; the TM's own estimate
+  $(R_E + A)^2/(R_E + 30\,\text{km} + A)^2$ (0.9911 at 300 km) is an
+  approximation and is not used in tests. The STEM user's guide scales the
+  fluxes by $(r_{30}/r)^2$, consistent with the sphere. Consequence: albedo
+  now vanishes slightly before eclipse entry (D-016).
+- **Albedo depends on the solar zenith angle** (TM §4.2.1): the tabulated
+  value is for SZA = 0, and at each table row
+  $a = a_0 + c(\min(\theta_{ss}, 90°))$ with the TM's fourth-order polynomial
+  $c$ (`Environment.sza_correction`). SZA is the angle between the Sun–Earth
+  and Earth–satellite vectors (TM §3.4.2), our $\theta_{ss}$. The fit used
+  data with SZA ≤ 65°; the polynomial is clipped at 90° because beyond it
+  grows quickly (0.47 at 100°, 0.69 at 110°). $c(90°) = 0.314$, so
+  `Environment` rejects $a_0 + c(90°) > 1$; all tabulated values pass.
+- **Direct solar flux** 1360.8 W/m² (Kopp and Lean 2011) scaled by the TM's
+  ratios 1414/1367 (hot) and 1322/1367 (cold): 1407.6 and 1316.0 W/m². The
+  ratios come from the Earth–Sun distance, ±1.7 %, which changes the flux by
+  ±3.4 %. The TM's 1367 W/m² is an older WRC value; albedo is a ratio, so the
+  newer flux does not conflict with the tables. The TM's optional ±5 W/m²
+  for measurement uncertainty and solar cycle is not included.
+- **Averaging time** from a thermal time constant τ: the longest tabulated
+  time not longer than τ (`averaging_time`, rule "conservative"). This is a
+  deliberate deviation from STEM, which recommends the next *longer* time
+  (STEM user's guide, FAQ 1–2 and §3.3.4); shorter averages give more extreme
+  values. The STEM rule is available for comparison (rule "stem"). How τ is
+  computed for a node is not part of this decision.
+
+**How the SZA correction fits the exact albedo model (D-016).** The TM says
+the correction was tuned to the analysis tools TRASYS, Thermal Desktop and
+TSS; it does not describe their albedo geometry. Two facts make the
+combination with the exact model safe to about half a percent: (1) Table
+4.2.1-1 of the TM is the $\max(0, \cos\theta_{ss})$-weighted orbit average
+of $c$ (STEM user's guide, eq. 2.21; V-13 reproduces all ten rows to two
+decimals, an unweighted average misses by up to 0.04), i.e. the correction is
+defined with the simple model's $\cos\theta_{ss}$ weight; (2) it was fitted
+to wide-field flat-plate radiometers looking at nadir, using SZA ≤ 65°, and
+for a nadir plate the exact and simple models agree within 0.4 % there
+(`experiments/albedo_models.py`). This is an inference, not a statement of
+the TM. Because the tabulated ⟨c⟩ carries the simple model's weight, an orbit
+average computed with the exact model differs slightly from the table; that
+is expected, not an error. The per-row correction itself is unaffected.
+
+**Data.** The tables were copied from the page images of the TM and checked
+a second time against the PDF. Averaging times are taken from the table row
+headers; the STEM user's guide (FAQ 2) writes "15 minutes (1800 sec)", but
+1800 s is the 30 minutes of the tables. Two hot OLR values (high inclination,
+6 h and 24 h) carry a TM note: they may underestimate the maximum for
+always-daylight sun-synchronous orbits by about 15 W/m².
+
+**Alternatives.** STEM's single-case selection; the TM's 1322/1367/1414
+W/m²; no SZA correction (Lambertian, as in many older analyses, which the TM
+calls less appropriate); a source sphere at $R_E$.
+
+## D-018 Orbital runs use a time step of P/n — accepted
+
+**Decision.** For orbital transients the time step is the orbit period
+divided by a whole number, $\Delta t = P/n$, and $t_\text{end}$ is a whole
+number of periods. `solve_transient` needs $t_\text{end} = k\,\Delta t$
+(D-011); with this choice no solver change is needed (checked: $\Delta t =
+P/180$, $t_\text{end} = 3P$ ends exactly at $3P$).
+
+**Rationale.** Every orbit is sampled at the same phases, so the periodicity
+of a run can be checked directly as $|T(t + P) - T(t)|$ at the time steps.
+The step averages of D-013 put the exact energy of each step into the
+solution, so a step that does not line up with eclipse entry or exit does not
+bias it.
+
+**Alternatives.** A shorter last step in `solve_transient`; a user-supplied
+time grid. Both change the solver for no gain in these runs.
