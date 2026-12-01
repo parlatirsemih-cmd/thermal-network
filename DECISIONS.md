@@ -445,7 +445,7 @@ few seconds; if needed, add an effective Earth radius as one parameter.
   (V-10). Nadir pointing keeps $\gamma$ fixed, so $Q_\text{IR}$ is constant.
 - `Environment(solar_flux, earth_ir)` has no default values. Environment
   values depend on the season and the hot or cold case and are given
-  explicitly, with a source (step 3c).
+  explicitly, with a source.
 - `orbital_loads` returns a `LoadTable` (D-013): rows at most 30 s apart,
   plus the exact eclipse entries and exits as jumps (two rows at the same
   time) and the zeros of $\hat n \cdot \hat s$ as kinks. The shadow state of
@@ -473,6 +473,71 @@ fails if the kink rows are removed.
 
 **Scope.** Not included: self-shadowing between surfaces of the spacecraft,
 and radiation between surfaces (that is the job of the user's
-`RadiativeLink`s); albedo (step 3b); attitudes other than nadir pointing;
+`RadiativeLink`s); albedo (added in D-016); attitudes other than nadir pointing;
 specular reflection. The Earth is a uniform sphere: no oblateness, no
 atmosphere, no latitude dependence of the IR emission.
+
+## D-016 Albedo: exact cap integral by default, simple model as an option — accepted
+
+**Decision.** The albedo load is $Q_\text{alb} = \alpha\, a\, S A\, F_a$
+for a Lambertian Earth of uniform albedo $a$ (`Environment.albedo`, no
+default). `orbital_loads(..., albedo="exact")` is the default:
+
+```math
+F_a = \frac{1}{\pi}\int_\text{visible cap} \max(0, \hat P\cdot\hat s)\,
+\frac{\cos\theta_s \cos\theta_e}{d^2}\, dA
+```
+
+on a fixed grid of 128 × 256 points (Gauss–Legendre in the polar angle from
+the sub-satellite point, midpoint rule in azimuth). For a nadir-pointing
+spacecraft the visible cap is fixed in the local frame, so the geometry
+part (both cosines, $1/d^2$, quadrature weights) is computed once per
+surface; only the sunlit weight $\max(0, \hat P\cdot\hat s)$ changes from
+row to row, and a whole table is one matrix product, done in blocks of 256
+rows to bound memory (a one-day table in one block would need ~0.75 GB).
+`albedo="simple"` keeps the common closed-form approximation
+$F_a \approx F_E(\gamma)\max(0, \cos\theta_{ss})$, for hand checks and for
+comparison with literature data that use it; only this model gets table rows
+at $\theta_{ss} = 90°$, where it has a kink.
+
+**Alternatives.** Simple model by default, exact integral only in tests;
+a precomputed table of $F_a$ over $(\theta_{ss}$, tilt, azimuth$)$.
+
+**Rationale.** The simple model ignores which way a tilted surface faces.
+Its error near the terminator is small (−2.3 % of the peak at
+$\theta_{ss} = 90°$, ~0 at 100°: the sunlit strip beyond the terminator lies
+near the horizon, where both the surface and the ground are seen obliquely).
+The real error is the azimuth: a sideways surface facing the Sun gets up to
+8 % (of its peak) too little, one facing away up to 8 % too much. Whether this
+cancels over an orbit depends on β (400 km, `experiments/albedo_models.py`):
+
+| Face | β = 0°: mean error | worst instant | β = 60°: mean error | worst instant |
+|---|---|---|---|---|
+| nadir | +0.2 % | 2.3 % | −0.4 % | 4.6 % |
+| ram / wake | +0.2 % | 8.2 % | −0.5 % | 10.0 % |
+| +orbit normal (Sun side) | +0.5 % | 2.6 % | −18.9 % | 12.7 % |
+| −orbit normal (shade side) | +0.5 % | 2.6 % | +27.0 % | 17.5 % |
+
+"Worst instant" is in % of the face's own peak albedo. At β = 60° the Sun-side
+face gets 1.57 times the orbit-average albedo of the shade side, which the
+simple model gives the same value: −19 % and +27 % systematic errors on the
+face where a radiator typically goes at high β. The exact integral costs
+little: 6 faces × 720 rows take well under a second.
+
+**Accuracy.** V-12 fixes the grid: 7.1e-6 (absolute, on $F_a$) against the
+same integral on 1200 × 2400 points, tolerance 2.5e-5. The exact $F_a$ has no
+kink at the terminator but is strongly curved there, so between table rows
+30 s apart its chord error is ~1e-3 of the peak (8.3e-4 nadir, 1.3e-3 ram at
+400 km), not the cosine bound 1.4e-4 of D-015. The simple model is at 1.4e-4
+with its terminator rows, 8.4e-3 without.
+
+**Shadow.** The albedo load is not switched off in eclipse; it does not need
+to be. From inside the cylindrical shadow (D-014) the angle between
+$\hat r$ and $\hat s$ exceeds $90° + \arccos(1/H)$, the edge of the visible
+cap, so no sunlit ground is visible and $F_a = 0$ by geometry (tested).
+
+**Caution for environment data.** A published albedo value may
+have been derived together with a specific model, e.g. a correction for the
+Sun's zenith angle that assumes the $\cos\theta_{ss}$ form of the simple
+model. Check what the source assumes before combining its $a$ with the exact
+geometry.

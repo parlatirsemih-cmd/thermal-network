@@ -8,7 +8,7 @@ normal n, and a weight w(P) on the Earth's surface (P a unit vector):
 with theta_s the angle at the surface, theta_e the angle at the Earth and d the
 distance, all in units of the Earth radius. With w = 1, I is the view factor
 F_E (V-10); with w = max(0, P . s_hat) it is the albedo factor of a
-Lambertian, uniformly reflecting Earth (step 3b).
+Lambertian, uniformly reflecting Earth (D-016).
 
 Brute force by design: Gauss-Legendre in the polar angle psi from the
 sub-satellite point (0 .. arccos(1/H)) and the midpoint rule in the azimuth.
@@ -33,6 +33,17 @@ def cap_integral(
     n_phi: int = 2400,
 ) -> float:
     """Cap integral for a surface at (0, 0, H); ``normal`` in the same frame."""
+    return float(cap_integrals(np.atleast_2d(normal), H, weight, n_psi, n_phi)[0])
+
+
+def cap_integrals(
+    normals: NDArray[np.float64],
+    H: float,
+    weight: Weight | None = None,
+    n_psi: int = 1200,
+    n_phi: int = 2400,
+) -> NDArray[np.float64]:
+    """``cap_integral`` for several normals (shape (k, 3)) in one pass."""
     psi_max = np.arccos(1.0 / H)
     xg, wg = np.polynomial.legendre.leggauss(n_psi)
     psi = 0.5 * psi_max * (xg + 1.0)
@@ -44,12 +55,15 @@ def cap_integral(
     P = np.stack([np.sin(PS) * np.cos(PH), np.sin(PS) * np.sin(PH), np.cos(PS)], axis=-1)
     d = P - np.array([0.0, 0.0, H])
     dist = np.linalg.norm(d, axis=-1)
-    cos_s = np.clip((d @ normal) / dist, 0.0, None)
     cos_e = np.clip(-np.sum(P * d, axis=-1) / dist, 0.0, None)
-    f = cos_s * cos_e / dist**2 * np.sin(PS)
+    common = cos_e / dist**2 * np.sin(PS) * w_psi[:, None] * w_phi / np.pi
     if weight is not None:
-        f = f * weight(P)
-    return float((f * w_psi[:, None]).sum() * w_phi / np.pi)
+        common = common * weight(P)
+    out = []
+    for n in np.asarray(normals, dtype=np.float64):
+        cos_s = np.clip((d @ n) / dist, 0.0, None)
+        out.append(float((cos_s * common).sum()))
+    return np.array(out)
 
 
 def tilted_normal(gamma: float) -> NDArray[np.float64]:

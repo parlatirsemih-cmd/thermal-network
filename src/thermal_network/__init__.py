@@ -1,6 +1,12 @@
 """thermal-network: code-first lumped-parameter thermal solver."""
 
-from thermal_network.environment import Environment, Surface, earth_view_factor, orbital_loads
+from thermal_network.environment import (
+    Environment,
+    Surface,
+    albedo_view_factor,
+    earth_view_factor,
+    orbital_loads,
+)
 from thermal_network.loads import LoadTable
 from thermal_network.model import Conductor, Model, Node, RadiativeLink
 from thermal_network.orbit import CircularOrbit
@@ -16,6 +22,7 @@ __all__ = [
     "Node",
     "RadiativeLink",
     "Surface",
+    "albedo_view_factor",
     "earth_view_factor",
     "jacobian",
     "net_heat",

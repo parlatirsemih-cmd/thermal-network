@@ -261,7 +261,7 @@ V10_TOL = 1e-6  # absolute, on F_E
 
 # Arbitrary test values, not environment data (D-015: environment values are
 # always given explicitly, with a source).
-V11_SOLAR, V11_IR = 1000.0, 200.0  # W/m^2
+V11_SOLAR, V11_IR, V11_ALBEDO = 1000.0, 200.0, 0.3  # W/m^2, W/m^2, -
 V11_ALTITUDE = 400e3  # m
 V11_BETAS = (0.0, 30.0)  # deg
 V11_TOL = 2e-4  # relative; piecewise-linear error of a cosine at 30 s ~ (w dt)^2 / 12
@@ -290,6 +290,26 @@ V11_NORMALS: tuple[tuple[float, float, float], ...] = (
     (1.0, 0.0, 0.0),  # ram
     (-1.0, 0.0, 0.0),  # wake
 )
+
+# --- V-12: exact albedo factor on the product grid --------------------------
+
+V12_ALTITUDES = (400e3, 800e3)  # m
+V12_THETA_SS = (0.0, 60.0, 90.0, 100.0)  # deg, Sun angle from the zenith
+V12_SUN_AZIMUTHS = (0.0, 180.0)  # deg from ram towards the orbit normal
+V12_NORMALS: tuple[tuple[float, float, float], ...] = (
+    (0.0, 0.0, -1.0),  # nadir
+    (1.0, 0.0, 0.0),  # ram
+    (0.0, 1.0, 0.0),  # orbit normal
+    (0.6427876096865393, 0.0, -0.766044443118978),  # 40 deg from nadir towards ram
+)
+V12_TOL = 2.5e-5  # absolute, on F_a; reference grid 1200 x 2400
+
+
+def v12_sun(theta_ss_deg: float, azimuth_deg: float) -> NDArray[np.float64]:
+    """Sun direction in the local frame (ram, orbit normal, zenith)."""
+    th, az = np.radians(theta_ss_deg), np.radians(azimuth_deg)
+    return np.array([np.sin(th) * np.cos(az), np.sin(th) * np.sin(az), np.cos(th)])
+
 
 # --- unit-test networks -----------------------------------------------------
 

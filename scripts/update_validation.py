@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-11. "Error" is
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-12. "Error" is
 the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -10,8 +10,8 @@ brackets a relative error:
   the exact solution during the run.
 
 V-04b reports the observed orders of accuracy; its error is max |p - 1|.
-V-09 compares eclipse fractions (dimensionless), V-10 view factors (absolute)
-and V-11 orbit-average loads (relative).
+V-09 compares eclipse fractions (dimensionless), V-10 and V-12 view and albedo
+factors (absolute), V-11 orbit-average loads (relative).
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
@@ -33,7 +33,7 @@ from numpy.typing import NDArray
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
 
-from cap_integral import cap_integral, tilted_normal  # noqa: E402
+from cap_integral import cap_integral, cap_integrals, tilted_normal  # noqa: E402
 from models import (  # noqa: E402
     V04_DT,
     V04_T_END,
@@ -56,6 +56,10 @@ from models import (  # noqa: E402
     V11_BETAS,
     V11_NORMALS,
     V11_SOLAR,
+    V12_ALTITUDES,
+    V12_NORMALS,
+    V12_SUN_AZIMUTHS,
+    V12_THETA_SS,
     backward_euler_v08,
     expected_mixed,
     expected_v01,
@@ -75,6 +79,7 @@ from models import (  # noqa: E402
     make_v08_loads,
     make_v08_model,
     v08_error_bound,
+    v12_sun,
 )
 
 from thermal_network import (  # noqa: E402
@@ -82,6 +87,7 @@ from thermal_network import (  # noqa: E402
     Environment,
     Model,
     Surface,
+    albedo_view_factor,
     earth_view_factor,
     net_heat,
     orbital_loads,
@@ -211,7 +217,7 @@ def v10() -> Result:
 
 def v11() -> Result:
     worst = 0.0
-    environment = Environment(solar_flux=V11_SOLAR, earth_ir=0.0)
+    environment = Environment(solar_flux=V11_SOLAR, earth_ir=0.0, albedo=0.0)
     for beta in V11_BETAS:
         orbit = CircularOrbit(altitude=V11_ALTITUDE, beta_deg=beta)
         for normal in V11_NORMALS:
@@ -225,6 +231,24 @@ def v11() -> Result:
     obtained = f"zenith 1/pi = {1 / np.pi:.4f}, ram {ram:.4f} at beta = 0"
     n_cases = len(V11_BETAS) * len(V11_NORMALS)
     return obtained, worst, f"{worst:.1e} (relative, worst of {n_cases} cases)"
+
+
+def v12() -> Result:
+    worst = 0.0
+    normals = np.array(V12_NORMALS)
+    for altitude in V12_ALTITUDES:
+        H = (EARTH_RADIUS + altitude) / EARTH_RADIUS
+        for theta_ss in V12_THETA_SS:
+            for azimuth in V12_SUN_AZIMUTHS:
+                s = v12_sun(theta_ss, azimuth)
+                product = albedo_view_factor(s, normals, H)[0]
+                reference = cap_integrals(normals, H, weight=lambda P, s=s: np.clip(P @ s, 0, None))
+                worst = max(worst, float(np.abs(product - reference).max()))
+    H0 = (EARTH_RADIUS + V12_ALTITUDES[0]) / EARTH_RADIUS
+    F0 = float(albedo_view_factor(v12_sun(0.0, 0.0), normals[0], H0)[0, 0])
+    obtained = f"F_a = {F0:.4f} (nadir, Sun at zenith, 400 km)"
+    n_cases = len(V12_ALTITUDES) * len(V12_THETA_SS) * len(V12_SUN_AZIMUTHS) * len(normals)
+    return obtained, worst, f"{worst:.1e} (absolute, worst of {n_cases} cases)"
 
 
 def _errors(m: Model, T: NDArray[np.float64], expected: NDArray[np.float64]) -> tuple[float, float]:
@@ -278,6 +302,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-09": v09,
     "V-10": v10,
     "V-11": v11,
+    "V-12": v12,
 }
 
 

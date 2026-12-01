@@ -11,6 +11,7 @@ from models import (
     V10_ALTITUDES,
     V10_GAMMAS,
     V10_TOL,
+    V11_ALBEDO,
     V11_ALTITUDE,
     V11_BETAS,
     V11_IR,
@@ -32,9 +33,9 @@ from thermal_network import (
 from thermal_network.environment import local_frame
 from thermal_network.orbit import EARTH_RADIUS
 
-ENV = Environment(solar_flux=V11_SOLAR, earth_ir=V11_IR)
-NO_IR = Environment(solar_flux=V11_SOLAR, earth_ir=0.0)
-NO_SUN = Environment(solar_flux=0.0, earth_ir=V11_IR)
+ENV = Environment(solar_flux=V11_SOLAR, earth_ir=V11_IR, albedo=V11_ALBEDO)
+NO_IR = Environment(solar_flux=V11_SOLAR, earth_ir=0.0, albedo=0.0)  # direct solar only
+NO_SUN = Environment(solar_flux=0.0, earth_ir=V11_IR, albedo=V11_ALBEDO)  # IR only
 ZENITH, NADIR, RAM = (0.0, 0.0, 1.0), (0.0, 0.0, -1.0), (1.0, 0.0, 0.0)
 
 
@@ -272,9 +273,12 @@ def test_normal_is_normalised() -> None:
     assert plate((0.0, 0.0, 5.0)).normal == (0.0, 0.0, 1.0)
 
 
-@pytest.mark.parametrize("field", ["solar_flux", "earth_ir"])
-def test_bad_environment(field: str) -> None:
-    values = {"solar_flux": 1.0, "earth_ir": 1.0, field: -1.0}
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("solar_flux", -1.0), ("earth_ir", -1.0), ("albedo", -0.1), ("albedo", 1.1)],
+)
+def test_bad_environment(field: str, value: float) -> None:
+    values = {"solar_flux": 1.0, "earth_ir": 1.0, "albedo": 0.3, field: value}
     with pytest.raises(ValueError, match=field):
         Environment(**values)
 
@@ -287,3 +291,5 @@ def test_orbital_loads_bad_input() -> None:
         orbital_loads(orbit, [plate(ZENITH)], ENV, 0.0)
     with pytest.raises(ValueError, match="max_dt"):
         orbital_loads(orbit, [plate(ZENITH)], ENV, 100.0, max_dt=0.0)
+    with pytest.raises(ValueError, match="albedo model"):
+        orbital_loads(orbit, [plate(ZENITH)], ENV, 100.0, albedo="fancy")  # type: ignore[arg-type]

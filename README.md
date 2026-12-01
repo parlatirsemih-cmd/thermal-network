@@ -13,8 +13,8 @@ Goals:
 
 > Status: **Phase 1 in progress**, not yet released. Steady-state (Newton) and
 > transient (backward Euler) solvers, time-dependent load tables, circular-orbit
-> geometry with eclipses, and direct solar and Earth IR loads on flat surfaces,
-> validated against eleven cases (`VALIDATION.md`). Next: albedo, hot and cold
+> geometry with eclipses, and direct solar, albedo and Earth IR loads on flat
+> surfaces, validated against twelve cases (`VALIDATION.md`). Next: hot and cold
 > environments, comparison with published data and an open-source finite-element
 > reference, YAML input and a first release on PyPI.
 

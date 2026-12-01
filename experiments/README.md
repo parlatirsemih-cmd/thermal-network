@@ -9,6 +9,7 @@ Two kinds of content:
   | Script | Decision | What it prints |
   |---|---|---|
   | `penumbra.py` | D-014 | Penumbra transit times; sunlit-time error of the cylindrical shadow |
+  | `albedo_models.py` | D-016 | Simple vs exact albedo factor: θ_ss sweep, orbit averages |
 
   Run from the repository root, e.g. `python experiments/penumbra.py`.
 
