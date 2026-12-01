@@ -302,3 +302,51 @@ can check that the method finds it.
 resistance, sensor placement and self-heating, convection in a lab). If a test
 setup becomes available, add a physical experiment (E-01) and compare.
 
+---
+
+## D-013 Time-dependent loads: tables, step averages — accepted
+
+**Decision.**
+
+1. *Input.* Time-dependent loads are a `LoadTable`: times and, per node
+   name, loads in W, linear in between; a time written twice is a jump
+   (e.g. eclipse entry). Arbitrary functions are not accepted; the user
+   samples them into a table.
+2. *Use in the solver.* `solve_transient(..., loads=...)` adds, in every
+   step, the exact average of the table over that step to the model's
+   constant loads. The table must cover [0, t_end] and name only diffusion
+   nodes.
+3. *Validation.* V-08: one node under a sinusoidal load, against the closed
+   form including the initial transient, with an error bound from the
+   discrete transfer function; and a tight check against the exact discrete
+   backward Euler solution.
+
+**Alternatives.** (1) A Python callable q(t); (2) the load at the end of the
+step, $q(t_{n+1})$; replacing instead of adding to the constant loads.
+
+**Rationale.** (2) A jump inside a step (eclipse entry or exit) makes the
+point value put in up to $q_s h$ too much or too little energy per jump.
+Over one orbit with a random position of the jumps the error is about 1 % of
+the sunlit energy at $h$ = 60 s and up to 8 % at 300 s. If the orbit period
+is a multiple of $h$ the jumps fall at the same place every orbit and the
+error repeats with the same sign, which biases the mean temperature. The
+step average puts in exactly the right energy; it does not change the order
+of accuracy. (1) A table makes the step average exact and cheap (a
+cumulative integral); a callable would need numerical quadrature and hides
+jumps. Orbital loads will be computed as tables anyway. Adding to the
+constant loads keeps component dissipation and environmental loads separate.
+
+(3) For V-08 the discrete transfer function of backward Euler with the step
+average is $H_d = F / (G + C (1 - e^{-i\omega h})/h)$ with
+$F = \cos(\omega h/2) e^{-i\omega h/2}$ for a table sampled at the steps.
+The error against the continuous solution is at most
+$2 q_1 |H_d - H| + (h/\tau)/(2e) |K|$ (periodic part, its effect on the
+initial transient, and the transient itself). The amplitude errors of the
+two load rules are equal; they differ in phase ($+3.4\cdot10^{-3}$ rad
+for the point value, $-2.5\cdot10^{-3}$ rad for the average), about 0.04 K
+here. The bound alone does not see that difference; the tight check does
+(tested by switching the rule).
+
+**Not done.** Periodic or tiled tables for many orbits; loads that depend on
+temperature.
+

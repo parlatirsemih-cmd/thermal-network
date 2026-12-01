@@ -12,7 +12,7 @@ temperature would make every error look small:
 
 - steady cases and the end state of V-07: relative to the node's expected
   rise above the boundary temperature, $|T - T_\text{exp}| / (T_\text{exp} - T_b)$;
-- transient histories (V-04, V-05, V-06): relative to the largest change of
+- transient histories (V-04, V-05, V-06, V-08): relative to the largest change of
   the exact solution during the run.
 
 For V-04b, "Obtained" lists the observed orders of accuracy from successive
@@ -30,6 +30,7 @@ halvings of the time step, and "Error" is their largest deviation from 1.
 | V-05 | 2 diffusion nodes + boundary, τ ≈ 2.1e3 s and 1.8e2 s | Transient, coupled linear (exact via matrix exponential) | expm solution | 0.05 K | T1 = 322.951 K, T2 = 312.975 K at t = 10000 s | 5.6e-03 K (1.9e-02 %) | pass |
 | V-06 | Single node radiating to 0 K | Transient, nonlinear | (T0⁻³ + 3σRt/C)^(−⅓) | 0.05 K | T = 272.086 K at t = 20000 s | 2.7e-03 K (2.1e-03 %) | pass |
 | V-07 | V-03 network, long transient | Transient → steady consistency | V-03 values | 1e-3 K | 374.415689 K / 364.415689 K at t = 20000 s | 6.5e-08 K (1.7e-08 %) | pass |
+| V-08 | Single node, sinusoidal load from a table, τ = 1000 s, P = 5400 s | Time-dependent loads (step average, D-013) | Closed form incl. initial transient; transfer-function bound | 8.7e-2 K (bound, dt = 10 s) | max error at t = 4020 s; bound 0.086 K; 3e-13 K from the discrete backward Euler prediction | 3.1e-02 K (1.5e-01 %) | pass |
 
 Pre-check of the expected backward-Euler error for V-04 from
 $\frac{\Delta t}{2e\tau}\Delta T$: 0.018 K, well inside the 0.05 K tolerance.

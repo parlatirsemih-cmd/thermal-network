@@ -1,6 +1,6 @@
 """Test networks, defined once and shared by the tests and scripts/update_validation.py.
 
-Each validation case of VALIDATION.md (V-01..V-07) has a model builder and an
+Each validation case of VALIDATION.md (V-01..V-08) has a model builder and an
 ``expected_*`` function next to it, and the transient cases also their run
 parameters (end time, time step), so that a case lives in exactly one place.
 Closed-form formulas are in ``analytic_solutions.py``. The remaining networks
@@ -15,10 +15,11 @@ from analytic_solutions import (
     radiative_equilibrium,
     single_node_conductive_cooling,
     single_node_radiative_cooling,
+    single_node_sinusoidal_load,
 )
 from numpy.typing import NDArray
 
-from thermal_network import Model
+from thermal_network import LoadTable, Model
 
 T_SPACE = 3.0  # K, deep-space sink used by the radiative cases
 
@@ -166,6 +167,78 @@ def make_v07_model() -> Model:
     """V-07. The V-03 network with capacitance, starting at room temperature;
     after a long run it must reach ``expected_mixed()``."""
     return make_mixed_model(T0=V07_T0, capacitance=V07_C)
+
+
+# --- V-08: single node, sinusoidal time-dependent load ----------------------
+
+V08_C, V08_G, V08_T_B, V08_Q0, V08_Q1 = 1000.0, 1.0, 250.0, 5.0, 10.0  # tau = 1000 s
+V08_T0 = 270.0  # away from the periodic state, so the initial transient matters
+V08_PERIOD = 5400.0  # a 90 min orbit
+V08_OMEGA = 2.0 * np.pi / V08_PERIOD
+V08_T_END, V08_DT = 5 * V08_PERIOD, 10.0
+
+
+def make_v08_model() -> Model:
+    """V-08. One node with a constant load q0, linked by G to a boundary; the
+    sinusoidal part of the load comes from ``make_v08_loads``."""
+    m = Model()
+    m.add_node("n", capacitance=V08_C, T0=V08_T0, q=V08_Q0)
+    m.add_boundary("b", T=V08_T_B)
+    m.add_conductor("n", "b", G=V08_G)
+    return m
+
+
+def make_v08_loads() -> LoadTable:
+    """q1 sin(omega t), sampled at the time steps of the run and linear in
+    between (the table a user would build from an orbit calculation)."""
+    t = np.linspace(0.0, V08_T_END, round(V08_T_END / V08_DT) + 1)
+    return LoadTable(t, {"n": V08_Q1 * np.sin(V08_OMEGA * t)})
+
+
+def expected_v08(t: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Exact solution of the continuous problem with the sinusoidal load."""
+    return single_node_sinusoidal_load(t, V08_T0, V08_T_B, V08_C, V08_G, V08_Q0, V08_Q1, V08_OMEGA)
+
+
+def backward_euler_v08(t: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Exact solution of the *discrete* problem the solver should solve.
+
+    Backward Euler with the step average of the tabulated load. The table is
+    linear between samples at the step times, so the step average of the
+    sinusoid is (sin(w t_n) + sin(w t_n+1)) / 2 = Im[e^(i w t_n+1) F] with
+    F = cos(w h / 2) e^(-i w h / 2). The discrete response is then
+    T_n = T_p(t_n) + (T(0) - T_p(0)) g^n, with g = 1 / (1 + h / tau) and the
+    periodic part T_p from the discrete transfer function.
+    """
+    h, tau = V08_DT, V08_C / V08_G
+    z = np.exp(-1j * V08_OMEGA * h)
+    F = np.cos(V08_OMEGA * h / 2) * np.exp(-1j * V08_OMEGA * h / 2)
+    H_discrete = F / (V08_G + V08_C * (1.0 - z) / h)
+    mean = V08_T_B + V08_Q0 / V08_G
+    periodic = mean + V08_Q1 * np.imag(H_discrete * np.exp(1j * V08_OMEGA * t))
+    n = np.round(t / h)
+    return periodic + (V08_T0 - periodic[0]) * (1.0 / (1.0 + h / tau)) ** n
+
+
+def v08_error_bound() -> float:
+    """Bound for |solver - exact| [K] (D-013).
+
+    error(t) = dP(t) - dP(0) g^n + K (g^n - e^(-t/tau)), where dP is the
+    difference of the discrete and continuous periodic parts,
+    |dP| <= q1 |H_discrete - H|, and the last term is backward Euler's error
+    on a decaying exponential, at most (h / tau) / (2e) |K|. Hence
+    |error| <= 2 q1 |H_discrete - H| + (h / tau) / (2e) |K|.
+    """
+    h, tau = V08_DT, V08_C / V08_G
+    z = np.exp(-1j * V08_OMEGA * h)
+    F = np.cos(V08_OMEGA * h / 2) * np.exp(-1j * V08_OMEGA * h / 2)
+    H = 1.0 / (V08_G + 1j * V08_OMEGA * V08_C)
+    H_discrete = F / (V08_G + V08_C * (1.0 - z) / h)
+    wt = V08_OMEGA * tau
+    K = V08_T0 - V08_T_B - V08_Q0 / V08_G + V08_Q1 / V08_G * wt / (1.0 + wt**2)
+    periodic = V08_Q1 * abs(H_discrete - H)
+    transient = h / tau / (2.0 * np.e) * abs(K)
+    return float(2.0 * periodic + transient)
 
 
 # --- unit-test networks -----------------------------------------------------

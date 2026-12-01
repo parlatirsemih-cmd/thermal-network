@@ -1,12 +1,12 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-07. "Error" is
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-08. "Error" is
 the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
 - steady cases and V-07 (end state): relative to the node's expected rise
   above the boundary temperature, |T - T_exp| / (T_exp - T_b);
-- transient histories (V-04, V-05, V-06): relative to the largest change of
+- transient histories (V-04, V-05, V-06, V-08): relative to the largest change of
   the exact solution during the run.
 
 V-04b reports the observed orders of accuracy; its error is max |p - 1|.
@@ -42,12 +42,16 @@ from models import (  # noqa: E402
     V06_T_END,
     V07_DT,
     V07_T_END,
+    V08_DT,
+    V08_T_END,
+    backward_euler_v08,
     expected_mixed,
     expected_v01,
     expected_v02,
     expected_v04,
     expected_v05,
     expected_v06,
+    expected_v08,
     make_mixed_model,
     make_v01_model,
     make_v02_model,
@@ -55,6 +59,9 @@ from models import (  # noqa: E402
     make_v05_model,
     make_v06_model,
     make_v07_model,
+    make_v08_loads,
+    make_v08_model,
+    v08_error_bound,
 )
 
 from thermal_network import Model, net_heat, solve_steady, solve_transient  # noqa: E402
@@ -135,6 +142,19 @@ def v07() -> Result:
     return obtained, error, _error_text(error, percent)
 
 
+def v08() -> Result:
+    t, T = solve_transient(make_v08_model(), t_end=V08_T_END, dt=V08_DT, loads=make_v08_loads())
+    exact = expected_v08(t)
+    error, percent = _history_errors(T[:, 0], exact)
+    k = int(np.argmax(np.abs(T[:, 0] - exact)))
+    discrete = float(np.abs(T[:, 0] - backward_euler_v08(t)).max())
+    obtained = (
+        f"max error at t = {t[k]:g} s; bound {v08_error_bound():.3f} K; "
+        f"{discrete:.0e} K from the discrete backward Euler prediction"
+    )
+    return obtained, error, _error_text(error, percent)
+
+
 def _errors(m: Model, T: NDArray[np.float64], expected: NDArray[np.float64]) -> tuple[float, float]:
     """Largest absolute error [K] and largest error relative to the expected
     rise above the boundary [%], over the diffusion nodes."""
@@ -182,6 +202,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-05": v05,
     "V-06": v06,
     "V-07": v07,
+    "V-08": v08,
 }
 
 

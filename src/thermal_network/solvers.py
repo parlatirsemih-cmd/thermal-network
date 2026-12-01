@@ -19,6 +19,7 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.constants import Stefan_Boltzmann
 
+from thermal_network.loads import LoadTable
 from thermal_network.model import Model
 
 SIGMA: float = Stefan_Boltzmann
@@ -284,13 +285,14 @@ def solve_transient(
     model: Model,
     t_end: float,
     dt: float,
+    loads: LoadTable | None = None,
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Integrate the energy balance from t = 0 to ``t_end`` with fixed step ``dt``.
 
     Backward (implicit) Euler, first-order accurate. Each step solves, for the
     diffusion nodes,
 
-        R(T) = C / dt * (T - T_prev) - net_heat(T) = 0
+        R(T) = C / dt * (T - T_prev) - net_heat(T) - q_table = 0
 
     with Newton's method (matrix C / dt - J), starting from the previous step
     and limiting each iterate with the same per-node rule as ``solve_steady``.
@@ -298,19 +300,26 @@ def solve_transient(
     Boundary nodes keep their temperature. Unlike the steady problem, no
     boundary node is required: C / dt makes every step well posed.
 
+    ``q_table`` is the exact average of the time-dependent loads over the step
+    (D-013), added to the constant loads of the model. It does not depend on T,
+    so the Newton matrix is unchanged.
+
     Args:
         model: The thermal network. Initial state is model.initial_temperatures().
         t_end: End time [s], > 0; must be an integer multiple of ``dt`` (to a
             relative tolerance of 1e-9).
         dt: Time step [s], > 0.
+        loads: Optional time-dependent loads, added to the model's constant
+            loads. Must cover [0, t_end] and name only diffusion nodes.
 
     Returns:
         ``(t, T)`` with ``t`` of shape (n_steps + 1,) starting at 0 and ending at
         ``t_end``, and ``T`` of shape (n_steps + 1, n_nodes) in kelvin.
 
     Raises:
-        ValueError: If ``dt`` or ``t_end`` is not finite and positive, or
-            ``t_end`` is not an integer multiple of ``dt``.
+        ValueError: If ``dt`` or ``t_end`` is not finite and positive,
+            ``t_end`` is not an integer multiple of ``dt``, or ``loads`` names
+            an unknown or boundary node or does not cover [0, t_end].
         RuntimeError: If Newton does not converge within ``TRANSIENT_MAX_ITER``
             iterations in some time step.
     """
@@ -329,6 +338,7 @@ def solve_transient(
     h = t_end / n_steps
 
     free = ~model.boundary_mask()
+    load_rows = _load_rows(model, free, loads, t_end)
     T = model.initial_temperatures()
     history = np.empty((n_steps + 1, model.n_nodes), dtype=np.float64)
     history[0] = T
@@ -339,10 +349,14 @@ def solve_transient(
     C_over_h = model.capacitances()[free] / h
     names = [model.nodes[i].name for i in np.flatnonzero(free)]
 
+    q_table = np.zeros(int(free.sum()), dtype=np.float64)
+
     for k in range(1, n_steps + 1):
         T_prev = T[free].copy()
+        if loads is not None:
+            q_table[load_rows] = loads.mean(t[k - 1], t[k])
         for _ in range(TRANSIENT_MAX_ITER):
-            R = C_over_h * (T[free] - T_prev) - net_heat(model, T)[free]
+            R = C_over_h * (T[free] - T_prev) - net_heat(model, T)[free] - q_table
             # C / h - J is strictly column diagonally dominant (the columns of
             # J sum to zero), so it is never singular.
             A = np.diag(C_over_h) - jacobian(model, T)[np.ix_(free, free)]
@@ -366,3 +380,27 @@ def solve_transient(
         history[k] = T
 
     return t, history
+
+
+def _load_rows(
+    model: Model, free: NDArray[np.bool_], loads: LoadTable | None, t_end: float
+) -> NDArray[np.intp]:
+    """Positions, among the diffusion nodes, of the nodes named in ``loads``."""
+    if loads is None:
+        return np.zeros(0, dtype=np.intp)
+    position = np.cumsum(free) - 1  # node index -> position among diffusion nodes
+    rows = []
+    for name in loads.names:
+        try:
+            i = model.index(name)
+        except KeyError:
+            raise ValueError(f"load table names unknown node {name!r}") from None
+        if not free[i]:
+            raise ValueError(f"load table names boundary node {name!r}; its temperature is fixed")
+        rows.append(int(position[i]))
+    if loads.t_start > 0.0 or loads.t_end < t_end:
+        raise ValueError(
+            f"load table covers [{loads.t_start:g}, {loads.t_end:g}] s, "
+            f"but the run needs [0, {t_end:g}] s"
+        )
+    return np.array(rows, dtype=np.intp)

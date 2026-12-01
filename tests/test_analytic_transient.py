@@ -1,4 +1,4 @@
-"""Analytic validation cases for the transient solver (VALIDATION.md V-04..V-07).
+"""Analytic validation cases for the transient solver (VALIDATION.md V-04..V-08).
 
 The cases (models, run parameters, expected solutions) are defined in
 models.py, shared with scripts/update_validation.py. Tolerances assume
@@ -22,14 +22,21 @@ from models import (
     V06_T_END,
     V07_DT,
     V07_T_END,
+    V08_DT,
+    V08_T_END,
+    backward_euler_v08,
     expected_mixed,
     expected_v04,
     expected_v05,
     expected_v06,
+    expected_v08,
     make_v04_model,
     make_v05_model,
     make_v06_model,
     make_v07_model,
+    make_v08_loads,
+    make_v08_model,
+    v08_error_bound,
 )
 
 from thermal_network import solve_transient
@@ -74,3 +81,17 @@ def test_v07_transient_reaches_steady_state() -> None:
     """Long transient must converge to the steady solution (consistency check)."""
     _, T = solve_transient(make_v07_model(), t_end=V07_T_END, dt=V07_DT)
     np.testing.assert_allclose(T[-1], expected_mixed(), rtol=0, atol=1e-3)
+
+
+def test_v08_sinusoidal_load() -> None:
+    """Time-dependent load: within the transfer-function bound of the exact
+    solution, and equal to the discrete backward Euler prediction."""
+    t, T = solve_transient(make_v08_model(), t_end=V08_T_END, dt=V08_DT, loads=make_v08_loads())
+
+    error = np.abs(T[:, 0] - expected_v08(t)).max()
+    assert error <= v08_error_bound()
+
+    # Tight check: the discrete prediction uses the step-average load rule.
+    # Evaluating the load at t_n+1 instead would shift the phase by w h / 2
+    # and move the result by ~0.04 K, far above this tolerance.
+    np.testing.assert_allclose(T[:, 0], backward_euler_v08(t), rtol=0, atol=1e-6)

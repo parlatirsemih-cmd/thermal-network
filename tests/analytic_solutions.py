@@ -61,3 +61,27 @@ def linear_network_transient(
     A = -K / C[:, None]
     T_ss = np.linalg.solve(K, b)
     return np.array([T_ss + expm(A * ti) @ (T0 - T_ss) for ti in t])
+
+
+def single_node_sinusoidal_load(
+    t: NDArray[np.float64],
+    T0: float,
+    T_b: float,
+    C: float,
+    G: float,
+    q0: float,
+    q1: float,
+    omega: float,
+) -> NDArray[np.float64]:
+    """V-08. One node, C dT/dt = q0 + q1 sin(omega t) - G (T - T_b).
+
+    T(t) = T_b + q0/G + q1/G / (1 + (omega tau)^2) (sin(omega t) - omega tau cos(omega t))
+           + K exp(-t / tau),  tau = C / G,
+    with K set by T(0) = T0. The periodic part has amplitude
+    (q1/G) / sqrt(1 + (omega tau)^2) and lags the load by arctan(omega tau).
+    """
+    tau = C / G
+    wt = omega * tau
+    periodic = q1 / G / (1.0 + wt**2) * (np.sin(omega * t) - wt * np.cos(omega * t))
+    K = T0 - T_b - q0 / G + q1 / G * wt / (1.0 + wt**2)
+    return T_b + q0 / G + periodic + K * np.exp(-t / tau)
