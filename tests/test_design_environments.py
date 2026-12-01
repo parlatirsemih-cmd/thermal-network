@@ -20,6 +20,7 @@ from thermal_network import (
 from thermal_network.design_environments import (
     AVERAGING_TIMES,
     CASES,
+    MEANS,
     SOLAR_COLD,
     SOLAR_HOT,
     SOURCE_ALTITUDE,
@@ -164,6 +165,10 @@ def test_extreme_columns_are_ordered() -> None:
 )
 def test_spot_cells(band: str, case: str, seconds: float, pair: tuple[float, int]) -> None:
     assert TABLES[band][case][AVERAGING_TIMES.index(seconds)] == pair
+
+
+def test_means() -> None:
+    assert MEANS == {"low": (0.18, 246), "medium": (0.22, 234), "high": (0.23, 211)}
 
 
 def test_solar_flux_from_kopp_and_lean_with_tm_ratios() -> None:

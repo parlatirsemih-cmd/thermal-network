@@ -612,7 +612,12 @@ a second time against the PDF. Averaging times are taken from the table row
 headers; the STEM user's guide (FAQ 2) writes "15 minutes (1800 sec)", but
 1800 s is the 30 minutes of the tables. Two hot OLR values (high inclination,
 6 h and 24 h) carry a TM note: they may underestimate the maximum for
-always-daylight sun-synchronous orbits by about 15 W/m².
+always-daylight sun-synchronous orbits by about 15 W/m² (kept in the code
+next to the values). The mean albedo and OLR printed below each table are kept
+too. Some columns do not change monotonically with the averaging time (e.g.
+the albedo of the low-inclination maximum-OLR pair at 30 min, 0.17, is lower
+than its neighbours); that is how the TM prints them. They are not
+"corrected", and no test assumes smooth columns.
 
 **Alternatives.** STEM's single-case selection; the TM's 1322/1367/1414
 W/m²; no SZA correction (Lambertian, as in many older analyses, which the TM

@@ -16,9 +16,13 @@ Averaging times are taken from the table row headers (16, 128, 896 s, 30 min,
 (NASA/TM-2001-211222, FAQ 2) lists "15 minutes (1800 sec)"; 1800 s is 30 min,
 as in the tables.
 
-Two OLR values (high inclination, maximum OLR, 6 h and 24 h) carry a note in
-the TM: dark-side data are included, so they "may underestimate the maximum
-to always-daylight sun synchronous satellites by perhaps 15 W/m^2".
+Two OLR values (high inclination, maximum OLR, 6 h and 24 h; 221* and 217*)
+carry footnote * of the TM, kept as ``DAYLIGHT_SSO_NOTE``: dark-side data are
+included, so they may underestimate the maximum OLR for always-daylight
+sun-synchronous orbits by about 15 W/m^2. The mean albedo and OLR below each
+table are kept as ``MEANS``. Some columns do not change monotonically with the
+averaging time (e.g. the albedo of the low-inclination maximum-OLR column at
+30 min); this is how the TM prints them, not a transcription error.
 
 Direct solar flux (not from the TM, D-017): 1360.8 W/m^2 (Kopp and Lean 2011,
 Geophys. Res. Lett. 38, L01706) scaled by the TM's hot and cold ratios
@@ -45,7 +49,7 @@ Pair = tuple[float, float]  # (albedo at SZA = 0, OLR [W/m^2])
 # of AVERAGING_TIMES. Case names: cold/hot, then the extreme type of the TM
 # column ("Minimum Albedo", "Combined Minimum", "Minimum OLR", ...).
 TABLES: dict[str, dict[str, tuple[Pair, ...]]] = {
-    "low": {  # Table 4.2.3-1, mean albedo 0.18, mean OLR 246
+    "low": {  # Table 4.2.3-1
         "cold_albedo": ((0.06, 273), (0.06, 273), (0.07, 265), (0.08, 261), (0.11, 258), (0.14, 245), (0.16, 240)),
         "cold_combined": ((0.13, 225), (0.13, 226), (0.14, 227), (0.14, 228), (0.14, 228), (0.16, 232), (0.16, 235)),
         "cold_olr": ((0.40, 150), (0.38, 154), (0.33, 173), (0.30, 188), (0.25, 206), (0.19, 224), (0.18, 230)),
@@ -53,7 +57,7 @@ TABLES: dict[str, dict[str, tuple[Pair, ...]]] = {
         "hot_combined": ((0.30, 298), (0.29, 295), (0.28, 291), (0.26, 284), (0.24, 275), (0.21, 264), (0.20, 260)),
         "hot_olr": ((0.22, 331), (0.22, 326), (0.22, 318), (0.17, 297), (0.20, 285), (0.19, 269), (0.19, 262)),
     },
-    "medium": {  # Table 4.2.3-2, mean albedo 0.22, mean OLR 234
+    "medium": {  # Table 4.2.3-2
         "cold_albedo": ((0.06, 273), (0.06, 273), (0.08, 262), (0.12, 246), (0.16, 239), (0.18, 238), (0.19, 233)),
         "cold_combined": ((0.15, 213), (0.15, 213), (0.17, 217), (0.18, 217), (0.19, 218), (0.19, 221), (0.20, 223)),
         "cold_olr": ((0.40, 151), (0.38, 155), (0.34, 163), (0.27, 176), (0.30, 200), (0.31, 207), (0.25, 210)),
@@ -61,15 +65,24 @@ TABLES: dict[str, dict[str, tuple[Pair, ...]]] = {
         "hot_combined": ((0.31, 267), (0.30, 265), (0.28, 258), (0.28, 261), (0.26, 257), (0.24, 248), (0.24, 247)),
         "hot_olr": ((0.21, 332), (0.22, 331), (0.22, 297), (0.21, 282), (0.22, 274), (0.21, 249), (0.21, 245)),
     },
-    "high": {  # Table 4.2.3-3, mean albedo 0.23, mean OLR 211
+    "high": {  # Table 4.2.3-3
         "cold_albedo": ((0.06, 273), (0.06, 273), (0.09, 264), (0.13, 246), (0.16, 231), (0.18, 231), (0.18, 231)),
         "cold_combined": ((0.16, 212), (0.16, 212), (0.17, 218), (0.18, 218), (0.19, 218), (0.20, 224), (0.20, 224)),
         "cold_olr": ((0.40, 108), (0.38, 111), (0.33, 148), (0.31, 175), (0.26, 193), (0.27, 202), (0.24, 205)),
         "hot_albedo": ((0.50, 180), (0.49, 184), (0.35, 202), (0.33, 204), (0.28, 214), (0.27, 218), (0.24, 224)),
         "hot_combined": ((0.32, 263), (0.31, 262), (0.28, 259), (0.27, 260), (0.26, 244), (0.24, 233), (0.23, 232)),
-        "hot_olr": ((0.22, 332), (0.22, 331), (0.20, 294), (0.20, 284), (0.22, 250), (0.22, 221), (0.20, 217)),
+        "hot_olr": ((0.22, 332), (0.22, 331), (0.20, 294), (0.20, 284), (0.22, 250), (0.22, 221), (0.20, 217)),  # 221*, 217*: see DAYLIGHT_SSO_NOTE
     },
 }  # fmt: skip
+
+# Footnote * of Table 4.2.3-3, for the 6 h and 24 h maximum-OLR values (221, 217).
+DAYLIGHT_SSO_NOTE = (
+    "Dark side OLR data was included to reach these figures; thus they may underestimate "
+    "the maximum to always-daylight sun synchronous satellites by perhaps 15 W/m^2."
+)
+
+# "Mean Albedo" and "Mean OLR" rows below each table: (albedo, OLR [W/m^2]).
+MEANS: dict[str, Pair] = {"low": (0.18, 246), "medium": (0.22, 234), "high": (0.23, 211)}
 
 
 def inclination_band(inclination_deg: float) -> Band:
