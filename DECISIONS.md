@@ -350,3 +350,42 @@ here. The bound alone does not see that difference; the tight check does
 **Not done.** Periodic or tiled tables for many orbits; loads that depend on
 temperature.
 
+---
+
+## D-014 Orbit geometry: circular orbit, cylindrical shadow — accepted
+
+**Decision.** `CircularOrbit` describes a circular orbit by its altitude and
+beta angle. The Earth's shadow is a cylinder of radius $R_E$ along the
+anti-Sun direction: no penumbra, no atmosphere. Eclipse entry and exit times
+are computed in closed form (`eclipse_intervals`), so load tables (D-013) can
+place the jumps exactly. Constants: $R_E$ = 6 378 137 m and
+$\mu$ = 3.986004418e14 m³/s² (WGS 84).
+
+**Alternatives.** A conical umbra/penumbra model with a partly visible Sun;
+an effective Earth radius that includes the atmosphere.
+
+**Rationale.** The edge of the cylinder is where the line from the
+satellite to the Sun's centre grazes the Earth, i.e. where about half of the
+solar disk is hidden: the middle of the penumbra. The light curve through
+the penumbra is close to symmetric about that point, so a sharp jump puts in
+too much energy on one side of it and too little on the other, and the two
+nearly cancel. The sunlit time per orbit differs from a penumbra model by
+less than a second, below 0.02 % of the period even for grazing eclipses;
+for β ≤ 50° it is below 0.02 s. With the exact step averages of D-013, jumps
+that fall inside a time step also put in the right energy.
+
+The duration of a penumbra transit grows with β, so "the penumbra is shorter
+than a time step" is *not* a valid argument at high β:
+
+| Orbit | β = 0° | 30° | 50° | 60° | 65° | 68° |
+|---|---|---|---|---|---|---|
+| 400 km | 8 s | 10 s | 14 s | 21 s | 31 s | 48 s |
+| 800 km | 9 s | 11 s | 18 s | 40 s | no eclipse | no eclipse |
+
+**Limitations.** (1) At high β, thin parts with a time constant of the
+order of the penumbra transit (solar cells, outer MLI layers, τ ≈ 30 s) see
+a jump instead of a ramp of up to a minute: the energy is right, but their
+peak temperatures can differ slightly. (2) Atmospheric absorption and
+refraction enlarge the effective shadow and can shift entry and exit by a
+few seconds; if needed, add an effective Earth radius as one parameter.
+

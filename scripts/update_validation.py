@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-08. "Error" is
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-09. "Error" is
 the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -10,6 +10,7 @@ brackets a relative error:
   the exact solution during the run.
 
 V-04b reports the observed orders of accuracy; its error is max |p - 1|.
+V-09 compares eclipse fractions (dimensionless).
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
@@ -44,6 +45,9 @@ from models import (  # noqa: E402
     V07_T_END,
     V08_DT,
     V08_T_END,
+    V09_ALTITUDES,
+    V09_BETAS,
+    V09_SAMPLES,
     backward_euler_v08,
     expected_mixed,
     expected_v01,
@@ -64,7 +68,13 @@ from models import (  # noqa: E402
     v08_error_bound,
 )
 
-from thermal_network import Model, net_heat, solve_steady, solve_transient  # noqa: E402
+from thermal_network import (  # noqa: E402
+    CircularOrbit,
+    Model,
+    net_heat,
+    solve_steady,
+    solve_transient,
+)
 
 VALIDATION = ROOT / "VALIDATION.md"
 
@@ -155,6 +165,21 @@ def v08() -> Result:
     return obtained, error, _error_text(error, percent)
 
 
+def v09() -> Result:
+    worst = 0.0
+    for altitude in V09_ALTITUDES:
+        for beta in V09_BETAS:
+            orbit = CircularOrbit(altitude=altitude, beta_deg=beta)
+            t = np.linspace(0.0, orbit.period, V09_SAMPLES + 1)[:-1]
+            worst = max(worst, abs(orbit.in_shadow(t).mean() - orbit.eclipse_fraction))
+    f0 = CircularOrbit(altitude=V09_ALTITUDES[0], beta_deg=0.0)
+    obtained = (
+        f"{f0.eclipse_fraction:.4f} at 400 km, beta = 0 "
+        f"({f0.eclipse_fraction * f0.period / 60:.1f} of {f0.period / 60:.1f} min)"
+    )
+    return obtained, worst, f"{worst:.1e} (fraction of an orbit, worst of 8 cases)"
+
+
 def _errors(m: Model, T: NDArray[np.float64], expected: NDArray[np.float64]) -> tuple[float, float]:
     """Largest absolute error [K] and largest error relative to the expected
     rise above the boundary [%], over the diffusion nodes."""
@@ -203,6 +228,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-06": v06,
     "V-07": v07,
     "V-08": v08,
+    "V-09": v09,
 }
 
 

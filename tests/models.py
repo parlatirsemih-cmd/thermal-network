@@ -1,6 +1,6 @@
 """Test networks, defined once and shared by the tests and scripts/update_validation.py.
 
-Each validation case of VALIDATION.md (V-01..V-08) has a model builder and an
+Each validation case of VALIDATION.md (V-01..V-09) has a model builder and an
 ``expected_*`` function next to it, and the transient cases also their run
 parameters (end time, time step), so that a case lives in exactly one place.
 Closed-form formulas are in ``analytic_solutions.py``. The remaining networks
@@ -239,6 +239,14 @@ def v08_error_bound() -> float:
     periodic = V08_Q1 * abs(H_discrete - H)
     transient = h / tau / (2.0 * np.e) * abs(K)
     return float(2.0 * periodic + transient)
+
+
+# --- V-09: eclipse fraction of a circular orbit -----------------------------
+
+V09_ALTITUDES = (400e3, 800e3)  # m
+V09_BETAS = (0.0, 30.0, 50.0, 60.0)  # deg; 800 km has an eclipse up to ~62 deg
+V09_SAMPLES = 2_000_000  # samples per orbit for the direct cylinder test
+V09_TOL = 2.0 / V09_SAMPLES  # one sample at entry and one at exit
 
 
 # --- unit-test networks -----------------------------------------------------

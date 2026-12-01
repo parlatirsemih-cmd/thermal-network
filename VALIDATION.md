@@ -17,6 +17,7 @@ temperature would make every error look small:
 
 For V-04b, "Obtained" lists the observed orders of accuracy from successive
 halvings of the time step, and "Error" is their largest deviation from 1.
+V-09 compares eclipse fractions, so its error is a fraction of an orbit.
 
 ## Analytic cases
 
@@ -31,6 +32,7 @@ halvings of the time step, and "Error" is their largest deviation from 1.
 | V-06 | Single node radiating to 0 K | Transient, nonlinear | (T0⁻³ + 3σRt/C)^(−⅓) | 0.05 K | T = 272.086 K at t = 20000 s | 2.7e-03 K (2.1e-03 %) | pass |
 | V-07 | V-03 network, long transient | Transient → steady consistency | V-03 values | 1e-3 K | 374.415689 K / 364.415689 K at t = 20000 s | 6.5e-08 K (1.7e-08 %) | pass |
 | V-08 | Single node, sinusoidal load from a table, τ = 1000 s, P = 5400 s | Time-dependent loads (step average, D-013) | Closed form incl. initial transient; transfer-function bound | 8.7e-2 K (bound, dt = 10 s) | max error at t = 4020 s; bound 0.086 K; 3e-13 K from the discrete backward Euler prediction | 3.1e-02 K (1.5e-01 %) | pass |
+| V-09 | Eclipse fraction of a circular orbit, 400 and 800 km, β = 0–60° | Orbit geometry, cylindrical shadow (D-014) | Closed form (Gilmore) vs direct vector test of the shadow cylinder | 1e-6 (2 samples in 2e6) | 0.3901 at 400 km, beta = 0 (36.1 of 92.6 min) | 4.9e-07 (fraction of an orbit, worst of 8 cases) | pass |
 
 Pre-check of the expected backward-Euler error for V-04 from
 $\frac{\Delta t}{2e\tau}\Delta T$: 0.018 K, well inside the 0.05 K tolerance.
