@@ -191,6 +191,39 @@ def test_table_interpolation_error_within_cosine_bound() -> None:
     assert np.abs(interpolated - exact).max() / peak <= (omega * max_dt) ** 2 / 8
 
 
+def _sun_facing_at_start(orbit: CircularOrbit) -> Surface:
+    """A plate facing the Sun at t = 0, fixed in the local frame."""
+    normal = local_frame(orbit, 0.0)[0].T @ orbit.sun_direction()
+    return Surface("p", area=1.0, absorptivity=1.0, emissivity=1.0, normal=tuple(normal))
+
+
+def _exact_mean(orbit: CircularOrbit, surface: Surface, t0: float, t1: float) -> float:
+    """Mean of the exact load over [t0, t1], midpoint rule on 30 000 points.
+    The points stay > 1e-3 s from the ends, far from rounding at an edge."""
+    n = 30_000
+    x = t0 + (np.arange(n) + 0.5) * (t1 - t0) / n
+    n_orbit = local_frame(orbit, x) @ np.asarray(surface.normal)
+    cos_sun = np.clip(n_orbit @ orbit.sun_direction(), 0.0, None)
+    return float(np.mean(V11_SOLAR * cos_sun * ~orbit.in_shadow(x)))
+
+
+@pytest.mark.parametrize("beta", [0.0, 30.0, 60.0])
+@pytest.mark.parametrize("edge", ["entry", "exit"])
+def test_run_starting_and_ending_on_an_eclipse_edge(beta: float, edge: str) -> None:
+    """A run that starts exactly at an eclipse entry (a natural worst-case
+    choice) or exit, and ends there one orbit later. At such an edge in_shadow
+    can go either way by rounding; the first and last 30 s must not."""
+    a = CircularOrbit(altitude=400e3, beta_deg=beta).eclipse_half_angle
+    u0 = math.pi - a if edge == "entry" else math.pi + a
+    orbit = CircularOrbit(altitude=400e3, beta_deg=beta, phase_deg=math.degrees(u0))
+    s = _sun_facing_at_start(orbit)
+    P = orbit.period
+    table = orbital_loads(orbit, [s], NO_IR, P)
+    for t0, t1 in ((0.0, 30.0), (P - 30.0, P)):
+        expected = _exact_mean(orbit, s, t0, t1)
+        assert float(table.mean(t0, t1)[0]) == pytest.approx(expected, rel=1e-4, abs=1e-6)
+
+
 def test_table_drives_solve_transient() -> None:
     """A thin plate radiating to space through Surface.add_to, one orbit."""
     orbit = CircularOrbit(altitude=400e3, beta_deg=0.0)

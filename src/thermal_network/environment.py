@@ -163,21 +163,24 @@ def orbital_loads(
     times = np.unique(np.concatenate([grid, *kinks, jumps]))
 
     # Each time is one row, except a jump time, which is two rows: the value
-    # just before and just after. The shadow state at a jump is set from the
-    # interval it bounds, not from in_shadow at the jump itself.
+    # just before and just after. The shadow state of every row comes from the
+    # eclipse intervals alone, never from in_shadow: at an exact eclipse edge
+    # in_shadow can go either way by rounding. A time inside or on the edge of
+    # an interval is dark. At t = 0 this gives the value just after the start
+    # (an interval starting at 0 is dark from 0 on), and at t_end the value
+    # just before the end (an interval starting at t_end was dropped).
     entries = {a for a, _ in eclipses}
     jump_set = set(jumps.tolist())
-    sunlit = ~orbit.in_shadow(times)
     rows_t: list[float] = []
     rows_lit: list[bool] = []
-    for t, lit in zip(times.tolist(), sunlit.tolist(), strict=True):
+    for t in times.tolist():
         if t in jump_set:
             entering = t in entries
             rows_t += [t, t]
             rows_lit += [entering, not entering]  # entry: lit -> dark; exit: dark -> lit
         else:
             rows_t.append(t)
-            rows_lit.append(bool(lit))
+            rows_lit.append(not any(a <= t <= b for a, b in eclipses))
     t_rows = np.array(rows_t)
     lit_rows = np.array(rows_lit, dtype=np.float64)
 

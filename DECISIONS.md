@@ -430,7 +430,13 @@ few seconds; if needed, add an effective Earth radius as one parameter.
   explicitly, with a source (step 3c).
 - `orbital_loads` returns a `LoadTable` (D-013): rows at most 30 s apart,
   plus the exact eclipse entries and exits as jumps (two rows at the same
-  time) and the zeros of $\hat n \cdot \hat s$ as kinks.
+  time) and the zeros of $\hat n \cdot \hat s$ as kinks. The shadow state of
+  every row comes from `eclipse_intervals` only, with one-sided values at the
+  ends of the run: at $t = 0$ the value just after, at $t_\text{end}$ the value
+  just before. `in_shadow` is not used here: exactly on an eclipse edge it can
+  go either way by rounding, and a run that starts at eclipse entry (a natural
+  worst-case choice) then got a sunlit first row and a wrong first interval
+  (half the load instead of zero over the first 30 s).
 
 **Alternatives.** Surface properties as extra fields of `Node`
 (mixes geometry into the network); $\varepsilon$ and $A$ given twice, in the
