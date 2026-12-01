@@ -249,6 +249,48 @@ V09_SAMPLES = 2_000_000  # samples per orbit for the direct cylinder test
 V09_TOL = 2.0 / V09_SAMPLES  # one sample at entry and one at exit
 
 
+# --- V-10: view factor from a flat surface to the Earth ---------------------
+
+V10_ALTITUDES = (400e3, 800e3)  # m
+# deg from nadir: full view, both sides of the edge of full view (~19-28 deg),
+# partial view, and close to the horizon (~159 and ~152 deg)
+V10_GAMMAS = (0.0, 15.0, 18.0, 22.0, 30.0, 60.0, 90.0, 120.0, 150.0, 155.0)
+V10_TOL = 1e-6  # absolute, on F_E
+
+# --- V-11: orbit-average direct solar load from the load table --------------
+
+# Arbitrary test values, not environment data (D-015: environment values are
+# always given explicitly, with a source).
+V11_SOLAR, V11_IR = 1000.0, 200.0  # W/m^2
+V11_ALTITUDE = 400e3  # m
+V11_BETAS = (0.0, 30.0)  # deg
+V11_TOL = 2e-4  # relative; piecewise-linear error of a cosine at 30 s ~ (w dt)^2 / 12
+
+
+def expected_v11(normal: tuple[float, float, float], beta_deg: float, half_angle: float) -> float:
+    """Orbit average of max(0, n . s) times the sunlit flag, for three normals.
+
+    With the local frame of D-015, n . s = cos(beta) * (n_x (-sin u) + n_z cos u)
+    for normals in the ram-zenith plane:
+    - zenith (0, 0, 1): lit for |u| < 90 deg, always outside the eclipse
+      (centred at u = 180 deg), average cos(beta) / pi;
+    - ram (1, 0, 0) and wake (-1, 0, 0): lit for half an orbit, one end of which
+      falls in the eclipse of half-angle a, average cos(beta) (1 + cos a) / (2 pi).
+    """
+    cb = np.cos(np.radians(beta_deg))
+    if normal == (0.0, 0.0, 1.0):
+        return float(cb / np.pi)
+    if normal in ((1.0, 0.0, 0.0), (-1.0, 0.0, 0.0)):
+        return float(cb * (1.0 + np.cos(half_angle)) / (2.0 * np.pi))
+    raise ValueError(f"no closed form for normal {normal}")
+
+
+V11_NORMALS: tuple[tuple[float, float, float], ...] = (
+    (0.0, 0.0, 1.0),  # zenith
+    (1.0, 0.0, 0.0),  # ram
+    (-1.0, 0.0, 0.0),  # wake
+)
+
 # --- unit-test networks -----------------------------------------------------
 
 

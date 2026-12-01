@@ -11,11 +11,12 @@ Goals:
   case, published data or an independent open-source solver (see
   `VALIDATION.md`).
 
-> Status: **Phase 0 complete**, not yet released. Steady-state (Newton) and
-> transient (backward Euler) solvers, validated against seven analytic cases
-> (`VALIDATION.md`). Next: time-varying and orbital loads, comparison with
-> published data and an open-source finite-element reference, YAML input and a
-> first release on PyPI.
+> Status: **Phase 1 in progress**, not yet released. Steady-state (Newton) and
+> transient (backward Euler) solvers, time-dependent load tables, circular-orbit
+> geometry with eclipses, and direct solar and Earth IR loads on flat surfaces,
+> validated against eleven cases (`VALIDATION.md`). Next: albedo, hot and cold
+> environments, comparison with published data and an open-source finite-element
+> reference, YAML input and a first release on PyPI.
 
 ## Quick look
 

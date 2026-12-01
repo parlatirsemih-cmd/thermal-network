@@ -389,3 +389,66 @@ peak temperatures can differ slightly. (2) Atmospheric absorption and
 refraction enlarge the effective shadow and can shift entry and exit by a
 few seconds; if needed, add an effective Earth radius as one parameter.
 
+
+## D-015 External surfaces, local frame, direct solar and Earth IR loads — accepted
+
+**Decision.**
+
+- A `Surface` belongs to one node and has an area $A$, a solar absorptivity
+  $\alpha$, an IR emissivity $\varepsilon$ and an outward normal. A node can
+  have several surfaces; their loads add up per node.
+- `Surface.add_to(model)` creates the surface's radiative link to deep space,
+  $R = \varepsilon A$, through the public `Model` API. $\varepsilon$ and $A$
+  are therefore defined only in the surface.
+- Normals are fixed in a local frame of a nadir-pointing spacecraft
+  (right-handed, rotating with the orbit; orbit frame as in D-014):
+
+  | Axis | Name | Direction |
+  |---|---|---|
+  | $x$ | ram | velocity, $\hat v = \hat z_\text{orbit} \times \hat r$ |
+  | $y$ | orbit normal | orbital angular momentum, $\hat z_\text{orbit}$ |
+  | $z$ | zenith | away from the Earth, $\hat r$; nadir is $-z$ |
+
+  Check: $\hat x \times \hat y = \hat z$. At β = 0, phase 0, the Sun is at
+  the zenith at $t = 0$ (orbit noon).
+- Loads, with $S$ the solar flux and $q_\text{IR}$ the Earth IR flux:
+
+  ```math
+  Q_\text{sun} = \alpha S A \max(0, \hat n \cdot \hat s)\,[\text{sunlit}], \qquad
+  Q_\text{IR} = \varepsilon\, q_\text{IR} A\, F_E(\gamma, H)
+  ```
+
+  $F_E$ is the view factor from a small flat surface to a sphere, with
+  $\gamma$ the angle between the normal and the direction to the Earth's
+  centre and $H = r/R_E$. For $\gamma \le \pi/2 - \arcsin(1/H)$ the whole
+  visible cap is in front of the surface and $F_E = \cos\gamma / H^2$; beyond
+  that the closed form of Howell's catalog, B-43 (Cunningham 1961), is used.
+  It is checked against a direct numerical integral over the visible cap
+  (V-10). Nadir pointing keeps $\gamma$ fixed, so $Q_\text{IR}$ is constant.
+- `Environment(solar_flux, earth_ir)` has no default values. Environment
+  values depend on the season and the hot or cold case and are given
+  explicitly, with a source (step 3c).
+- `orbital_loads` returns a `LoadTable` (D-013): rows at most 30 s apart,
+  plus the exact eclipse entries and exits as jumps (two rows at the same
+  time) and the zeros of $\hat n \cdot \hat s$ as kinks.
+
+**Alternatives.** Surface properties as extra fields of `Node`
+(mixes geometry into the network); $\varepsilon$ and $A$ given twice, in the
+surface and in a hand-made link (easy to let them disagree); $F_E$ from a
+numerical integral at run time (slower, and the closed form is exact).
+
+**Rationale.** The table is linear between rows. For a cosine sampled every
+$\Delta t$ the chord error is at most $(\omega \Delta t)^2/8$ of the peak:
+1.4e-4 at 30 s for a 90 min orbit. At a kink of $\max(0, \cos)$ without a row
+the error would be of order $\omega \Delta t/4$, about 1 %, so kinks get rows.
+A jump between rows would be smeared over one interval; with two rows it is
+exact, and the step averages of D-013 put the right energy into a time step
+that contains it. V-11 checks the orbit average against closed forms; the
+interpolation test checks the pointwise $(\omega \Delta t)^2/8$ bound and
+fails if the kink rows are removed.
+
+**Scope.** Not included: self-shadowing between surfaces of the spacecraft,
+and radiation between surfaces (that is the job of the user's
+`RadiativeLink`s); albedo (step 3b); attitudes other than nadir pointing;
+specular reflection. The Earth is a uniform sphere: no oblateness, no
+atmosphere, no latitude dependence of the IR emission.

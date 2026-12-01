@@ -17,7 +17,10 @@ temperature would make every error look small:
 
 For V-04b, "Obtained" lists the observed orders of accuracy from successive
 halvings of the time step, and "Error" is their largest deviation from 1.
-V-09 compares eclipse fractions, so its error is a fraction of an orbit.
+V-09 compares eclipse fractions, so its error is a fraction of an orbit. V-10
+compares view factors (absolute error) and V-11 orbit-average loads (relative
+error). The V-11 tolerance is the trapezoid error of a cosine sampled every
+30 s, $(\omega \Delta t)^2/12 \approx 1\times10^{-4}$, with a factor of two.
 
 ## Analytic cases
 
@@ -33,6 +36,8 @@ V-09 compares eclipse fractions, so its error is a fraction of an orbit.
 | V-07 | V-03 network, long transient | Transient → steady consistency | V-03 values | 1e-3 K | 374.415689 K / 364.415689 K at t = 20000 s | 6.5e-08 K (1.7e-08 %) | pass |
 | V-08 | Single node, sinusoidal load from a table, τ = 1000 s, P = 5400 s | Time-dependent loads (step average, D-013) | Closed form incl. initial transient; transfer-function bound | 8.7e-2 K (bound, dt = 10 s) | max error at t = 4020 s; bound 0.086 K; 3e-13 K from the discrete backward Euler prediction | 3.1e-02 K (1.5e-01 %) | pass |
 | V-09 | Eclipse fraction of a circular orbit, 400 and 800 km, β = 0–60° | Orbit geometry, cylindrical shadow (D-014) | Closed form (Gilmore) vs direct vector test of the shadow cylinder | 1e-6 (2 samples in 2e6) | 0.3901 at 400 km, beta = 0 (36.1 of 92.6 min) | 4.9e-07 (fraction of an orbit, worst of 8 cases) | pass |
+| V-10 | View factor from a flat surface to the Earth, 400 and 800 km, tilt 0–155° from nadir | Earth IR geometry, full and partial view of the Earth (D-015) | Closed form (Howell catalog B-43, Cunningham 1961) vs numerical integral over the visible cap | 1e-6 | F_E = 0.8855 (nadir), 0.2887 (sideways) at 400 km | 8.2e-08 (absolute, worst of 20 cases) | pass |
+| V-11 | Orbit-average direct solar load on zenith, ram and wake plates, 400 km, β = 0 and 30° | Load table: sampling, eclipse jumps, incidence kinks (D-015) | cos β/π (zenith); cos β (1 + cos a)/(2π) (ram, wake; a = eclipse half-angle) | 2e-4 (relative) | zenith 1/pi = 0.3183, ram 0.2130 at beta = 0 | 9.5e-05 (relative, worst of 6 cases) | pass |
 
 Pre-check of the expected backward-Euler error for V-04 from
 $\frac{\Delta t}{2e\tau}\Delta T$: 0.018 K, well inside the 0.05 K tolerance.

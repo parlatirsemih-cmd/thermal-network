@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-09. "Error" is
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-11. "Error" is
 the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -10,7 +10,8 @@ brackets a relative error:
   the exact solution during the run.
 
 V-04b reports the observed orders of accuracy; its error is max |p - 1|.
-V-09 compares eclipse fractions (dimensionless).
+V-09 compares eclipse fractions (dimensionless), V-10 view factors (absolute)
+and V-11 orbit-average loads (relative).
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
@@ -32,6 +33,7 @@ from numpy.typing import NDArray
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
 
+from cap_integral import cap_integral, tilted_normal  # noqa: E402
 from models import (  # noqa: E402
     V04_DT,
     V04_T_END,
@@ -48,6 +50,12 @@ from models import (  # noqa: E402
     V09_ALTITUDES,
     V09_BETAS,
     V09_SAMPLES,
+    V10_ALTITUDES,
+    V10_GAMMAS,
+    V11_ALTITUDE,
+    V11_BETAS,
+    V11_NORMALS,
+    V11_SOLAR,
     backward_euler_v08,
     expected_mixed,
     expected_v01,
@@ -56,6 +64,7 @@ from models import (  # noqa: E402
     expected_v05,
     expected_v06,
     expected_v08,
+    expected_v11,
     make_mixed_model,
     make_v01_model,
     make_v02_model,
@@ -70,11 +79,16 @@ from models import (  # noqa: E402
 
 from thermal_network import (  # noqa: E402
     CircularOrbit,
+    Environment,
     Model,
+    Surface,
+    earth_view_factor,
     net_heat,
+    orbital_loads,
     solve_steady,
     solve_transient,
 )
+from thermal_network.orbit import EARTH_RADIUS  # noqa: E402
 
 VALIDATION = ROOT / "VALIDATION.md"
 
@@ -180,6 +194,39 @@ def v09() -> Result:
     return obtained, worst, f"{worst:.1e} (fraction of an orbit, worst of 8 cases)"
 
 
+def v10() -> Result:
+    worst = 0.0
+    for altitude in V10_ALTITUDES:
+        H = (EARTH_RADIUS + altitude) / EARTH_RADIUS
+        for gamma_deg in V10_GAMMAS:
+            gamma = np.radians(gamma_deg)
+            closed = float(earth_view_factor(gamma, H)[0])
+            worst = max(worst, abs(closed - cap_integral(tilted_normal(gamma), H)))
+    H0 = (EARTH_RADIUS + V10_ALTITUDES[0]) / EARTH_RADIUS
+    F0, F90 = earth_view_factor([0.0, np.pi / 2], H0)
+    obtained = f"F_E = {F0:.4f} (nadir), {F90:.4f} (sideways) at 400 km"
+    n_cases = len(V10_ALTITUDES) * len(V10_GAMMAS)
+    return obtained, worst, f"{worst:.1e} (absolute, worst of {n_cases} cases)"
+
+
+def v11() -> Result:
+    worst = 0.0
+    environment = Environment(solar_flux=V11_SOLAR, earth_ir=0.0)
+    for beta in V11_BETAS:
+        orbit = CircularOrbit(altitude=V11_ALTITUDE, beta_deg=beta)
+        for normal in V11_NORMALS:
+            surface = Surface("p", area=1.0, absorptivity=1.0, emissivity=1.0, normal=normal)
+            table = orbital_loads(orbit, [surface], environment, orbit.period)
+            mean = float(table.mean(0.0, orbit.period)[0]) / V11_SOLAR
+            expected = expected_v11(normal, beta, orbit.eclipse_half_angle)
+            worst = max(worst, abs(mean / expected - 1.0))
+    o = CircularOrbit(altitude=V11_ALTITUDE, beta_deg=0.0)
+    ram = expected_v11((1.0, 0.0, 0.0), 0.0, o.eclipse_half_angle)
+    obtained = f"zenith 1/pi = {1 / np.pi:.4f}, ram {ram:.4f} at beta = 0"
+    n_cases = len(V11_BETAS) * len(V11_NORMALS)
+    return obtained, worst, f"{worst:.1e} (relative, worst of {n_cases} cases)"
+
+
 def _errors(m: Model, T: NDArray[np.float64], expected: NDArray[np.float64]) -> tuple[float, float]:
     """Largest absolute error [K] and largest error relative to the expected
     rise above the boundary [%], over the diffusion nodes."""
@@ -229,6 +276,8 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-07": v07,
     "V-08": v08,
     "V-09": v09,
+    "V-10": v10,
+    "V-11": v11,
 }
 
 
