@@ -91,11 +91,22 @@ def test_sun_pointing_secondary_axis_towards_the_orbit_normal(beta: float) -> No
     np.testing.assert_allclose(R[:, 1], closest / np.linalg.norm(closest), atol=1e-12)
 
 
-@pytest.mark.parametrize("beta", [90.0, -90.0])
-def test_sun_pointing_falls_back_to_orbit_noon_at_beta_90(beta: float) -> None:
-    """The Sun is on the orbit normal: the secondary axis goes to orbit noon."""
+@pytest.mark.parametrize(("beta", "expected"), [(90.0, -1.0), (-90.0, 1.0)])
+def test_sun_pointing_at_beta_90_uses_the_limit(beta: float, expected: float) -> None:
+    """The Sun is on the orbit normal: the secondary axis goes to
+    -sign(beta) times orbit noon, the limit of the regular case."""
     R = Attitude.sun_pointing(CircularOrbit(altitude=500e3, beta_deg=beta)).matrix
-    np.testing.assert_allclose(R[:, 1], [1.0, 0.0, 0.0], atol=1e-12)
+    np.testing.assert_allclose(R[:, 1], [expected, 0.0, 0.0], atol=1e-12)
+
+
+@pytest.mark.parametrize("sign", [1.0, -1.0])
+@pytest.mark.parametrize("eps", [1e-4, 1e-8])
+def test_sun_pointing_is_continuous_at_beta_90(sign: float, eps: float) -> None:
+    """No 180 deg flip between beta = 90 - eps (regular case for 1e-4, the
+    fallback for 1e-8, where |cos beta| < 1e-9) and beta = 90 exactly."""
+    near = Attitude.sun_pointing(CircularOrbit(500e3, sign * (90.0 - eps))).matrix
+    at = Attitude.sun_pointing(CircularOrbit(500e3, sign * 90.0)).matrix
+    np.testing.assert_allclose(near, at, atol=1e-5)
 
 
 def test_sun_pointing_rejects_parallel_axes() -> None:

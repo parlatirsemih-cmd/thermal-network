@@ -85,15 +85,16 @@ class Attitude:
         possible to the orbit normal.
 
         At beta = +-90 deg the Sun lies on the orbit normal and the secondary
-        target is undefined; the orbit-noon direction (orbit frame x) is used
-        instead.
+        target is undefined. The limit from |beta| < 90 deg is used instead:
+        the normal's part across the Sun direction is cos(beta) (-sin(beta), 0,
+        cos(beta)), which tends to -sign(beta) times orbit noon (orbit frame x),
+        so the attitude does not flip by 180 deg at beta = +-90 deg.
         """
         s = orbit.sun_direction()
         normal = np.array([0.0, 0.0, 1.0])
         second = normal - (normal @ s) * s
-        if np.linalg.norm(second) < 1e-9:  # |cos(beta)| < 1e-9: fall back to orbit noon
-            noon = np.array([1.0, 0.0, 0.0])
-            second = noon - (noon @ s) * s
+        if np.linalg.norm(second) < 1e-9:  # |cos(beta)| < 1e-9: limit from inside
+            second = -np.sign(s[2]) * np.array([1.0, 0.0, 0.0])
         target = _triad(s, second)
         p, q = np.asarray(primary, dtype=np.float64), np.asarray(secondary, dtype=np.float64)
         body = _triad(p, q)
