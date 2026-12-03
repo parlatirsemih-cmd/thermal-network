@@ -7,6 +7,16 @@ change between minor versions; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+### Added
+
+- Optional extra `plot` (matplotlib) for the example and experiment plots:
+  `pip install -e ".[plot]"`.
+
+### Changed
+
+- `examples/cubesat_3u.py --plot`: two panels (hottest and coldest orbit per
+  node), eclipse shaded, direct labels, inputs marked illustrative in the title.
+
 ## [0.1.0] - 2026-12-03
 
 First release: nodal model, steady and transient solvers, orbital

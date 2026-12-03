@@ -21,6 +21,9 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.10",
 ]
+plot = [
+    "matplotlib>=3.8",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/thermal_network"]

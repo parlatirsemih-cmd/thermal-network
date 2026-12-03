@@ -8,7 +8,8 @@ tests/models.py (R01B_SOLID; how they were read: bannister_fig18.py). Grey:
 the simple model F_E cos(theta_s), which has no azimuth effect and is zero at
 theta_s = 90 deg.
 
-Needs matplotlib (not a package dependency). From the repository root:
+Needs matplotlib (optional extra: pip install -e ".[plot]"). From the
+repository root:
 
     python experiments/r01b_plot.py docs/images/r01b_bannister.png
 """

@@ -23,6 +23,7 @@ What the script does:
    check of the last orbit, and timings.
 
 Run:  python examples/cubesat_3u.py [--quick] [--plot FILE.png]
+(--plot needs matplotlib: python -m pip install -e ".[plot]")
 """
 
 from __future__ import annotations
@@ -396,28 +397,65 @@ def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
 def _plot(
     results: dict[tuple[float, str, float], Run], t_cons: dict[str, float], path: str
 ) -> None:
+    """Two panels: for each shown node, its hottest and its coldest periodic
+    orbit (from the runs of its own averaging time); eclipse shaded when all
+    curves of a panel share one beta."""
     try:
         import matplotlib.pyplot as plt
     except ImportError:
-        print("--plot needs matplotlib: python -m pip install matplotlib")
+        print('--plot needs matplotlib: python -m pip install -e ".[plot]"')
         return
 
-    fig, ax = plt.subplots(figsize=(8, 4.5))
-    for n, style in (("+y", "-"), ("stack", "--"), ("battery", ":")):
-        k = NODES.index(n)
-        keys = [key for key in results if key[0] == t_cons[n]]
-        hot = max(keys, key=lambda key: results[key].T[:, k].max())
-        cold = min(keys, key=lambda key: results[key].T[:, k].min())
-        for key, color in ((hot, "tab:red"), (cold, "tab:blue")):
+    shown = {"+y": "#257de0", "stack": "#f47230", "battery": "#00b894"}  # node -> color
+    text, grid = "#333333", "#e5e5e5"
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.6), sharey=True)
+    for ax, side in zip(axes, ("hot", "cold"), strict=True):
+        betas, ends = set(), []
+        for n, color in shown.items():
+            k = NODES.index(n)
+            keys = [key for key in results if key[0] == t_cons[n]]
+            if side == "hot":
+                key = max(keys, key=lambda key: results[key].T[:, k].max())
+            else:
+                key = min(keys, key=lambda key: results[key].T[:, k].min())
+            betas.add(abs(key[2]))  # the shadow depends on |beta| only
             r = results[key]
-            label = f"{n}: {key[1]}, β = {key[2]:.0f}°"
-            ax.plot(r.t / 60, r.T[:, k] - 273.15, style, color=color, label=label)
-    ax.set_xlabel("time from orbit noon, periodic orbit [min]")
-    ax.set_ylabel("temperature [°C]")
-    ax.legend(fontsize=7, ncol=2)
-    ax.grid(alpha=0.3)
+            y = r.T[:, k] - 273.15
+            label = f"{n} ({key[1]}, β = {key[2]:.0f}°)"
+            ax.plot(r.t / 60, y, color=color, lw=2.0, label=label)
+            ends.append([float(y[-1]), n])
+        ends.sort()  # direct labels at the line ends, at least 5 K apart
+        for i in range(1, len(ends)):
+            ends[i][0] = max(ends[i][0], ends[i - 1][0] + 5.0)
+        for y_end, n in ends:
+            ax.text(r.t[-1] / 60 + 1.5, y_end, n, color=text, fontsize=9, va="center")
+        if len(betas) == 1:
+            orbit = CircularOrbit(value("altitude"), betas.pop())
+            shadow = orbit.eclipse_intervals(orbit.period)
+            for t_in, t_out in shadow:
+                ax.axvspan(t_in / 60, t_out / 60, color="#000000", alpha=0.07, lw=0)
+            note = "shaded: eclipse" if shadow else "no eclipse at this β"
+            ax.text(0.99, 0.02, note, transform=ax.transAxes, ha="right",
+                    fontsize=8, color=text)  # fmt: skip
+        title = "Hot: hottest orbit per node" if side == "hot" else "Cold: coldest orbit per node"
+        ax.set_title(title, fontsize=10, color=text, loc="left")
+        ax.set_xlabel("time from orbit noon [min]", color=text)
+        ax.legend(fontsize=8, frameon=False, loc="best")
+        ax.grid(color=grid, lw=0.8)
+        ax.set_xlim(0, r.t[-1] / 60 + 12)
+        for spine in ("top", "right"):
+            ax.spines[spine].set_visible(False)
+        ax.tick_params(colors=text)
+    axes[0].set_ylabel("temperature [°C]", color=text)
+    fig.suptitle(
+        "3U CubeSat, 400 km, 51.6°, nadir pointing: NASA/TM-2001-211221 hot and cold "
+        "environments, 13 β angles\nperiodic orbits, backward Euler, dt = P/180 "
+        "(illustrative inputs, not a design result)",
+        fontsize=10, color=text, x=0.01, ha="left",
+    )  # fmt: skip
     fig.tight_layout()
     fig.savefig(path, dpi=150)
+    print(f"wrote {path}")
 
 
 if __name__ == "__main__":
