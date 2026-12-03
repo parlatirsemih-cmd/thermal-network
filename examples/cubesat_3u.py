@@ -1,0 +1,428 @@
+"""3U CubeSat in a 400 km, 51.6 deg orbit: hot and cold temperature envelope (D-020).
+
+Nine nodes: six faces (four long faces with body-mounted cells, two clear
+anodized end faces), an electronics stack and a battery. Nadir pointing, body
+axes = local axes (+x ram along the long axis, +y orbit normal, +z zenith).
+Inputs and their sources: examples/cubesat_3u_data.py (many are illustrative).
+
+What the script does:
+1. Time constants: local tau_i = C_i / |J_ii| and the modal time constants
+   of C^-1 J, at the steady state of a mean environment; the estimate of the
+   orbits needed to reach a periodic state from the slowest mode.
+2. Averaging time per node from tau_i (conservative rule, D-017; the STEM rule
+   for comparison). One set of runs per averaging time (6 cases x 13 beta);
+   a node's envelope comes only from the runs of its own averaging time.
+   The extreme pair is held for the whole orbit: a harsher envelope than the
+   TM's pulse method (D-017).
+3. Time-step check: the worst run with dt = P/n and P/(2n); n doubles until
+   the extremes change by less than 0.5 K (backward Euler is first order, so
+   the change estimates the error of the coarser step).
+4. Periodic state: start from the steady state of the orbit-average loads,
+   then whole orbits until max |T(t + P) - T(t)| < 0.01 K.
+5. Envelope table with margins to illustrative limits, an energy consistency
+   check of the last orbit, and timings.
+
+Run:  python examples/cubesat_3u.py [--quick] [--plot FILE.png]
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+from numpy.typing import NDArray
+
+sys.path.insert(0, str(Path(__file__).parent))
+from cubesat_3u_data import value  # noqa: E402
+
+from thermal_network import (  # noqa: E402
+    SIGMA,
+    CircularOrbit,
+    Environment,
+    LoadTable,
+    Model,
+    Surface,
+    averaging_time,
+    design_environments,
+    grey_body_R,
+    jacobian,
+    orbital_loads,
+    solve_steady,
+    solve_transient,
+)
+from thermal_network.design_environments import (  # noqa: E402
+    CASES,
+    MEANS,
+    SOLAR_MEAN,
+    SOURCE_ALTITUDE,
+    inclination_band,
+)
+
+FACES = {
+    "+x": (1.0, 0.0, 0.0),
+    "-x": (-1.0, 0.0, 0.0),
+    "+y": (0.0, 1.0, 0.0),
+    "-y": (0.0, -1.0, 0.0),
+    "+z": (0.0, 0.0, 1.0),
+    "-z": (0.0, 0.0, -1.0),
+}
+LONG = ("+y", "-y", "+z", "-z")  # body-mounted cells
+END = ("+x", "-x")  # clear anodize
+NODES = (*FACES, "stack", "battery")
+SPACE_T = 3.0  # K
+TOL_PERIODIC = 0.01  # K
+TOL_STEP = 0.5  # K, change of the extremes between dt and dt / 2
+MAX_ORBITS = 30
+
+
+def area(face: str) -> float:
+    L, W = value("length"), value("width")
+    return L * W if face in LONG else W * W
+
+
+def capacitances() -> dict[str, float]:
+    rho, cp = value("al_density"), value("al_specific_heat")
+    C = {f: rho * area(f) * value("t_long_face") * cp for f in LONG}
+    C |= {f: rho * area(f) * value("t_end_face") * cp for f in END}
+    C["stack"] = value("stack_mass") * cp
+    C["battery"] = value("battery_mass") * value("battery_specific_heat")
+    return C
+
+
+def conductors() -> list[tuple[str, str, float]]:
+    """Edge joints: plate conduction (centre to centre) in series with a contact."""
+    k, L, W = value("al_conductivity"), value("length"), value("width")
+    t_long, t_end = value("t_long_face"), value("t_end_face")
+
+    def series(*G: float) -> float:
+        return 1.0 / sum(1.0 / g for g in G)
+
+    long_long = series(k * t_long * L / W, value("G_contact_long_edge"))
+    plate_long_end = 1.0 / ((L / 2) / (k * t_long * W) + (W / 2) / (k * t_end * W))
+    long_end = series(plate_long_end, value("G_contact_short_edge"))
+    links = [(a, b, long_long) for a, b in (("+y", "+z"), ("+z", "-y"), ("-y", "-z"), ("-z", "+y"))]
+    links += [(a, b, long_end) for a in LONG for b in END]
+    links += [(f, "stack", value("G_stack_end_face")) for f in END]
+    links.append(("battery", "stack", value("G_battery_stack")))
+    return links
+
+
+def internal_radiation() -> list[tuple[str, str, float]]:
+    """Inner side of each face to the stack: grey-body exchange (D-020)."""
+    eps, s, ls = value("inner_eps"), value("stack_size"), value("stack_length")
+    out = []
+    for f in FACES:
+        A_stack = s * ls if f in LONG else s * s
+        F = value("F_long_face_stack") if f in LONG else value("F_end_face_stack")
+        out.append((f, "stack", grey_body_R(eps, area(f), eps, A_stack, F)))
+    return out
+
+
+def outer_surfaces(cold: bool) -> list[Surface]:
+    """Outer sides. Cold cases: the cells convert a fraction eta of the
+    absorbed sunlight into electricity, so alpha_eff = alpha - eta (D-020)."""
+    eta = value("cell_efficiency") if cold else 0.0
+    out = []
+    for f, n in FACES.items():
+        alpha = value("cell_alpha") - eta if f in LONG else value("end_alpha")
+        eps = value("cell_eps") if f in LONG else value("end_eps")
+        out.append(Surface(f, area(f), alpha, eps, n))
+    return out
+
+
+def build(T0: dict[str, float], extra_q: dict[str, float] | None = None) -> Model:
+    extra_q = extra_q or {}
+    C = capacitances()
+    q = {"stack": value("stack_power"), "battery": value("battery_power")}
+    m = Model()
+    for name in NODES:
+        m.add_node(name, C[name], T0[name], q.get(name, 0.0) + extra_q.get(name, 0.0))
+    m.add_boundary("space", SPACE_T)
+    for a, b, G in conductors():
+        m.add_conductor(a, b, G)
+    for a, b, R in internal_radiation():
+        m.add_radiative_link(a, b, R)
+    for surface in outer_surfaces(cold=False):  # R = eps A, same for hot and cold
+        surface.add_to(m)
+    return m
+
+
+# --- loads: unit tables per beta, combined linearly per case ----------------
+
+
+@dataclass
+class UnitTables:
+    times: NDArray[np.float64]
+    solar: dict[str, NDArray[np.float64]]  # S = 1, alpha = 1
+    albedo: dict[str, NDArray[np.float64]]  # S = 1, a = 1, alpha = 1
+    sza: dict[str, NDArray[np.float64]]  # S = 1, a0 = 0 plus the SZA correction
+    ir: dict[str, NDArray[np.float64]]  # q_IR = 1, eps = 1
+
+
+def unit_tables(orbit: CircularOrbit) -> UnitTables:
+    unit = [Surface(f, area(f), 1.0, 1.0, n) for f, n in FACES.items()]
+
+    def table(env: Environment) -> LoadTable:
+        return orbital_loads(orbit, unit, env, orbit.period)
+
+    h = SOURCE_ALTITUDE
+    solar = table(Environment(1.0, 0.0, 0.0, source_altitude=h))
+    albedo = table(Environment(1.0, 0.0, 1.0, source_altitude=h))
+    sza = table(Environment(1.0, 0.0, 0.0, source_altitude=h, sza_correction=True))
+    ir = table(Environment(0.0, 1.0, 0.0, source_altitude=h))
+    for other in (albedo, sza, ir):
+        assert np.array_equal(other.times, solar.times)  # rows do not depend on fluxes
+
+    def rows(t: LoadTable, minus: LoadTable | None = None) -> dict[str, NDArray[np.float64]]:
+        return {
+            f: t.values[i] - (minus.values[i] if minus is not None else 0.0)
+            for i, f in enumerate(t.names)
+        }
+
+    return UnitTables(solar.times, rows(solar), rows(albedo, solar), rows(sza, solar), rows(ir))
+
+
+def case_table(u: UnitTables, env: Environment, cold: bool) -> LoadTable:
+    loads = {}
+    for s in outer_surfaces(cold):
+        f = s.node
+        reflected = env.albedo * u.albedo[f] + (u.sza[f] if env.sza_correction else 0.0)
+        loads[f] = s.absorptivity * env.solar_flux * (u.solar[f] + reflected)
+        loads[f] = loads[f] + s.emissivity * env.earth_ir * u.ir[f]
+    return LoadTable(u.times, loads)
+
+
+# --- solving ----------------------------------------------------------------
+
+
+@dataclass
+class Run:
+    t: NDArray[np.float64]
+    T: NDArray[np.float64]  # (steps, len(NODES)), columns in NODES order, last orbit
+    orbits: int
+    energy_residual: float  # (E_in - E_out - sum C dT) / E_in over the last orbit
+
+
+def steady_start(table: LoadTable, period: float) -> dict[str, float]:
+    mean = {name: float(v) for name, v in zip(table.names, table.mean(0.0, period), strict=True)}
+    m = build({n: 280.0 for n in NODES}, extra_q=mean)
+    T = solve_steady(m)
+    return {n: float(T[m.index(n)]) for n in NODES}
+
+
+def periodic_run(table: LoadTable, period: float, n_steps: int) -> Run:
+    T0 = steady_start(table, period)
+    previous = None
+    orbits = 0
+    while orbits < MAX_ORBITS:
+        orbits += 1
+        m = build(T0)
+        t, T = solve_transient(m, period, dt=period / n_steps, loads=table)
+        T0 = {name: float(T[-1, m.index(name)]) for name in NODES}
+        if previous is not None and np.abs(T - previous).max() < TOL_PERIODIC:
+            break
+        previous = T
+    columns = [m.index(name) for name in NODES]
+    return Run(t, T[:, columns], orbits, _energy_residual(m, t, T, table))
+
+
+def _energy_residual(
+    m: Model, t: NDArray[np.float64], T: NDArray[np.float64], table: LoadTable
+) -> float:
+    """Consistency check of the last orbit (not an independent validation).
+
+    With backward Euler, sum_i C_i (T_i(end) - T_i(start)) equals the energy
+    put in minus the energy radiated to space when the radiation uses the
+    end-of-step temperatures and the loads their step averages, as the solver
+    does. Internal links cancel in the sum.
+    """
+    h = np.diff(t)
+    free = [m.index(n) for n in NODES]
+    C = np.array([m.nodes[i].capacitance for i in free])
+    q_internal = sum(m.nodes[i].q for i in free)
+    q_env = np.array([table.mean(a, b).sum() for a, b in zip(t[:-1], t[1:], strict=True)])
+    q_space = sum(
+        SIGMA * link.R * (T[1:, m.index(link.a)] ** 4 - SPACE_T**4)
+        for link in m.radiative_links
+        if link.b == "space"
+    )
+    E_in = float(np.sum(h * (q_env + q_internal)))
+    E_out = float(np.sum(h * q_space))
+    stored = float(C @ (T[-1, free] - T[0, free]))
+    return (E_in - E_out - stored) / E_in
+
+
+# --- time constants -----------------------------------------------------------
+
+
+def time_constants(
+    orbit: CircularOrbit, u: UnitTables
+) -> tuple[dict[str, float], NDArray[np.float64]]:
+    """Local tau_i = C_i / |J_ii| and modal time constants, at the steady state
+    of the mean environment of the inclination band (MEANS of the TM)."""
+    a, olr = MEANS[inclination_band(value("inclination"))]
+    env = Environment(SOLAR_MEAN, olr, a, source_altitude=SOURCE_ALTITUDE, sza_correction=True)
+    T_ss = steady_start(case_table(u, env, cold=False), orbit.period)
+    m = build(T_ss)
+    T = np.full(len(m.nodes), SPACE_T)
+    for n in NODES:
+        T[m.index(n)] = T_ss[n]
+    J = jacobian(m, T)
+    free = [m.index(n) for n in NODES]
+    J_ff = J[np.ix_(free, free)]
+    C = np.array([m.nodes[i].capacitance for i in free])
+    local = {n: float(C[k] / abs(J_ff[k, k])) for k, n in enumerate(NODES)}
+    modal = np.sort(-1.0 / np.linalg.eigvals(J_ff / C[:, None]).real)[::-1]
+    return local, modal
+
+
+# --- main ---------------------------------------------------------------------
+
+
+def betas(quick: bool) -> list[float]:
+    if quick:
+        return [0.0, 69.0]
+    b_max = math.floor(value("inclination") + value("obliquity"))  # 75 deg
+    grid = [float(b) for b in range(-75, 76, 15) if abs(b) <= b_max]
+    return sorted(grid + [-69.0, 69.0])  # just below the critical beta (70.2 deg at 400 km)
+
+
+def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
+    t_start = time.perf_counter()
+    inc = value("inclination")
+    beta_list = betas(quick)
+    orbit0 = CircularOrbit(value("altitude"), 0.0)
+    P = orbit0.period
+
+    t0 = time.perf_counter()
+    units = {b: unit_tables(CircularOrbit(value("altitude"), b)) for b in beta_list}
+    t_tables = (time.perf_counter() - t0) / len(beta_list)
+
+    local, modal = time_constants(orbit0, units[0.0])
+    tau_sys = float(modal[0])
+    print("## Time constants\n")
+    print("| Node | local τ_i [s] | averaging time, conservative [s] | STEM rule [s] |")
+    print("|---|---|---|---|")
+    t_cons = {n: averaging_time(local[n]) for n in NODES}
+    t_stem = {n: averaging_time(local[n], rule="stem") for n in NODES}
+    for n in NODES:
+        print(f"| {n} | {local[n]:.0f} | {t_cons[n]:.0f} | {t_stem[n]:.0f} |")
+    print(f"\nModal time constants [s]: {', '.join(f'{x:.0f}' for x in modal)}")
+    estimate = tau_sys / P * math.log(10.0 / TOL_PERIODIC)
+    print(f"Slowest mode {tau_sys:.0f} s = {tau_sys / P:.2f} orbits; from a 10 K start error")
+    print(f"about {estimate:.1f} orbits to reach {TOL_PERIODIC} K (limit {MAX_ORBITS}).\n")
+
+    # time-step check on the run with the shortest averaging time, hot albedo, beta = 0
+    t_short = min(t_cons.values())
+    env_check = design_environments(inc, t_short)["hot_albedo"]
+    table_check = case_table(units[0.0], env_check, cold=False)
+    n_steps, change = 180, math.inf
+    t0 = time.perf_counter()
+    coarse = periodic_run(table_check, P, n_steps)
+    t_orbit = (time.perf_counter() - t0) / coarse.orbits
+    while change >= TOL_STEP and n_steps < 1440:
+        fine = periodic_run(table_check, P, 2 * n_steps)
+        change = float(
+            max(
+                np.abs(coarse.T.max(0) - fine.T.max(0)).max(),
+                np.abs(coarse.T.min(0) - fine.T.min(0)).max(),
+            )
+        )
+        print(f"Time step P/{n_steps} vs P/{2 * n_steps}: extremes change by {change:.2f} K")
+        if change >= TOL_STEP:
+            n_steps, coarse = 2 * n_steps, fine
+    print(f"Using dt = P/{n_steps} = {P / n_steps:.1f} s.\n")
+
+    # run sets, one per averaging time needed
+    needed = sorted(set(t_cons.values()) | set(t_stem.values()))
+    results: dict[tuple[float, str, float], Run] = {}
+    t0 = time.perf_counter()
+    for t_avg in needed:
+        envs = design_environments(inc, t_avg)
+        for b in beta_list:
+            for case in CASES:
+                table = case_table(units[b], envs[case], cold=case.startswith("cold"))
+                results[(t_avg, case, b)] = periodic_run(table, P, n_steps)
+    t_runs = time.perf_counter() - t0
+
+    def envelope(t_of: dict[str, float]) -> dict[str, tuple[float, str, float, float, str, float]]:
+        out = {}
+        for k, n in enumerate(NODES):
+            keys = [key for key in results if key[0] == t_of[n]]
+            lo = min(keys, key=lambda key: results[key].T[:, k].min())
+            hi = max(keys, key=lambda key: results[key].T[:, k].max())
+            out[n] = (
+                float(results[lo].T[:, k].min()) - 273.15, lo[1], lo[2],
+                float(results[hi].T[:, k].max()) - 273.15, hi[1], hi[2],
+            )  # fmt: skip
+        return out
+
+    cons, stem = envelope(t_cons), envelope(t_stem)
+    limits = {
+        **{f: (value("limit_face"), value("limit_face_max")) for f in FACES},
+        "stack": (value("limit_stack"), value("limit_stack_max")),
+        "battery": (value("limit_battery"), value("limit_battery_max")),
+    }
+    print("## Envelope (conservative averaging time; STEM rule in brackets)\n")
+    print("| Node | T min [°C] | case, β | margin | T max [°C] | case, β | margin |")
+    print("|---|---|---|---|---|---|---|")
+    for n in NODES:
+        lo, lo_case, lo_b, hi, hi_case, hi_b = cons[n]
+        lim_lo, lim_hi = limits[n]
+        print(
+            f"| {n} | {lo:.1f} [{stem[n][0]:.1f}] | {lo_case}, {lo_b:.0f}° | {lo - lim_lo:+.1f} "
+            f"| {hi:.1f} [{stem[n][3]:.1f}] | {hi_case}, {hi_b:.0f}° | {lim_hi - hi:+.1f} |"
+        )
+    orbits = [r.orbits for r in results.values()]
+    residual = max(abs(r.energy_residual) for r in results.values())
+    print(f"\nRuns: {len(results)}; orbits to periodic state: {min(orbits)} to {max(orbits)}.")
+    print("±β are mirror images (±y swapped); for a tie the first β is listed.")
+    print(f"Energy consistency of the last orbit (not a validation): worst {residual:.1e}.")
+    print(
+        f"Timing: load tables {t_tables:.2f} s per beta (4 unit tables), one orbit "
+        f"(dt = P/180) {t_orbit:.3f} s, all runs {t_runs:.0f} s, total "
+        f"{time.perf_counter() - t_start:.0f} s."
+    )
+    if plot:
+        _plot(results, t_cons, plot)
+    return {"envelope": cons, "orbits": orbits, "residual": residual, "n_steps": n_steps}
+
+
+def _plot(
+    results: dict[tuple[float, str, float], Run], t_cons: dict[str, float], path: str
+) -> None:
+    try:
+        import matplotlib.pyplot as plt
+    except ImportError:
+        print("--plot needs matplotlib: python -m pip install matplotlib")
+        return
+
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    for n, style in (("+y", "-"), ("stack", "--"), ("battery", ":")):
+        k = NODES.index(n)
+        keys = [key for key in results if key[0] == t_cons[n]]
+        hot = max(keys, key=lambda key: results[key].T[:, k].max())
+        cold = min(keys, key=lambda key: results[key].T[:, k].min())
+        for key, color in ((hot, "tab:red"), (cold, "tab:blue")):
+            r = results[key]
+            label = f"{n}: {key[1]}, β = {key[2]:.0f}°"
+            ax.plot(r.t / 60, r.T[:, k] - 273.15, style, color=color, label=label)
+    ax.set_xlabel("time from orbit noon, periodic orbit [min]")
+    ax.set_ylabel("temperature [°C]")
+    ax.legend(fontsize=7, ncol=2)
+    ax.grid(alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--quick", action="store_true", help="two beta values only")
+    parser.add_argument("--plot", help="write a temperature plot to this file (needs matplotlib)")
+    args = parser.parse_args()
+    main(quick=args.quick, plot=args.plot)

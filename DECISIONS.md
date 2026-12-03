@@ -774,3 +774,76 @@ phase, not the normals, because $\max(0, \cdot)$ is not linear; and use
 Cunningham, NASA TN D-1842 (1963), the exact derivation for a flat plate
 spinning about an arbitrary axis, as the reference (its results are given as
 graphs only).
+
+## D-020 Example 3U CubeSat: modelling choices — accepted
+
+Date: 2026-12-03.
+
+**Decision.** `examples/cubesat_3u.py` is a nine-node model (four long faces
+with body-mounted cells, two clear anodized end faces, an electronics stack,
+a battery) in a 400 km, 51.6° orbit, nadir pointing, run for the six design
+environments of D-017 at β = −75° … 75° in 15° steps plus ±69° (just below
+the critical β of 70.2° at 400 km; β_max = i + 23.44° = 75°). Its choices:
+
+- **Inputs** live in one module, `examples/cubesat_3u_data.py`. Every value
+  carries a source (Kauder, NASA/TP-2005-212792, Tables 4.4 and 4.7; NIST
+  cryogenic database fits for 6061-T6) or the mark *illustrative, to be
+  verified*; a test fails if a value has neither. The coating tables give the
+  **normal** emittance ε_n, used here as the hemispherical one (for dielectric
+  coatings the hemispherical value is usually a few percent lower). k and c_p
+  of 6061-T6 are taken at 293.15 K and held constant; from the same fit c_p is
+  7 % lower at −40 °C.
+- **Solar cells.** Hot cases: efficiency η = 0, all absorbed sunlight becomes
+  heat. Cold cases: α_eff = α − η, the electrical power leaves the face. The
+  stack dissipation is held fixed, so the power taken from the cells is not
+  returned to the stack; both choices push towards the extreme.
+- **Internal radiation** uses the two-surface grey-body exchange factor,
+  `grey_body_R` (V-14), at the same cost as εAF. εAF assumes the second
+  surface is black and overestimates the exchange: 20 % for two large
+  parallel plates with ε = 0.8. Reflections via third surfaces are still
+  neglected (a full radiosity network would include them).
+- **Loads.** Four unit tables per β (direct solar, albedo, the SZA part of
+  albedo, Earth IR; α = ε = 1, unit fluxes) are combined linearly for each
+  case. This is exact because the loads are linear in S, a, q_IR, α and ε;
+  a test compares the combination with a direct `orbital_loads` call
+  (relative tolerance 1e-12).
+- **Averaging times.** Each node gets the averaging time of its local time
+  constant τ_i = C_i/|J_ii| (conservative rule, D-017; the STEM rule is
+  printed for comparison). One set of runs (6 cases × 13 β) is made per
+  averaging time needed, and a node's envelope comes only from the runs of its
+  own time. The extreme pair is held for the whole orbit, which is harsher than
+  the pulse method of the TM (D-017).
+- **Time step.** dt = P/180. Before the run sets, the run with the shortest
+  averaging time (hot albedo, β = 0) is repeated with P/360; backward Euler is
+  first order, so the change of the extremes estimates the error of the
+  coarser step. The step is halved while the change is ≥ 0.5 K. Result:
+  0.11 K, P/180 kept.
+- **Periodic state.** Each run starts from the steady state under the
+  orbit-average loads and repeats whole orbits until
+  max |T(t + P) − T(t)| < 0.01 K (at most 30). The number of orbits is
+  estimated beforehand from the slowest mode of C⁻¹J at the steady state of
+  the band's mean environment: τ_sys = 6844 s = 1.23 P, so
+  (τ_sys/P) ln(10 K / 0.01 K) ≈ 8.5 orbits from a 10 K start error; the runs
+  needed 4 to 7.
+- **Time constants.** Both are reported: local τ_i (84 s end faces, about
+  150 s long faces, 843 s stack, 5000 s battery) and modal (6844, 2624, 466,
+  150, 149, 89, 84, 79 s). The local value of the stack misses its coupling
+  to the battery, which sets the slowest mode.
+- **Energy check.** Over the last orbit, Σ C ΔT equals the energy put in minus
+  the energy radiated to space, to 2.4e-15. This is a consistency check of the
+  bookkeeping (radiation at end-of-step temperatures and step-average loads, as
+  in the solver), not an independent validation; a trapezoid sum would show a
+  spurious O(Δt) imbalance.
+
+All numbers above are printed by `python examples/cubesat_3u.py` (390 runs,
+about 85 s; one orbit at P/180 takes about 0.04 s).
+
+**Alternatives.** εAF for internal links (simpler to explain, biased);
+one run set at the shortest averaging time for all nodes (harsher still for
+slow nodes); the TM pulse method (closer to the TM, more code; later);
+Crank–Nicolson for a smaller step error (not needed at 0.11 K).
+
+**Rationale.** The example has to show the whole workflow with sources that
+can be checked, and every choice that makes the envelope harsher than a
+careful design analysis is stated. The limits and many inputs are
+illustrative, so the margins it prints are not a design result.

@@ -15,10 +15,10 @@ Goals:
 > transient (backward Euler) solvers, time-dependent load tables, circular-orbit
 > geometry with eclipses, direct solar, albedo and Earth IR loads on flat
 > surfaces with nadir, offset and inertial (e.g. sun-pointing) attitudes, and
-> hot and cold design environments from NASA/TM-2001-211221. Validated against
-> thirteen analytic cases and a published Monte Carlo reference
-> (`VALIDATION.md`). Next: an example CubeSat model, a validation plot, a
-> CHANGELOG and the v0.1 tag.
+> hot and cold design environments from NASA/TM-2001-211221, and an example
+> 3U CubeSat model with its hot and cold envelope (`examples/cubesat_3u.py`).
+> Validated against fourteen analytic cases and two published references
+> (`VALIDATION.md`). Next: a validation plot, a CHANGELOG and the v0.1 tag.
 
 ## Quick look
 
