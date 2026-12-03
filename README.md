@@ -16,14 +16,16 @@ Goals:
   case, published data or an independent open-source solver (see
   `VALIDATION.md`).
 
-> Status: **Phase 1 in progress**, not yet released. Steady-state (Newton) and
-> transient (backward Euler) solvers, time-dependent load tables, circular-orbit
-> geometry with eclipses, direct solar, albedo and Earth IR loads on flat
-> surfaces with nadir, offset and inertial (e.g. sun-pointing) attitudes, and
-> hot and cold design environments from NASA/TM-2001-211221, and an example
-> 3U CubeSat model with its hot and cold envelope (`examples/cubesat_3u.py`).
-> Validated against fourteen analytic cases and two published references
-> (`VALIDATION.md`). Next: a validation plot, a CHANGELOG and the v0.1 tag.
+> Status: **v0.1.0** (December 2026), the first release. Steady-state (Newton)
+> and transient (backward Euler) solvers, time-dependent load tables,
+> circular-orbit geometry with eclipses, direct solar, albedo and Earth IR
+> loads on flat surfaces with nadir, offset and inertial (e.g. sun-pointing)
+> attitudes, hot and cold design environments from NASA/TM-2001-211221, and an
+> example 3U CubeSat model with its hot and cold envelope
+> (`examples/cubesat_3u.py`). Validated against fourteen analytic cases and two
+> published references (`VALIDATION.md`); changes in `CHANGELOG.md`. Planned
+> next: Monte Carlo view factors, uncertainty analysis and correlation of the
+> model with test data.
 
 ## Validation at a glance
 
