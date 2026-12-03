@@ -65,7 +65,8 @@ the exact model is within 0.11 % of TSS there. At 220 nmi the critical β is
 70.04°, so β = 70° lies in the band of grazing eclipses where the cylindrical
 shadow is least accurate (D-014). A box with identical faces tests the totals
 only: the azimuth errors of the simple model on single faces largely cancel
-in the sum, which R-01b is meant to test.
+in the sum, which R-01b is meant to test. The per-β table behind these numbers is printed
+by `experiments/rickman_r01.py`.
 
 ## Synthetic test data
 

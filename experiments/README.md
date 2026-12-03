@@ -10,6 +10,7 @@ Two kinds of content:
   |---|---|---|
   | `penumbra.py` | D-014 | Penumbra transit times; sunlit-time error of the cylindrical shadow |
   | `albedo_models.py` | D-016 | Simple vs exact albedo factor: θ_ss sweep, orbit averages |
+  | `rickman_r01.py` | VALIDATION R-01a | Rickman's box: our simple and exact models vs his closed form and TSS, per β |
 
   Run from the repository root, e.g. `python experiments/penumbra.py`.
 
