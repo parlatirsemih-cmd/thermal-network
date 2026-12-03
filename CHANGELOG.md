@@ -11,6 +11,10 @@ change between minor versions; such changes are listed under **Changed**.
 
 - Optional extra `plot` (matplotlib) for the example and experiment plots:
   `pip install -e ".[plot]"`.
+- `py.typed` marker: type checkers use the package's type hints.
+- README: an orbital-loads example; a test runs every README example.
+- Package metadata: project URLs, keywords and classifiers; mypy also checks
+  `examples/`.
 
 ### Changed
 

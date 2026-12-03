@@ -10,10 +10,27 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 authors = [{ name = "Semih Parlatır" }]
+keywords = ["thermal analysis", "spacecraft", "cubesat", "heat transfer", "thermal network", "lumped parameter"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Typing :: Typed",
+]
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.11",
 ]
+
+[project.urls]
+Repository = "https://github.com/parlatirsemih-cmd/thermal-network"
+Changelog = "https://github.com/parlatirsemih-cmd/thermal-network/blob/main/CHANGELOG.md"
+Issues = "https://github.com/parlatirsemih-cmd/thermal-network/issues"
 
 [project.optional-dependencies]
 dev = [
@@ -45,8 +62,8 @@ select = ["E", "F", "I", "UP", "B", "NPY"]
 
 [tool.mypy]
 strict = true
-files = ["src"]
+files = ["src", "examples"]
 
 [[tool.mypy.overrides]]
-module = ["scipy.*"]
+module = ["scipy.*", "matplotlib.*"]
 ignore_missing_imports = true

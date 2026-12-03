@@ -410,7 +410,8 @@ def _plot(
     text, grid = "#333333", "#e5e5e5"
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.6), sharey=True)
     for ax, side in zip(axes, ("hot", "cold"), strict=True):
-        betas, ends = set(), []
+        betas: set[float] = set()
+        ends: list[tuple[float, str]] = []
         for n, color in shown.items():
             k = NODES.index(n)
             keys = [key for key in results if key[0] == t_cons[n]]
@@ -423,11 +424,12 @@ def _plot(
             y = r.T[:, k] - 273.15
             label = f"{n} ({key[1]}, β = {key[2]:.0f}°)"
             ax.plot(r.t / 60, y, color=color, lw=2.0, label=label)
-            ends.append([float(y[-1]), n])
+            ends.append((float(y[-1]), n))
         ends.sort()  # direct labels at the line ends, at least 5 K apart
-        for i in range(1, len(ends)):
-            ends[i][0] = max(ends[i][0], ends[i - 1][0] + 5.0)
+        placed: list[float] = []
         for y_end, n in ends:
+            y_end = max(y_end, placed[-1] + 5.0) if placed else y_end
+            placed.append(y_end)
             ax.text(r.t[-1] / 60 + 1.5, y_end, n, color=text, fontsize=9, va="center")
         if len(betas) == 1:
             orbit = CircularOrbit(value("altitude"), betas.pop())

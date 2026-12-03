@@ -54,6 +54,37 @@ T = solve_steady(m)  # kelvin, in node insertion order
 t, T_hist = solve_transient(m, t_end=3600.0, dt=10.0)  # T_hist[k] is the state at t[k]
 ```
 
+Orbital loads for a circular orbit, with a NASA/TM-2001-211221 design
+environment (optical values illustrative):
+
+```python
+from thermal_network import (
+    CircularOrbit,
+    Model,
+    Surface,
+    design_environments,
+    orbital_loads,
+    solve_transient,
+)
+
+orbit = CircularOrbit(altitude=400e3, beta_deg=30.0)  # m, deg
+env = design_environments(inclination_deg=51.6, averaging_time_s=5400.0)["hot_combined"]
+
+# One plate facing the ram direction (body +x; nadir pointing by default).
+plate = Surface("plate", area=0.01, absorptivity=0.86, emissivity=0.82, normal=(1.0, 0.0, 0.0))
+m = Model()
+m.add_node("plate", capacitance=50.0, T0=293.15)
+m.add_boundary("space", T=3.0)
+plate.add_to(m)  # emission to deep space, R = eps * A
+
+t_end = 5 * orbit.period  # whole orbits
+loads = orbital_loads(orbit, [plate], env, t_end)  # W per node vs time, eclipses included
+t, T = solve_transient(m, t_end, dt=orbit.period / 180, loads=loads)
+```
+
+A complete model with six hot and cold cases over 13 β angles:
+`examples/cubesat_3u.py`.
+
 ## Learn the theory
 
 New to thermal networks, or want to know why the solver is built the way it
