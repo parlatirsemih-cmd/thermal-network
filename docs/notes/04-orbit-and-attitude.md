@@ -225,7 +225,7 @@ frames are supported:
 
 At β = ±90° the Sun lies on the orbit normal and "as close as possible to
 the orbit normal" is undefined. The code uses the limit of the regular case,
-$-\operatorname{sign}(\beta)$ times the orbit-noon direction, so that the
+$-\mathrm{sign}(\beta)$ times the orbit-noon direction, so that the
 attitude does not flip by 180° at exactly β = 90° (D-019; a test approaches
 90° from both sides).
 
