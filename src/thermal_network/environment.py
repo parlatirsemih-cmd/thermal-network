@@ -37,6 +37,7 @@ from typing import Literal
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from thermal_network.attitude import Attitude
 from thermal_network.loads import LoadTable
 from thermal_network.model import Model, RadiativeLink
 from thermal_network.orbit import EARTH_RADIUS, CircularOrbit
@@ -112,8 +113,9 @@ class Surface:
         area: Area [m^2], > 0.
         absorptivity: Solar absorptivity alpha, in [0, 1].
         emissivity: IR emissivity eps, in [0, 1]; also its IR absorptivity.
-        normal: Outward normal in the local frame (ram, orbit normal, zenith);
-            normalised on creation.
+        normal: Outward normal in body axes, normalised on creation. With the
+            default nadir attitude the body axes are the local axes (ram,
+            orbit normal, zenith); see ``Attitude`` (D-019).
     """
 
     node: str
@@ -184,7 +186,9 @@ def albedo_view_factor(
 
     Args:
         sun_local: Sun direction(s) in the local frame, shape (3,) or (n, 3).
-        normals: Surface normal(s) in the local frame, shape (3,) or (k, 3).
+        normals: Surface normal(s) in the local frame, shape (3,) or (k, 3),
+            or one set per Sun direction, shape (n, k, 3) (attitudes not
+            fixed in the local frame, D-019).
         H: Orbit radius divided by the Earth radius, > 1.
         model: "exact": integral over the visible cap,
 
@@ -200,29 +204,48 @@ def albedo_view_factor(
     if not H > 1.0:
         raise ValueError(f"H must be > 1, got {H!r}")
     s = np.atleast_2d(np.asarray(sun_local, dtype=np.float64))
-    n = np.atleast_2d(np.asarray(normals, dtype=np.float64))
-    if s.shape[1] != 3 or n.shape[1] != 3:
+    n = np.asarray(normals, dtype=np.float64)
+    n = n.reshape(1, 3) if n.ndim == 1 else n
+    per_row = n.ndim == 3
+    if s.shape[1] != 3 or n.shape[-1] != 3:
         raise ValueError("sun_local and normals must have 3 components")
+    if per_row and n.shape[0] != s.shape[0]:
+        raise ValueError("per-row normals need one set per Sun direction")
     if model == "simple":
-        gamma = np.arccos(np.clip(-n[:, 2], -1.0, 1.0))
-        return np.clip(s[:, 2:3], 0.0, None) * earth_view_factor(gamma, H)[None, :]
+        gamma = np.arccos(np.clip(-n[..., 2], -1.0, 1.0))
+        F_E = earth_view_factor(gamma.ravel(), H).reshape(gamma.shape)
+        return np.clip(s[:, 2:3], 0.0, None) * (F_E if per_row else F_E[None, :])
     if model != "exact":
         raise ValueError(f"albedo model must be 'exact' or 'simple', got {model!r}")
-    points, geometry = _cap_geometry(n, H)
-    out = np.empty((s.shape[0], n.shape[0]))
+    P, d_hat, weight = _cap_points(H)
+    k = n.shape[-2]
+    out = np.empty((s.shape[0], k))
+    if not per_row:
+        # Normals fixed in the local frame: fold cos(th_s) into the weights once.
+        geometry = np.clip(d_hat @ n.T, 0.0, None) * weight[:, None]
+        seen = geometry.any(axis=1)  # points no surface sees are dropped
+        P, geometry = P[seen], geometry[seen]
     for start in range(0, s.shape[0], ALBEDO_CHUNK):  # bounded memory for long tables
-        block = s[start : start + ALBEDO_CHUNK]
-        out[start : start + ALBEDO_CHUNK] = np.clip(block @ points.T, 0.0, None) @ geometry
+        rows = slice(start, start + ALBEDO_CHUNK)
+        sunlit = np.clip(s[rows] @ P.T, 0.0, None)
+        if not per_row:
+            out[rows] = sunlit @ geometry
+            continue
+        sunlit = sunlit * weight
+        for j in range(k):
+            cos_s = np.clip(n[rows, j, :] @ d_hat.T, 0.0, None)
+            out[rows, j] = np.sum(sunlit * cos_s, axis=1)
     return out
 
 
-def _cap_geometry(
-    normals: NDArray[np.float64], H: float
-) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-    """Points P on the visible cap (unit sphere, satellite at (0, 0, H)) and
-    the geometry weights (1/pi) cos(th_s) cos(th_e) / d^2 dA, shape (m, k).
-    Gauss-Legendre in the polar angle from the sub-satellite point, midpoint
-    rule in the azimuth. Points no surface sees are dropped."""
+def _cap_points(
+    H: float,
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    """Points P on the visible cap (unit sphere, satellite at (0, 0, H)), the
+    unit vectors from the satellite to them, and the weights
+    (1/pi) cos(th_e) / d^2 dA. The surface factor cos(th_s) = max(0, n . d_hat)
+    is applied by the caller. Gauss-Legendre in the polar angle from the
+    sub-satellite point, midpoint rule in the azimuth."""
     n_psi, n_phi = ALBEDO_GRID
     psi_max = math.acos(1.0 / H)
     xg, wg = np.polynomial.legendre.leggauss(n_psi)
@@ -236,10 +259,7 @@ def _cap_geometry(
     d = P - np.array([0.0, 0.0, H])
     dist = np.linalg.norm(d, axis=1)
     cos_e = np.clip(-np.sum(P * d, axis=1) / dist, 0.0, None)
-    cos_s = np.clip((d @ normals.T) / dist[:, None], 0.0, None)
-    geometry = cos_s * (dA * cos_e / (math.pi * dist**2))[:, None]
-    seen = geometry.any(axis=1)
-    return P[seen], geometry[seen]
+    return P, d / dist[:, None], dA * cos_e / (math.pi * dist**2)
 
 
 def local_frame(orbit: CircularOrbit, t: ArrayLike) -> NDArray[np.float64]:
@@ -260,6 +280,7 @@ def orbital_loads(
     t_end: float,
     max_dt: float = 30.0,
     albedo: AlbedoModel = "exact",
+    attitude: Attitude | None = None,
 ) -> LoadTable:
     """Direct solar, albedo and Earth IR loads on the surfaces, as a ``LoadTable``.
 
@@ -269,6 +290,8 @@ def orbital_loads(
     solar incidence crosses zero (kinks). With ``albedo="simple"`` also the
     times where theta_ss crosses 90 deg (the simple albedo has a kink there;
     the exact one goes smoothly to zero). Loads of surfaces on the same node add.
+    Surface normals are in body axes; ``attitude`` (default: nadir pointing)
+    places the body axes in the local or the inertial frame (D-019).
     """
     if not surfaces:
         raise ValueError("need at least one surface")
@@ -277,14 +300,17 @@ def orbital_loads(
     if not (math.isfinite(max_dt) and max_dt > 0.0):
         raise ValueError(f"max_dt must be finite and > 0, got {max_dt!r}")
 
-    n_grid = max(1, math.ceil(t_end / max_dt))
-    grid = np.linspace(0.0, t_end, n_grid + 1)
-    kink_normals = [s.normal for s in surfaces]
     if albedo not in ("exact", "simple"):
         raise ValueError(f"albedo model must be 'exact' or 'simple', got {albedo!r}")
-    if albedo == "simple":
-        kink_normals.append((0.0, 0.0, 1.0))  # zenith: cos(theta_ss) = 0
-    kinks = [_incidence_zero_crossings(orbit, n, grid) for n in kink_normals]
+    attitude = Attitude.nadir() if attitude is None else attitude
+    body_normals = np.array([surf.normal for surf in surfaces])
+
+    n_grid = max(1, math.ceil(t_end / max_dt))
+    grid = np.linspace(0.0, t_end, n_grid + 1)
+    kinks = [_incidence_zero_crossings(orbit, attitude, body_normals, grid)]
+    if albedo == "simple":  # zenith: cos(theta_ss) = 0
+        zenith = np.array([[0.0, 0.0, 1.0]])
+        kinks.append(_incidence_zero_crossings(orbit, Attitude.nadir(), zenith, grid))
     eclipses = orbit.eclipse_intervals(t_end)
     jumps = np.array([t for interval in eclipses for t in interval if 0.0 < t < t_end])
     times = np.unique(np.concatenate([grid, *kinks, jumps]))
@@ -311,13 +337,16 @@ def orbital_loads(
     t_rows = np.array(rows_t)
     lit_rows = np.array(rows_lit, dtype=np.float64)
 
-    # Sun direction in the local frame, one row per table row.
+    # Sun direction and normals in the local frame, one row per table row.
     sun_local = np.einsum("kij,i->kj", local_frame(orbit, t_rows), orbit.sun_direction())
-    normals = np.array([surf.normal for surf in surfaces])
+    normals = _local_normals(orbit, attitude, body_normals, t_rows)  # (k, 3) or (rows, k, 3)
     H = orbit.radius / (EARTH_RADIUS + environment.source_altitude)  # source sphere
     if not H > 1.0:
         raise ValueError("the orbit must be above the source sphere (source_altitude)")
-    cos_sun = np.clip(sun_local @ normals.T, 0.0, None)
+    if normals.ndim == 2:
+        cos_sun = np.clip(sun_local @ normals.T, 0.0, None)
+    else:
+        cos_sun = np.clip(np.einsum("rkj,rj->rk", normals, sun_local), 0.0, None)
     # Not multiplied by the sunlit flag: from inside the cylindrical shadow no
     # sunlit part of the source sphere is visible, so F_a is zero there by
     # geometry (D-016, D-017).
@@ -326,39 +355,65 @@ def orbital_loads(
     if environment.sza_correction:
         theta_ss = np.degrees(np.arccos(np.clip(sun_local[:, 2], -1.0, 1.0)))
         a = a + sza_albedo_correction(theta_ss)
-    # Nadir pointing: the angle between a normal and the direction to the
-    # Earth's centre (0, 0, -1) is fixed, so the IR load is constant.
-    F_E = earth_view_factor(np.arccos(np.clip(-normals[:, 2], -1.0, 1.0)), H)
+    # The angle between a normal and the direction to the Earth's centre
+    # (0, 0, -1) is fixed for attitudes fixed in the local frame (constant IR)
+    # and changes with time for inertial ones.
+    gamma = np.arccos(np.clip(-normals[..., 2], -1.0, 1.0))
+    F_E = np.broadcast_to(earth_view_factor(gamma.ravel(), H).reshape(gamma.shape), cos_sun.shape)
 
     S = environment.solar_flux
     loads: dict[str, NDArray[np.float64]] = {}
     for j, surf in enumerate(surfaces):
         solar = surf.absorptivity * S * surf.area * cos_sun[:, j] * lit_rows
         reflected = surf.absorptivity * a * S * surf.area * F_a[:, j]
-        ir = surf.emissivity * environment.earth_ir * surf.area * F_E[j]
+        ir = surf.emissivity * environment.earth_ir * surf.area * F_E[:, j]
         total = loads.get(surf.node, np.zeros(t_rows.size))
         loads[surf.node] = total + solar + reflected + ir
     return LoadTable(t_rows, loads)
 
 
-def _incidence_zero_crossings(
-    orbit: CircularOrbit, normal: tuple[float, float, float], grid: NDArray[np.float64]
+def _local_normals(
+    orbit: CircularOrbit,
+    attitude: Attitude,
+    body_normals: NDArray[np.float64],
+    t: NDArray[np.float64],
 ) -> NDArray[np.float64]:
-    """Times where n . s changes sign (a kink in a load), by bisection."""
+    """Normals in the local frame: shape (k, 3) for attitudes fixed in the
+    local frame, (len(t), k, 3) for inertial ones."""
+    in_frame = body_normals @ attitude.matrix.T  # v_frame = R @ v_body, row-wise
+    if attitude.frame == "local":
+        return np.asarray(in_frame, dtype=np.float64)
+    # Local components are the projections on the local axes: L^T @ v_orbit.
+    return np.asarray(np.einsum("rij,ki->rkj", local_frame(orbit, t), in_frame), dtype=np.float64)
+
+
+def _incidence_zero_crossings(
+    orbit: CircularOrbit,
+    attitude: Attitude,
+    body_normals: NDArray[np.float64],
+    grid: NDArray[np.float64],
+) -> NDArray[np.float64]:
+    """Times where n . s changes sign for any of the normals (a kink in a
+    load), by bisection. None for inertial attitudes: n . s is constant."""
+    if attitude.frame == "inertial":
+        return np.empty(0)
     s = orbit.sun_direction()
-    n = np.asarray(normal)
+    in_local = body_normals @ attitude.matrix.T
+    found = []
+    for n in in_local:
 
-    def cos_sun(t: NDArray[np.float64]) -> NDArray[np.float64]:
-        return np.asarray(local_frame(orbit, t) @ n @ s, dtype=np.float64)
+        def cos_sun(t: NDArray[np.float64], n: NDArray[np.float64] = n) -> NDArray[np.float64]:
+            return np.asarray(local_frame(orbit, t) @ n @ s, dtype=np.float64)
 
-    values = cos_sun(grid)
-    idx = np.flatnonzero(np.sign(values[:-1]) * np.sign(values[1:]) < 0)
-    lo, hi = grid[idx].copy(), grid[idx + 1].copy()
-    v_lo = values[idx]
-    for _ in range(60):  # bisection to ~1e-18 of the step
-        mid = 0.5 * (lo + hi)
-        v_mid = cos_sun(mid)
-        same = np.sign(v_mid) == np.sign(v_lo)
-        lo, v_lo = np.where(same, mid, lo), np.where(same, v_mid, v_lo)
-        hi = np.where(same, hi, mid)
-    return np.asarray(0.5 * (lo + hi), dtype=np.float64)
+        values = cos_sun(grid)
+        idx = np.flatnonzero(np.sign(values[:-1]) * np.sign(values[1:]) < 0)
+        lo, hi = grid[idx].copy(), grid[idx + 1].copy()
+        v_lo = values[idx]
+        for _ in range(60):  # bisection to ~1e-18 of the step
+            mid = 0.5 * (lo + hi)
+            v_mid = cos_sun(mid)
+            same = np.sign(v_mid) == np.sign(v_lo)
+            lo, v_lo = np.where(same, mid, lo), np.where(same, v_mid, v_lo)
+            hi = np.where(same, hi, mid)
+        found.append(0.5 * (lo + hi))
+    return np.asarray(np.concatenate(found), dtype=np.float64)

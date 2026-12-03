@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-13. "Error" is
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-13 and R-01a. "Error" is
 the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -35,6 +35,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from cap_integral import cap_integral, cap_integrals, tilted_normal  # noqa: E402
 from models import (  # noqa: E402
+    R01A_TABLE,
     V04_DT,
     V04_T_END,
     V04B_DTS,
@@ -80,6 +81,7 @@ from models import (  # noqa: E402
     make_v08_loads,
     make_v08_model,
     orbit_average_sza_correction,
+    r01a_box_heating,
     v08_error_bound,
     v12_sun,
 )
@@ -262,6 +264,21 @@ def v13() -> Result:
     return obtained, worst, f"{worst:.4f} (absolute, worst of {len(V13_TABLE)} rows)"
 
 
+def r01a() -> Result:
+    worst, worst_beta, closed_worst = 0.0, 0.0, 0.0
+    for beta, (closed, tss) in R01A_TABLE.items():
+        error = abs(r01a_box_heating(beta) - tss) / tss * 100.0
+        if error > worst:
+            worst, worst_beta = error, beta
+        closed_worst = max(closed_worst, abs(r01a_box_heating(beta, albedo="simple") - closed))
+    exact90 = r01a_box_heating(90.0)
+    obtained = (
+        f"{exact90:.1f} Btu/hr at beta = 90 (TSS 607.4); simple model vs Rickman's closed "
+        f"form within {closed_worst:.2f} Btu/hr at all 8 beta"
+    )
+    return obtained, worst, f"{worst:.2f} % (worst of 8 beta, at beta = {worst_beta:.0f})"
+
+
 def _errors(m: Model, T: NDArray[np.float64], expected: NDArray[np.float64]) -> tuple[float, float]:
     """Largest absolute error [K] and largest error relative to the expected
     rise above the boundary [%], over the diffusion nodes."""
@@ -315,6 +332,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-11": v11,
     "V-12": v12,
     "V-13": v13,
+    "R-01a": r01a,
 }
 
 

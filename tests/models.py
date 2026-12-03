@@ -344,6 +344,45 @@ def orbit_average_sza_correction(beta_deg: float, n: int = 200_001) -> float:
     return float(np.sum(c * cos_theta) / np.sum(cos_theta))
 
 
+# --- R-01a: Rickman's unit box against TSS Monte Carlo ----------------------
+
+# S. L. Rickman (NASA JSC), "A Simplified, Closed-Form Method for Screening
+# Spacecraft Orbital Heating Variations", TFAWS paper, Table 1 and p. 10.
+# A 1 ft x 1 ft x 1 ft box, alpha = epsilon = 1 on all six faces, nadir
+# pointing, circular orbit at 220 nmi. The loads are linear in the fluxes and
+# each face has an area of 1 ft^2, so with the fluxes in Btu/(hr ft^2) and
+# areas of 1 the orbit-average heating comes out directly in Btu/hr.
+# The paper does not give the Earth radius; WGS 84 is used.
+R01A_SOLAR, R01A_ALBEDO, R01A_IR = 443.7, 0.3, 77.0  # Btu/(hr ft^2), -, Btu/(hr ft^2)
+R01A_ALTITUDE = 220 * 1852.0  # m (220 nautical miles)
+# beta [deg] -> (closed-form solution, detailed TSS solution) [Btu/hr]. The
+# table also lists -beta with the same values (the box is symmetric).
+R01A_TABLE = {
+    0.0: (581.7, 581.9),
+    20.0: (653.9, 654.2),
+    40.0: (682.8, 682.6),
+    60.0: (691.9, 692.3),
+    70.0: (784.2, 786.5),
+    71.0: (787.9, 788.6),
+    80.0: (706.4, 707.8),
+    90.0: (600.1, 607.4),
+}
+R01A_TOL_PERCENT = 1.0  # TSS: 10 000 rays per surface and component, ~0.5 % noise
+R01A_CLOSED_FORM_TOL = 0.15  # Btu/hr; the table has one decimal
+
+
+def r01a_box_heating(beta_deg: float, albedo: str = "exact") -> float:
+    """Orbit-average absorbed heating of Rickman's box [Btu/hr]."""
+    from thermal_network import CircularOrbit, Environment, Surface, orbital_loads
+
+    faces = ((0, 0, 1), (0, 0, -1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0))
+    box = [Surface("box", 1.0, 1.0, 1.0, tuple(float(c) for c in f)) for f in faces]
+    env = Environment(R01A_SOLAR, R01A_IR, R01A_ALBEDO, source_altitude=0.0)
+    orbit = CircularOrbit(altitude=R01A_ALTITUDE, beta_deg=beta_deg)
+    table = orbital_loads(orbit, box, env, orbit.period, albedo=albedo)  # type: ignore[arg-type]
+    return float(table.mean(0.0, orbit.period)[0])
+
+
 # --- unit-test networks -----------------------------------------------------
 
 

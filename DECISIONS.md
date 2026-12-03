@@ -680,3 +680,57 @@ bias it.
 
 **Alternatives.** A shorter last step in `solve_transient`; a user-supplied
 time grid. Both change the solver for no gain in these runs.
+
+## D-019 Attitudes fixed in the local or the inertial frame — accepted
+
+Date: 2026-12-03.
+
+**Decision.** Surface normals are given in body axes. `Attitude` places the
+body axes in one of two frames, with a 3 × 3 rotation that maps body to frame
+components, $v_\text{frame} = R\,v_\text{body}$ (its columns are the body
+axes written in the frame):
+
+- **local** (ram, orbit normal, zenith; D-015): nadir pointing is the
+  identity and the default of `orbital_loads`; fixed yaw, pitch or roll
+  offsets are other constant rotations;
+- **inertial** (the orbit frame of D-014): for a circular orbit and a fixed
+  Sun, a sun-pointing spacecraft is fixed here. `Attitude.sun_pointing`
+  turns a body primary axis to the Sun and a body secondary axis as close as
+  possible to the orbit normal. At β = ±90° the Sun lies on the orbit normal
+  and that target is undefined; the orbit-noon direction is used instead.
+
+The constructor checks that the matrix is a rotation (orthonormal columns,
+determinant +1, tolerance 1e-9). Spinning spacecraft are out of scope.
+
+**Physics.** In the local frame the normal of an inertial face is
+$\hat n_L(t) = L(t)^\mathsf{T}\hat n$, with $L(t)$ the local axes. Then:
+
+- direct solar $\max(0, \hat n_L\cdot\hat s_L)$: for an inertial attitude
+  $\hat n$ and $\hat s$ are both fixed in the orbit frame, so the product is
+  constant (zero in eclipse) and no kink rows arise;
+- Earth IR $F_E(\gamma(t))$ with $\cos\gamma = -n_{L,z}$, from the closed form
+  per row. Measured at 400 km, the chord error between 30 s rows is largest at
+  the peak ($\gamma = 0$, where $F_E$ is a cosine): $(\omega\Delta t)^2/8 =
+  1.43\times10^{-4}$ of the peak; near the edge where $F_E$ goes to zero it is
+  $6.5\times10^{-5}$, so no extra rows are needed (tested);
+- exact albedo: the visible cap depends only on the position, so it stays
+  fixed in the local frame for any attitude. Only the surface factor
+  $\max(0, \hat n_L(t)\cdot\hat d_j)$ changes from row to row; the method of
+  D-016 is kept, at about twice the cost (6 faces × 720 rows in about 1 s).
+
+**Alternatives.** Attitude as a function of time (more general, but nothing
+needs it yet); quaternions (no gain for constant rotations); only nadir and
+sun pointing as fixed options (offsets and other inertial attitudes would
+need code changes).
+
+**Rationale.** Two frames with a constant rotation cover nadir pointing with
+offsets, sun pointing and other inertially fixed attitudes with one small
+class. The direction of the matrix is the most common source of errors in
+such code, so it is stated in the docstring and a test with a 90° yaw fails
+if the transpose is used (checked: 4 tests fail with the transpose).
+
+**Spin (deferred).** When spin is added: average the *loads* over the spin
+phase, not the normals, because $\max(0, \cdot)$ is not linear; and use
+Cunningham, NASA TN D-1842 (1963), the exact derivation for a flat plate
+spinning about an arbitrary axis, as the reference (its results are given as
+graphs only).

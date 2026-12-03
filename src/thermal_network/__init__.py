@@ -1,5 +1,6 @@
 """thermal-network: code-first lumped-parameter thermal solver."""
 
+from thermal_network.attitude import Attitude
 from thermal_network.design_environments import averaging_time, design_environments
 from thermal_network.environment import (
     Environment,
@@ -14,6 +15,7 @@ from thermal_network.orbit import CircularOrbit
 from thermal_network.solvers import SIGMA, jacobian, net_heat, solve_steady, solve_transient
 
 __all__ = [
+    "Attitude",
     "SIGMA",
     "CircularOrbit",
     "Conductor",

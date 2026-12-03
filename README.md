@@ -14,10 +14,11 @@ Goals:
 > Status: **Phase 1 in progress**, not yet released. Steady-state (Newton) and
 > transient (backward Euler) solvers, time-dependent load tables, circular-orbit
 > geometry with eclipses, direct solar, albedo and Earth IR loads on flat
-> surfaces, and hot and cold design environments from NASA/TM-2001-211221,
-> validated against thirteen cases (`VALIDATION.md`). Next: comparison with
-> published data and an open-source finite-element reference, an example
-> CubeSat model, YAML input and a first release on PyPI.
+> surfaces with nadir, offset and inertial (e.g. sun-pointing) attitudes, and
+> hot and cold design environments from NASA/TM-2001-211221. Validated against
+> thirteen analytic cases and a published Monte Carlo reference
+> (`VALIDATION.md`). Next: an example CubeSat model, a validation plot, a
+> CHANGELOG and the v0.1 tag.
 
 ## Quick look
 

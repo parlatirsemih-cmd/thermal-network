@@ -48,10 +48,24 @@ $\frac{\Delta t}{2e\tau}\Delta T$: 0.018 K, well inside the 0.05 K tolerance.
 
 No physical experiment is planned at present; see DECISIONS.md D-012.
 
-| ID | Case | Reference | Status |
-|---|---|---|---|
-| R-01 | Orbital heat loads on flat plates (solar, albedo, Earth IR) | Published data from the open literature (e.g. NASA technical reports) | Phase 1, planned |
-| R-02 | Conduction and radiation in a small box or plate | Open-source finite-element code (candidate: Elmer FEM) | Phase 1, planned |
+| ID | Case | Feature tested | Expected | Tolerance | Obtained | Error | Status |
+|---|---|---|---|---|---|---|---|
+| R-01a | Orbit-average absorbed heat of a 1 ft unit box (α = ε = 1 on all faces), nadir pointing, 220 nmi, β = 0–90° (8 values) | Direct solar, Earth IR, exact albedo and cylindrical shadow together (D-014 to D-016), against an independent tool | TSS Monte Carlo ("detailed solution"), Rickman (NASA JSC), TFAWS paper, Table 1 | 1 % (relative; TSS uses 10 000 rays per surface and component) | 608.0 Btu/hr at beta = 90 (TSS 607.4); simple model vs Rickman's closed form within 0.09 Btu/hr at all 8 beta | 0.22 % (worst of 8 beta, at beta = 70) | pass |
+| R-01b | Albedo factor on single tilted plates | Exact albedo, face by face (azimuth effect, D-016) | Bannister, NASA TN D-2750, figures for γ = 30° | – | – | – | planned |
+| R-02 | Conduction and radiation in a small box or plate | – | Open-source finite-element code (candidate: Elmer FEM) | – | – | – | planned |
+
+R-01a notes. Rickman's fluxes are 443.7 Btu/(hr ft²) solar, albedo 0.3 and
+77.0 Btu/(hr ft²) IR; with faces of 1 ft² the totals come out in Btu/hr. The
+paper does not give the Earth radius; WGS 84 is used. The simple albedo model
+reproduces Rickman's closed form, which makes the same assumptions, at every
+β. The largest difference to TSS of the simple model is at β = 90° (−1.2 %):
+there the spacecraft flies along the terminator, where the simple model sets
+the albedo to zero but a sunlit strip beyond the terminator is still in view;
+the exact model is within 0.11 % of TSS there. At 220 nmi the critical β is
+70.04°, so β = 70° lies in the band of grazing eclipses where the cylindrical
+shadow is least accurate (D-014). A box with identical faces tests the totals
+only: the azimuth errors of the simple model on single faces largely cancel
+in the sum, which R-01b is meant to test.
 
 ## Synthetic test data
 
