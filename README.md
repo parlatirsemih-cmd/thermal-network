@@ -1,5 +1,10 @@
 # thermal-network
 
+[![CI](https://github.com/parlatirsemih-cmd/thermal-network/actions/workflows/ci.yml/badge.svg)](https://github.com/parlatirsemih-cmd/thermal-network/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/parlatirsemih-cmd/thermal-network)](https://github.com/parlatirsemih-cmd/thermal-network/releases)
+[![Python 3.11–3.14](https://img.shields.io/badge/python-3.11%E2%80%933.14-blue)](pyproject.toml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 Code-first, open-source lumped-parameter (nodal) thermal solver for small
 satellites, CubeSats and electronics boxes.
 
@@ -84,9 +89,13 @@ VALIDATION.md          validation cases and results
 ## Authorship
 
 Developed by Semih Parlatır, with Claude (Anthropic) as an AI pair
-programmer. Scaffolding, tests and parts of the documentation were written
-together; those commits list Claude as co-author. Design decisions, the solver
-core and validation are the author's responsibility.
+programmer. Claude writes most of the code, tests and documentation; commits
+it contributed to carry a `Co-Authored-By` line. The author sets the scope,
+makes the design decisions together with Claude and has the final say
+(`DECISIONS.md`), reviews every change before it is committed, checks
+transcribed reference data against the original sources, and is responsible
+for the validation (`VALIDATION.md`). Errors found in review are corrected in
+the open: the decision log records what was changed and why.
 
 ## License
 
