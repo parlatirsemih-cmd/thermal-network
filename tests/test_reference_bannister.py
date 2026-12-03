@@ -11,8 +11,9 @@ from thermal_network.orbit import EARTH_RADIUS
 
 
 @pytest.mark.parametrize(("altitude_km", "value"), R01B_DASHED_IR)
-def test_r01b_reading_error_from_the_known_ir_curve(altitude_km: float, value: float) -> None:
-    """The dashed F for IR has a closed form: it bounds the reading error."""
+def test_r01b_source_uncertainty_from_the_known_ir_curve(altitude_km: float, value: float) -> None:
+    """The dashed F for IR has a closed form; its deviation (source
+    uncertainty, mostly the figure's own plotting) stays inside the tolerance."""
     H = (EARTH_RADIUS + altitude_km * 1e3) / EARTH_RADIUS
     exact = float(earth_view_factor(np.radians(R01B_GAMMA), H)[0])
     assert abs(value - exact) <= R01B_TOL

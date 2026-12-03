@@ -662,6 +662,43 @@ than its neighbours); that is how the TM prints them. They are not
 W/m²; no SZA correction (Lambertian, as in many older analyses, which the TM
 calls less appropriate); a source sphere at $R_E$.
 
+**Amendment (2026-12-03): constant environment, not the TM's pulses.**
+`design_environments` holds the extreme pair of the chosen averaging time
+over the whole run. The TM (§5.3, Figure 5.3-1; the method of Ungar and
+colleagues for the Space Station) instead uses a base environment, the 90 min
+(5400 s) pair plus the orbit-average SZA correction, for the initialization
+and the rest of the orbit, and applies the shorter extremes (896 s and 128 s)
+as nested step pulses for their own duration only, centred on orbit noon in
+hot cases and on noon + 180° in cold cases. Holding, say, the 128 s extreme
+for a whole orbit (for a part with τ ≈ 200 s) is therefore a harsher envelope
+than the TM describes. This is accepted for now and must be kept in mind when
+reading margins. A pulse profile needs no new physics: the loads are linear in
+albedo and OLR, so it is the base table with the pulse table switched in over
+the pulse interval. The TM also notes that specifications usually give the
+profiles without the SZA correction, because a system flies at many β.
+
+**Amendment (2026-12-03): where the SZA correction is evaluated.** The
+correction is applied once per table row, with the solar zenith angle at the
+sub-satellite point, uniformly over the visible cap. Evaluating it at every
+ground point inside the integral, $a_0 + c(\theta_P)$, costs the same and is
+closer to the physics (each scene has its own solar zenith angle). It is not
+done, because the TM defines the correction as a function of the satellite's
+SZA and fits it to wide-field radiometers looking at nadir, for use with
+tools that take one albedo value per orbit position; evaluating it per ground
+point would be a model of our own whose calibration against those data cannot
+be checked. The price is a face-dependent error of the same kind as the simple
+model's azimuth error, but smaller. Orbit-average albedo load, per row
+divided by per ground point ($a_0 = 0.30$, 400 km, 30 km source sphere;
+`experiments/albedo_models.py`):
+
+| β | nadir | ram | +orbit normal (Sun side) | −orbit normal (shade side) |
+|---|---|---|---|---|
+| 0° | 1.000 | 1.002 | 0.999 | 0.999 |
+| 60° | 1.006 | 1.008 | 1.056 | 0.952 |
+
+So at high β the orbit-normal faces carry about ±5 % on the albedo load from
+this choice alone; this is a limitation of the model.
+
 ## D-018 Orbital runs use a time step of P/n — accepted
 
 Date: 2026-12-01.
@@ -697,7 +734,10 @@ axes written in the frame):
   Sun, a sun-pointing spacecraft is fixed here. `Attitude.sun_pointing`
   turns a body primary axis to the Sun and a body secondary axis as close as
   possible to the orbit normal. At β = ±90° the Sun lies on the orbit normal
-  and that target is undefined; the orbit-noon direction is used instead.
+  and that target is undefined; the limit from |β| < 90° is used instead,
+  −sign(β) times the orbit-noon direction, so that the attitude does not flip
+  by 180° at β = ±90° (corrected 2026-12-03: the first version used
+  +orbit noon on both sides and flipped at β = +90°).
 
 The constructor checks that the matrix is a rotation (orthonormal columns,
 determinant +1, tolerance 1e-9). Spinning spacecraft are out of scope.

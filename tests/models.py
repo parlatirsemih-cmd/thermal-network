@@ -388,8 +388,9 @@ def r01a_box_heating(beta_deg: float, albedo: str = "exact") -> float:
 # T. C. Bannister, "Radiation Geometry Factor Between the Earth and a
 # Satellite", NASA TN D-2750, 1965, Figure 18: albedo factor of one side of a
 # flat plate tilted gamma = 30 deg from nadir, versus altitude. Solid curves:
-# numerical integration (Convair, Ballinger and Christensen 1961); dashed:
-# F_E and F_E cos 60 deg. theta_s is the Sun angle from the local zenith (our
+# numerical integration; dashed:
+# F_E and F_E cos 60 deg. The integrated curves are Convair's (Ballinger and
+# Christensen 1961), reproduced by Bannister. theta_s is the Sun angle from the local zenith (our
 # theta_ss), phi_c the azimuth of the plate tilt from the Sun's azimuth
 # (0 = tilted towards the Sun). Read from a 300 dpi scan of the page,
 # calibrated on the grid lines and corrected for a 0.4 deg skew
@@ -417,8 +418,13 @@ R01B_SOLID: tuple[tuple[float, float | None, float, float], ...] = (
     (90.0, 180.0, 1233, 0.022), (90.0, 180.0, 1762, 0.028), (90.0, 180.0, 2278, 0.029),
     (90.0, 180.0, 2808, 0.029), (90.0, 180.0, 3324, 0.026), (90.0, 180.0, 3505, 0.026),
 )  # fmt: skip
-# Dashed "F for IR" readings: the exact value is known (closed form, V-10), so
-# their deviation measures the plotting and reading error of the figure.
+# Dashed "F for IR" readings. Their exact value is known (closed form, V-10).
+# The reading error itself is about 0.001 (two independent readings of the
+# figure agree to that), but the dashed curve lies systematically above the
+# closed form, by +0.007 at 1242 km to +0.013 at 3510 km; changing the Earth
+# radius moves it by only 0.0003. Bannister drew the dashed curves from an
+# assumption, probably with his polynomial fit, whose error he gives as
+# +-2 % of F_max (0.013-0.016 here). That is the uncertainty of the source.
 R01B_DASHED_IR: tuple[tuple[float, float], ...] = (
     (1242, 0.614),
     (1771, 0.539),
@@ -426,7 +432,7 @@ R01B_DASHED_IR: tuple[tuple[float, float], ...] = (
     (3329, 0.386),
     (3510, 0.373),
 )
-R01B_TOL = 0.015  # absolute; the dashed F_E curve reads up to 0.013 off the closed form
+R01B_TOL = 0.015  # absolute; source uncertainty, see the dashed F_E curve above
 
 
 def r01b_albedo_factor(theta_s: float, phi_c: float | None, altitude_km: float) -> float:

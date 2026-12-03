@@ -51,7 +51,7 @@ No physical experiment is planned at present; see DECISIONS.md D-012.
 | ID | Case | Feature tested | Expected | Tolerance | Obtained | Error | Status |
 |---|---|---|---|---|---|---|---|
 | R-01a | Orbit-average absorbed heat of a 1 ft unit box (α = ε = 1 on all faces), nadir pointing, 220 nmi, β = 0–90° (8 values) | Direct solar, Earth IR, exact albedo and cylindrical shadow together (D-014 to D-016), against an independent tool | TSS Monte Carlo ("detailed solution"), Rickman (NASA JSC), TFAWS paper, Table 1 | 1 % (relative; TSS uses 10 000 rays per surface and component) | 608.0 Btu/hr at beta = 90 (TSS 607.4); simple model vs Rickman's closed form within 0.09 Btu/hr at all 8 beta | 0.22 % (worst of 8 beta, at beta = 70) | pass |
-| R-01b | Albedo factor of one side of a flat plate tilted 30° from nadir, θ_s = 0, 60, 90°, φ_c = 0, 90, 180°, 720–3510 km | Exact albedo face by face: azimuth effect and sunlit ground beyond the terminator (D-016) | Integrated curves (Convair) in Bannister, NASA TN D-2750, Figure 18, read from the page scan | 0.015 (absolute; the figure's dashed F_E curve, known in closed form, reads up to 0.013 off) | 46 readings; azimuth spread at theta_s = 60, 1766 km: 0.049 (figure 0.049); reading error of the known F_E curve 0.013 | 0.010 (absolute, worst of 46 readings) | pass |
+| R-01b | Albedo factor of one side of a flat plate tilted 30° from nadir, θ_s = 0, 60, 90°, φ_c = 0, 90, 180°, 720–3510 km | Exact albedo face by face: azimuth effect and sunlit ground beyond the terminator (D-016) | Numerical integration by Convair (Ballinger and Christensen 1961), reproduced in Bannister, NASA TN D-2750, Figure 18, read from the page scan | 0.015 (absolute; source uncertainty: the figure's dashed F_E curve lies 0.007–0.013 above its closed form) | 46 readings; azimuth spread at theta_s = 60, 1766 km: 0.049 (figure 0.049); the figure's dashed F_E curve is 0.013 off its closed form | 0.010 (absolute, worst of 46 readings) | pass |
 | R-02 | Conduction and radiation in a small box or plate | – | Open-source finite-element code (candidate: Elmer FEM) | – | – | – | planned |
 
 R-01a notes. Rickman's fluxes are 443.7 Btu/(hr ft²) solar, albedo 0.3 and
@@ -74,9 +74,17 @@ curves (solid) and the cos θ_s approximation (dashed) for a plate tilted
 azimuth of the tilt from the Sun's azimuth (0 = tilted towards the Sun), as
 in our local frame. The values were read from a 300 dpi scan
 (`experiments/bannister_fig18.py` prints the raw readings; the PDF is public,
-NTRS 19650019693). The tolerance comes from the figure itself: its dashed
-F_E curve has a closed form (V-10) and reads up to 0.013 too high, so
-plotting and reading together are good to about 0.01. The source's Earth
+NTRS 19650019693). The integrated curves are not Bannister's own: he
+reproduces them from the Convair reports (Ballinger and Christensen 1961), so
+this case tests our exact model against Convair's numerical integration. The
+reading error is about 0.001 (two independent readings agree to that). The
+tolerance reflects the source: the figure's dashed F_E curve, whose closed
+form is known (V-10), lies systematically above it, by +0.007 at 1242 km to
++0.013 at 3510 km; the Earth radius moves it by only 0.0003, and Bannister
+gives ±2 % of F_max (0.013–0.016 here) for the polynomial fit he probably
+used for the dashed curves. The solid curves show no such trend: our model
+differs from them by −0.001 to +0.005 on average per altitude band, 0.010 at
+most. The simple model would miss the tolerance at 32 of the 46 readings. The source's Earth
 radius is not stated; WGS 84 is used. What this case adds to R-01a: at
 θ_s = 60° the three azimuths differ by about 0.05 (0.049 at 1766 km in the
 figure and in our model), and at θ_s = 90° the plate still gets 0.02–0.06

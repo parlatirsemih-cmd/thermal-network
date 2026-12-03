@@ -300,7 +300,7 @@ def r01b() -> Result:
     spread = r01b_albedo_factor(60.0, 0.0, 1766) - r01b_albedo_factor(60.0, 180.0, 1766)
     obtained = (
         f"{len(diffs)} readings; azimuth spread at theta_s = 60, 1766 km: {spread:.3f} "
-        f"(figure 0.049); reading error of the known F_E curve {reading:.3f}"
+        f"(figure 0.049); the figure's dashed F_E curve is {reading:.3f} off its closed form"
     )
     return obtained, worst, f"{worst:.3f} (absolute, worst of {len(diffs)} readings)"
 

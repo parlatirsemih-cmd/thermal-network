@@ -13,6 +13,10 @@ Prints two tables for a 400 km orbit:
 2. Orbit averages for five faces at beta = 0 and 60 deg: mean error
    (simple / exact - 1) and the worst instantaneous error (% of the face's
    peak exact F_a), plus the ratio of the two orbit-normal faces.
+3. Where the SZA albedo correction of D-017 is evaluated (a0 = 0.30, source
+   sphere at 30 km): once per row at the sub-satellite point (as implemented)
+   or at every ground point inside the integral; ratio of the orbit-average
+   albedo loads, per row / per ground point.
 
 Run:  python experiments/albedo_models.py
 """
@@ -23,7 +27,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from thermal_network import CircularOrbit, albedo_view_factor
-from thermal_network.environment import local_frame
+from thermal_network.environment import _cap_points, local_frame, sza_albedo_correction
 from thermal_network.orbit import EARTH_RADIUS
 
 ALTITUDE = 400e3
@@ -77,7 +81,32 @@ def orbit_averages() -> None:
         print(f"Exact orbit-average albedo, +normal / -normal, beta = {beta:.0f} deg: {ratio:.3f}")
 
 
+def sza_correction_placement() -> None:
+    a0 = 0.30
+    names = ["nadir", "ram", "+normal (Sun side)", "-normal (shade side)"]
+    normals = np.array([FACES[n] for n in names])
+    print("| β | " + " | ".join(names) + " |")
+    print("|---|" + "---|" * len(names))
+    for beta in (0.0, 60.0):
+        orbit = CircularOrbit(altitude=ALTITUDE, beta_deg=beta)
+        s = sun_local(orbit)
+        P, d_hat, weight = _cap_points(orbit.radius / (EARTH_RADIUS + 30e3))
+        mu = s @ P.T  # cos of the local solar zenith angle at each ground point
+        lit = np.clip(mu, 0.0, None)
+        a_point = a0 + sza_albedo_correction(np.degrees(np.arccos(np.clip(mu, -1.0, 1.0))))
+        a_row = a0 + sza_albedo_correction(np.degrees(np.arccos(np.clip(s[:, 2], -1.0, 1.0))))
+        cells = []
+        for n in normals:
+            geometry = np.clip(d_hat @ n, 0.0, None) * weight
+            per_row = (lit @ geometry) * a_row
+            per_point = (lit * a_point) @ geometry
+            cells.append(f"{per_row.mean() / per_point.mean():.3f}")
+        print(f"| {beta:.0f}° | " + " | ".join(cells) + " |")
+
+
 if __name__ == "__main__":
     theta_sweep()
     print()
     orbit_averages()
+    print()
+    sza_correction_placement()
