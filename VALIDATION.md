@@ -96,6 +96,14 @@ it is F at θ_s = 0 for the same plate and altitude, his own figure exceeds it
 above about 1000 km (at 1763 km: 0.058 at θ_s = 90°, φ_c = 0, against
 F = 0.521, i.e. 11 %).
 
+R-01b plot: `docs/images/r01b_bannister.png`, made by
+`experiments/r01b_plot.py` from the readings in `tests/models.py`. It shows
+the albedo factor against altitude (600–3600 km) for the seven curves of
+Figure 18: our exact model as lines and the 46 readings as markers lie on top
+of each other for all three Sun angles and all three azimuths, while the grey
+simple-model lines run above the readings at θ_s = 0° at high altitude, cannot
+separate the three azimuths at θ_s = 60°, and are zero at θ_s = 90°.
+
 ## Synthetic test data
 
 | ID | Case | Status |

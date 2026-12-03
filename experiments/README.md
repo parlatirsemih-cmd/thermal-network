@@ -12,6 +12,7 @@ Two kinds of content:
   | `albedo_models.py` | D-016 | Simple vs exact albedo factor: θ_ss sweep, orbit averages |
   | `rickman_r01.py` | VALIDATION R-01a | Rickman's box: our simple and exact models vs his closed form and TSS, per β |
   | `bannister_fig18.py` | VALIDATION R-01b | Raw readings of Figure 18 of NASA TN D-2750 (needs the PDF, poppler and Pillow) |
+  | `r01b_plot.py` | VALIDATION R-01b | `docs/images/r01b_bannister.png`: exact model vs the readings (needs matplotlib) |
 
   Run from the repository root, e.g. `python experiments/penumbra.py`.
 
