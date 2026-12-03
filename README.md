@@ -93,6 +93,8 @@ is? Start with the notes in `docs/notes/`:
 1. [Thermal networks: the idea](docs/notes/01-thermal-networks.md)
 2. [Steady state: solving for equilibrium](docs/notes/02-steady-state.md)
 3. [Transient: following temperatures in time](docs/notes/03-transient.md)
+4. [Orbit, eclipse and attitude](docs/notes/04-orbit-and-attitude.md)
+5. [Environmental loads: Sun, albedo and Earth IR](docs/notes/05-environmental-loads.md)
 
 ## Development
 
@@ -110,7 +112,7 @@ Units are SI everywhere; temperatures are kelvin internally.
 src/thermal_network/   package
 tests/                 pytest suite, incl. analytic validation cases
 examples/              runnable example models (3U CubeSat: examples/cubesat_3u.py)
-docs/notes/            theory notes: thermal networks, steady state, transient
+docs/notes/            theory notes: networks, steady state, transient, orbit, environmental loads
 docs/images/           figures used in README and VALIDATION.md
 scripts/               maintenance scripts (fills VALIDATION.md)
 experiments/           scripts that reproduce numbers in DECISIONS.md and VALIDATION.md

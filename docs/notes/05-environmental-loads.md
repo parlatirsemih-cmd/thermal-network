@@ -1,0 +1,320 @@
+# 5. Environmental loads: Sun, albedo and Earth IR
+
+[← 4. Orbit and attitude](04-orbit-and-attitude.md) ·
+[1. Thermal networks](01-thermal-networks.md)
+
+Chapter 4 gave the geometry: where the spacecraft is, where the Sun is, and
+which way each surface faces. This chapter turns that geometry into heat
+loads, explains where the hot and cold environment values come from, and
+ends with the workflow of a hot/cold analysis as done in
+`examples/cubesat_3u.py`. Numbers are printed by
+`experiments/orbit_notes.py` unless another source is given.
+
+## 5.1 The energy balance of an external surface
+
+An external surface of area $A$ exchanges energy with three sources and with
+deep space:
+
+```math
+Q_\text{in} =
+\underbrace{\alpha S A \max(0, \hat n\cdot\hat s)}_\text{direct Sun}
++ \underbrace{\alpha\, a\, S A\, F_a}_\text{albedo}
++ \underbrace{\varepsilon\, q_\text{IR} A\, F_E}_\text{Earth IR},
+\qquad
+Q_\text{out} = \varepsilon\sigma A\left(T^4 - T_\text{space}^4\right).
+```
+
+The direct Sun term is zero in eclipse. Symbols:
+
+- $S$: solar flux [W/m²]; $a$: Earth albedo, the fraction of sunlight the
+  Earth reflects; $q_\text{IR}$: Earth infrared flux, the outgoing longwave
+  radiation (OLR) [W/m²];
+- $F_a$, $F_E$: albedo and Earth view factors of the surface (sections
+  5.4–5.5);
+- $\alpha$: **solar absorptivity**, the fraction of sunlight absorbed;
+  $\varepsilon$: **infrared emissivity**.
+
+Why two optical properties? Sunlight peaks around 0.5 µm, while a surface
+at room temperature emits around 10 µm. A coating can behave very
+differently in the two bands, so one number is used for each band (the
+"two-band" or "grey in each band" model). By Kirchhoff's law a surface
+absorbs infrared as well as it emits it, which is why $\varepsilon$ multiplies
+the Earth IR load. Reflected sunlight (albedo) has the solar spectrum, so it
+is absorbed with $\alpha$.
+
+In the network, $Q_\text{in}(t)$ is the load table of the surface's node and
+$Q_\text{out}$ is a radiative link $R = \varepsilon A$ to a 3 K boundary node
+(`Surface.add_to`, D-015).
+
+**What α/ε does.** A flat plate facing the Sun with an insulated back
+reaches $\alpha S = \varepsilon\sigma T^4$, so
+
+```math
+T = \left(\frac{\alpha}{\varepsilon}\,\frac{S}{\sigma}\right)^{1/4}.
+```
+
+| Coating | α | ε | α/ε | T |
+|---|---|---|---|---|
+| Solar cell (TRW) | 0.86 | 0.82 | 1.05 | 398 K (125 °C) |
+| Black anodize | 0.73 | 0.86 | 0.85 | 378 K (105 °C) |
+| Clear anodize | 0.43 | 0.67 | 0.64 | 352 K (79 °C) |
+
+*Table 5.1. Sun-facing plate, back insulated, S = 1360.8 W/m². Optical
+values: Kauder, NASA/TP-2005-212792, Tables 4.4 and 4.7 (normal
+emittance).*
+
+The temperature depends only on the ratio α/ε, to the power ¼: halving α/ε
+lowers the temperature by 16 %. Choosing coatings is the first and cheapest
+thermal control tool.
+
+## 5.2 Direct sunlight
+
+At the Earth's mean distance the solar flux is 1360.8 W/m² (Kopp and Lean
+2011). The Earth–Sun distance varies by ±1.7 % over the year, which changes
+the flux by ±3.4 %. The design environments use 1407.6 W/m² for hot cases
+and 1316.0 W/m² for cold cases (D-017).
+
+The geometric factor is $\max(0, \hat n\cdot\hat s)$ with $\hat n$ and
+$\hat s$ in the same frame (chapter 4). It is cut at zero: a surface facing
+away from the Sun receives nothing, it does not *lose* sunlight.
+
+## 5.3 Earth infrared
+
+The Earth radiates in the infrared like a body at roughly 250 K. The TM's
+mean OLR values are 211–246 W/m² depending on the inclination band (234 W/m²
+for 30–60°), with large local variations: clear deserts emit much more than
+cold cloud tops (section 5.6).
+
+The **Earth view factor** $F_E$ is the view factor from a small flat surface
+to a sphere. With $\gamma$ the angle between the normal and the direction to
+the Earth's centre, $H = r/R_s$ the distance to the centre in sphere radii,
+and $\varphi = \arcsin(1/H)$ the angular radius of the sphere:
+
+- **whole cap in front of the surface** ($\gamma \le \pi/2 - \varphi$):
+
+  ```math
+  F_E = \frac{\cos\gamma}{H^2};
+  ```
+
+- **cap partly behind the surface** ($\pi/2 - \varphi < \gamma < \pi/2 + \varphi$),
+  with $x = \sqrt{H^2-1}$ and $y = -x\cot\gamma$:
+
+  ```math
+  F_E = \frac{\cos\gamma\,\arccos y - x\sin\gamma\sqrt{1-y^2}}{\pi H^2}
+      + \frac{1}{\pi}\arctan\frac{\sin\gamma\sqrt{1-y^2}}{x};
+  ```
+
+- **Earth entirely behind the surface**: $F_E = 0$.
+
+This is the closed form for an arbitrarily tilted element (Howell's catalog,
+B-43; Cunningham 1961), checked against a numerical integral over the
+visible cap in V-10. At 400 km a nadir face has $F_E = 0.894$ and a side
+face 0.296 (with the 30 km source sphere of section 5.5).
+
+For a nadir-pointing spacecraft $\gamma$ is fixed, so the Earth IR load is
+constant along the orbit; in eclipse it is the only external load.
+
+## 5.4 Albedo
+
+Sunlight reflected by the Earth reaches the spacecraft only from the sunlit
+part of the Earth that it can see. The Earth is modelled as a **Lambertian**
+(diffuse) reflector with a uniform albedo $a$: a ground element lit at local
+solar zenith angle $\theta_P$ reflects $a S \cos\theta_P$ per unit area,
+evenly in all directions. Summing over the visible cap gives the **albedo
+factor**
+
+```math
+F_a = \frac{1}{\pi}\int_\text{visible cap}
+\max(0, \hat P\cdot\hat s)\,
+\frac{\max(0,\cos\theta_1)\cos\theta_2}{d^2}\,dA ,
+```
+
+where $\hat P$ is the outward normal of the ground element, $d$ its distance
+to the surface, $\theta_1$ the angle at the surface between its normal and
+the line to the ground element, and $\theta_2$ the angle at the ground
+between $\hat P$ and the same line. The load is $\alpha\,a\,S A F_a$.
+
+**The simple model.** A common shortcut is
+
+```math
+F_a \approx F_E(\gamma)\,\max(0, \cos\theta_{ss}),
+```
+
+the Earth view factor times the solar zenith angle *below the spacecraft*
+(chapter 4). It is exact for a nadir face with the Sun overhead, but it
+ignores two things:
+
+1. **the terminator**: beyond $\theta_{ss}$ = 90° the spacecraft still sees a
+   sunlit strip of the Earth, so the true $F_a$ is not zero there;
+2. **the azimuth**: a tilted surface facing the sunlit side of the cap gets
+   more albedo than one facing the dark side, but the simple model gives both
+   the same value.
+
+The second point matters most. At 400 km and β = 60°, the orbit-average
+albedo load of the Sun-side orbit-normal face is 1.57 times that of the
+shade-side face, while the simple model gives them the same: −19 % and
++27 % errors, on the face where a radiator typically goes (D-016,
+`experiments/albedo_models.py`).
+
+**What the code does.** `orbital_loads` evaluates the integral above on a
+fixed 128 × 256 grid over the visible cap (Gauss–Legendre in the polar
+angle, midpoint rule in azimuth). The cap is fixed in the local frame for any
+attitude, so the geometry is computed once and only the sunlit weight
+$\max(0, \hat P\cdot\hat s)$ changes from row to row. The grid error is
+7·10⁻⁶ on $F_a$ (V-12). The simple model is kept as an option for hand checks
+and for comparison with older data.
+
+**Validation.** R-01a compares the orbit-average loads of a cube with NASA's
+TSS Monte Carlo results (within 0.22 %); R-01b compares the albedo factor of
+a tilted plate, for three Sun angles and three azimuths, with the numerical
+integration in NASA TN D-2750, Figure 18 (within 0.010; the figure is in the
+README). See `VALIDATION.md`.
+
+**No albedo in eclipse.** No switch is needed: from inside the shadow no
+sunlit part of the Earth is visible, so the integral is zero by geometry
+(D-016).
+
+## 5.5 Where the Earth's radiation comes from: the 30 km sphere
+
+Albedo and OLR are measured by satellites at the top of the atmosphere, not
+at the ground. Following the TM (§3.2, §3.4.1), albedo and Earth IR are
+emitted from a sphere of radius $R_E$ + 30 km
+(`Environment.source_altitude`, no default; D-017). The shadow is still a
+cylinder of radius $R_E$ (chapter 4). The source sphere is a little larger
+than the Earth, so the spacecraft sees it under a slightly larger angle
+(71.0° instead of 70.2° at 400 km), and albedo fades out slightly *before*
+eclipse entry.
+
+## 5.6 Hot and cold design environments
+
+Albedo and OLR are not constants. Over a clear ocean the albedo is low;
+over a hot, clear desert the OLR is high; over thick clouds the albedo is
+high and the OLR low, because cloud tops are cold. A short pass over an extreme region heats or cools thin parts
+of the spacecraft; massive parts only feel the average over a longer time.
+
+NASA/TM-2001-211221 (Anderson, Justus, Batts 2001) turned years of ERBE
+satellite data into design values (`design_environments`, D-017):
+
+- **three inclination bands** (up to 30°, 30–60°, above 60°);
+- **seven averaging times**, from 16 s to 24 h. A part with thermal time
+  constant τ should be analysed with extremes averaged over about τ: shorter
+  averages give more extreme values;
+- **six cases**: three cold (minimum albedo, minimum OLR, minimum combined)
+  and three hot (maximum albedo, maximum OLR, maximum combined). Each case is
+  an albedo–OLR **pair** that occurred together; albedo and OLR are never
+  mixed across pairs, because "maximum albedo with maximum OLR" does not
+  happen.
+
+| Case | 128 s: albedo, OLR | 5400 s (one orbit): albedo, OLR |
+|---|---|---|
+| cold albedo | 0.06, 273 W/m² | 0.16, 239 W/m² |
+| cold combined | 0.15, 213 W/m² | 0.19, 218 W/m² |
+| cold OLR | 0.38, 155 W/m² | 0.30, 200 W/m² |
+| hot albedo | 0.47, 180 W/m² | 0.31, 204 W/m² |
+| hot combined | 0.30, 265 W/m² | 0.26, 257 W/m² |
+| hot OLR | 0.22, 331 W/m² | 0.22, 274 W/m² |
+
+*Table 5.2. Design pairs for the 30–60° band (NASA/TM-2001-211221, Table
+4.2.3-2). The band means are 0.22 and 234 W/m².*
+
+Notice the clouds in the data: the minimum-OLR case has a *high* albedo
+(0.38), and the maximum-albedo case a *low* OLR (180 W/m²). Notice also
+how much narrower the range becomes for a one-orbit average.
+
+Further details (D-017):
+
+- **Albedo depends on the Sun angle.** The tabulated $a_0$ is for the Sun
+  overhead; at each table row $a = a_0 + c(\theta_{ss})$, with the TM's
+  polynomial $c$, clipped at 90°: $c$ = 0.027 at 30°, 0.081 at 60°, 0.314 at
+  90°. With the Sun low, the Earth reflects more than a Lambertian surface
+  would.
+- **All six cases are run**, because which case is the worst depends on the
+  surface: a solar-cell face (high α) suffers most from high albedo, a
+  radiator (high ε, low α) from high OLR.
+- **Averaging time.** `averaging_time(tau)` returns the longest tabulated
+  time not longer than τ. The STEM tool recommends the next longer one; ours
+  is the more conservative choice.
+- **Constant extremes.** The chosen pair is held for the whole orbit. The TM
+  itself applies short extremes only as pulses (around orbit noon for hot
+  cases), so our envelope is harsher than the TM's method.
+
+## 5.7 A hot/cold analysis, step by step
+
+`examples/cubesat_3u.py` puts chapters 1–5 together for a nine-node 3U
+CubeSat at 400 km, 51.6°, nadir pointing (D-020). Many inputs there are
+illustrative; the workflow is the point.
+
+1. **Build the network.** Faces, an electronics stack and a battery;
+   conduction through plates and joints; internal radiation with the
+   two-surface grey-body exchange factor of chapter 1 (`grey_body_R`). The
+   simpler $\varepsilon A F$ assumes the second surface is black and gives
+   20 % too much exchange for two parallel plates with ε = 0.8.
+2. **Time constants.** For each node the local $\tau_i = C_i/|J_{ii}|$
+   (chapter 3) picks its averaging time. The slowest *mode* of
+   $\mathbf C^{-1}\mathbf J$ says how many orbits the run needs before it
+   becomes periodic. They can differ a lot: the stack alone looks like 843 s,
+   but through the battery the slowest mode is 6844 s.
+3. **Loads are linear in the environment.** A load table for unit solar
+   flux, unit albedo and unit OLR is computed once per β; each of the six
+   cases is then a weighted sum. Solar cells: in hot cases all absorbed
+   sunlight becomes heat; in cold cases the electrical fraction η leaves, so
+   $\alpha_\text{eff} = \alpha - \eta$.
+4. **Sweep β** over its full range (±75° here), with extra points just below
+   the critical β.
+5. **Periodic state.** Start from the steady state under orbit-average
+   loads; repeat whole orbits until $\max|T(t+P) - T(t)|$ < 0.01 K.
+6. **Check the time step.** Backward Euler is first order: rerun one case
+   with $\Delta t/2$; the change of the extremes estimates the error of
+   $\Delta t$ (0.11 K for $P/180$).
+7. **Envelope.** For each node, the minimum and maximum over all its runs,
+   compared with its limits. In the example most hot extremes occur at high
+   β (±69° to ±75°: little or no eclipse) and all cold ones at β = 0° (the
+   longest eclipse).
+
+The 390 runs take one to two minutes; one orbit takes a few hundredths of a
+second.
+
+## 5.8 Assumptions and their limits
+
+| Assumption | Holds when | Breaks down |
+|---|---|---|
+| Two-band optical properties (α, ε) | coatings with a clear split between solar and IR behaviour | selective or temperature-dependent coatings; normal vs hemispherical emittance differs by a few percent |
+| Lambertian Earth, uniform albedo over the visible cap | engineering design with TM extremes | specular sun glint over oceans; regional detail |
+| SZA correction at the sub-satellite point | faces near nadir | orbit-normal faces at high β: about ±5 % on the albedo load (D-017) |
+| Constant extreme environment | conservative envelope | realistic transients: use pulses as in TM §5.3 |
+| No self-shadowing, no reflections between the spacecraft's own surfaces | convex bodies like a plain CubeSat | deployed panels, antennas, cavities: need ray tracing |
+
+## 5.9 Exercises
+
+1. Using table 5.1, which coating would you put on a radiator, and why is
+   the Sun-facing temperature the wrong measure for that choice? (Hint: a
+   radiator ideally sees no Sun at all.)
+2. Compute $F_E$ for a nadir face at 400 km by hand from $\cos\gamma/H^2$,
+   with $R_s = R_E$ and with $R_s = R_E$ + 30 km (answers: 0.885 and 0.894).
+   Why does the albedo fade out slightly before eclipse entry with the 30 km
+   sphere?
+3. The table in D-016 shows that the simple albedo model's orbit-average
+   error is small for the ram face at both β = 0° and 60°, but −19 % and
+   +27 % for the two orbit-normal faces at 60°. Explain why the errors
+   cancel over an orbit for the ram face and not for the orbit-normal faces.
+4. In table 5.2, why does the hot-albedo pair come with a low OLR? Which
+   kind of surface is most sensitive to that case?
+5. A part has τ = 200 s. Which averaging time does `averaging_time` give,
+   and which would STEM's rule give? Which is more conservative, and why?
+
+## References
+
+- NASA/TM-2001-211221, B. J. Anderson, C. G. Justus, G. W. Batts,
+  *Guidelines for the Selection of Near-Earth Thermal Environment Parameters
+  for Spacecraft Design* (2001).
+- L. Kauder, *Spacecraft Thermal Control Coatings References*,
+  NASA/TP-2005-212792 (2005).
+- G. Kopp, J. L. Lean, "A new, lower value of total solar irradiance",
+  *Geophysical Research Letters* 38 (2011).
+- J. R. Howell et al., *Thermal Radiation Heat Transfer*, and the online
+  catalog of configuration factors (B-43).
+- F. G. Cunningham (1961), the closed form of $F_E$ for a tilted plate, as
+  given in Howell's catalog (B-43).
+- R. A. Bannister, NASA TN D-2750 (1965), Figure 18 (R-01b).
+- D. G. Gilmore (ed.), *Spacecraft Thermal Control Handbook, Vol. I*.
+- D-015, D-016, D-017 and D-020 in `DECISIONS.md`.

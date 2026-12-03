@@ -1,7 +1,7 @@
 # 3. Transient: following temperatures in time
 
 [← 2. Steady state](02-steady-state.md) ·
-[1. Thermal networks](01-thermal-networks.md)
+[4. Orbit and attitude →](04-orbit-and-attitude.md)
 
 ## 3.1 Why transient analysis
 

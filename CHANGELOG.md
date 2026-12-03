@@ -15,6 +15,8 @@ change between minor versions; such changes are listed under **Changed**.
 - README: an orbital-loads example; a test runs every README example.
 - Package metadata: project URLs, keywords and classifiers; mypy also checks
   `examples/`.
+- Theory notes 4 (orbit, eclipse, attitude) and 5 (environmental loads and
+  the hot/cold workflow), with `experiments/orbit_notes.py` for their numbers.
 
 ### Changed
 
