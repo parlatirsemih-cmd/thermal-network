@@ -1,11 +1,13 @@
 # Decisions
 
-Format: decision, alternatives, rationale. Status: *accepted*, *proposed*
+Format: date, decision, alternatives, rationale. Status: *accepted*, *proposed*
 (waiting for the owner), *superseded*.
 
 ---
 
 ## D-001 Package layout and build backend — accepted
+
+Date: 2026-11-27.
 
 **Decision.** `src/` layout, `pyproject.toml` with the `hatchling` backend.
 
@@ -19,6 +21,8 @@ legacy options. Poetry adds a lock-file workflow we do not need yet.
 ---
 
 ## D-002 Network representation — accepted
+
+Date: 2026-11-27.
 
 **Decision.** Boundary nodes are ordinary nodes with infinite capacitance and
 a fixed temperature. Radiative links store a single exchange factor
@@ -41,6 +45,8 @@ forget the gray-body two-surface correction. Document examples.
 
 ## D-003 Unimplemented core tests are `xfail(strict=True)` — accepted
 
+Date: 2026-11-27.
+
 **Decision.** Analytic tests for the solver core are written before the core,
 marked `xfail(raises=NotImplementedError, strict=True)`.
 
@@ -57,6 +63,8 @@ the policy applies again to future core features.
 ---
 
 ## D-004 License — accepted
+
+Date: 2026-11-27.
 
 **Decision.** Apache-2.0.
 
@@ -80,6 +88,8 @@ No per-file license headers, to keep sources short.
 
 ## D-005 Core dependencies: NumPy and SciPy only — accepted
 
+Date: 2026-11-27.
+
 **Decision.** Runtime dependencies are `numpy` and `scipy`. Matplotlib and
 YAML support will be optional extras when they are needed.
 
@@ -89,6 +99,8 @@ stacks into headless CI or embedded use.
 ---
 
 ## D-006 Display math uses fenced `math` blocks — accepted
+
+Date: 2026-11-27.
 
 **Decision.** Display equations in Markdown are written as fenced code blocks
 with the `math` info string; inline math stays `$...$` without
@@ -106,6 +118,8 @@ MkDocs, configure `pymdownx.superfences` with a custom `math` fence
 
 ## D-007 Jacobian as a separate function — accepted
 
+Date: 2026-11-27.
+
 **Decision.** `jacobian(model, T)` in `solvers.py` returns the dense matrix
 J_ik = dF_i/dT_k for all nodes, in the same index order as `net_heat`.
 The solvers extract the diffusion-node block they need.
@@ -122,6 +136,8 @@ hundreds of nodes; switch to sparse when models grow.
 ---
 
 ## D-008 Steady-state convergence: step criterion in kelvin — accepted
+
+Date: 2026-11-27.
 
 **Decision.** `solve_steady` stops when the full (undamped) Newton step
 satisfies max|ΔT| < tol, with tol in kelvin (default 1e-9 K).
@@ -143,6 +159,8 @@ residual is still reported in error messages.
 ---
 
 ## D-009 Newton step control: per-node relative limit — accepted
+
+Date: 2026-11-27.
 
 **Decision.** Each component of the Newton step is limited separately: in one
 iteration a node's temperature stays within $[T/2, 2T]$ (`STEP_FACTOR = 2`,
@@ -190,6 +208,8 @@ Revisit with larger models in Phase 1.
 
 ## D-010 Singular networks are rejected before solving — accepted
 
+Date: 2026-11-27.
+
 **Decision.** Before iterating, `solve_steady` checks that every diffusion
 node is connected, through conductive or radiative links, to at least one
 boundary node, and raises `ValueError` naming the isolated nodes. Starting
@@ -209,6 +229,8 @@ temperatures away from 0 K.
 ---
 
 ## D-011 Transient solver: backward Euler with a per-step Newton — accepted
+
+Date: 2026-11-27.
 
 **Decision.**
 
@@ -272,6 +294,8 @@ time-varying loads.
 
 ## D-012 Validation without a physical experiment — accepted
 
+Date: 2026-11-27.
+
 **Decision.** Beyond the analytic cases, Phase 1 and 2 validation uses:
 
 1. analytic cases for time-varying loads (e.g. a single node under a
@@ -286,6 +310,11 @@ time-varying loads.
 
 The planned bench experiment (heated plate with 4–6 sensors) and the
 comparison with an earlier undergraduate FORTRAN model are dropped for now.
+
+**Status (2026-12-03).** The bench experiment is on hold, not cancelled: it
+will start when a hardware budget is available, and its data would then be
+added as a further reference. The FORTRAN comparison remains dropped (no data
+left).
 
 **Alternatives.** A physical bench test; a commercial finite-element code;
 the earlier FORTRAN model.
@@ -305,6 +334,8 @@ setup becomes available, add a physical experiment (E-01) and compare.
 ---
 
 ## D-013 Time-dependent loads: tables, step averages — accepted
+
+Date: 2026-12-01.
 
 **Decision.**
 
@@ -353,6 +384,8 @@ temperature.
 ---
 
 ## D-014 Orbit geometry: circular orbit, cylindrical shadow — accepted
+
+Date: 2026-12-01.
 
 **Decision.** `CircularOrbit` describes a circular orbit by its altitude and
 beta angle. The Earth's shadow is a cylinder of radius $R_E$ along the
@@ -409,6 +442,8 @@ refraction enlarge the effective shadow and can shift entry and exit by a
 few seconds; if needed, add an effective Earth radius as one parameter.
 
 ## D-015 External surfaces, local frame, direct solar and Earth IR loads — accepted
+
+Date: 2026-12-01.
 
 **Decision.**
 
@@ -479,6 +514,8 @@ atmosphere, no latitude dependence of the IR emission.
 
 ## D-016 Albedo: exact cap integral by default, simple model as an option — accepted
 
+Date: 2026-12-01.
+
 **Decision.** The albedo load is $Q_\text{alb} = \alpha\, a\, S A\, F_a$
 for a Lambertian Earth of uniform albedo $a$ (`Environment.albedo`, no
 default). `orbital_loads(..., albedo="exact")` is the default:
@@ -546,6 +583,8 @@ model. Check what the source assumes before combining its $a$ with the exact
 geometry. For the NASA data used in D-017 this is done there.
 
 ## D-017 Design environments: NASA/TM-2001-211221 with a 30 km source sphere — accepted
+
+Date: 2026-12-01.
 
 **Decision.** Hot and cold environments come from NASA/TM-2001-211221
 (Anderson, Justus, Batts 2001; public domain), module
@@ -624,6 +663,8 @@ W/m²; no SZA correction (Lambertian, as in many older analyses, which the TM
 calls less appropriate); a source sphere at $R_E$.
 
 ## D-018 Orbital runs use a time step of P/n — accepted
+
+Date: 2026-12-01.
 
 **Decision.** For orbital transients the time step is the orbit period
 divided by a whole number, $\Delta t = P/n$, and $t_\text{end}$ is a whole
