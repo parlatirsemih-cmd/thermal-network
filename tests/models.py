@@ -19,7 +19,7 @@ from analytic_solutions import (
 )
 from numpy.typing import NDArray
 
-from thermal_network import LoadTable, Model
+from thermal_network import SIGMA, LoadTable, Model
 
 T_SPACE = 3.0  # K, deep-space sink used by the radiative cases
 
@@ -446,6 +446,36 @@ def r01b_albedo_factor(theta_s: float, phi_c: float | None, altitude_km: float) 
     normal = np.array([np.sin(g) * np.cos(p), np.sin(g) * np.sin(p), -np.cos(g)])
     H = (EARTH_RADIUS + altitude_km * 1e3) / EARTH_RADIUS
     return float(albedo_view_factor(sun, normal, H)[0, 0])
+
+
+# --- V-14: grey-body exchange between concentric spheres --------------------
+
+# Inner sphere (heater) inside an outer sphere held at T_out. Closed form
+# (Incropera, two-surface enclosure; F_12 = 1):
+#   q = sigma A_1 (T_1^4 - T_2^4) / (1/eps_1 + (A_1/A_2)(1/eps_2 - 1))
+V14_R1, V14_R2 = 0.05, 0.10  # m
+V14_EPS1, V14_EPS2 = 0.8, 0.3
+V14_Q = 20.0  # W
+V14_T_OUT = 250.0  # K
+V14_TOL = 1e-6  # K
+
+
+def expected_v14() -> float:
+    """Inner sphere temperature [K]."""
+    A1, A2 = 4 * np.pi * V14_R1**2, 4 * np.pi * V14_R2**2
+    denom = 1 / V14_EPS1 + (A1 / A2) * (1 / V14_EPS2 - 1)
+    return float((V14_Q * denom / (SIGMA * A1) + V14_T_OUT**4) ** 0.25)
+
+
+def make_v14_model() -> Model:
+    from thermal_network import grey_body_R
+
+    A1, A2 = 4 * np.pi * V14_R1**2, 4 * np.pi * V14_R2**2
+    m = Model()
+    m.add_node("inner", capacitance=100.0, T0=300.0, q=V14_Q)
+    m.add_boundary("outer", T=V14_T_OUT)
+    m.add_radiative_link("inner", "outer", R=grey_body_R(V14_EPS1, A1, V14_EPS2, A2, 1.0))
+    return m
 
 
 # --- unit-test networks -----------------------------------------------------

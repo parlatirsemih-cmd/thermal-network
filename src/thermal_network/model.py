@@ -167,3 +167,33 @@ class Model:
         self.index(b)
         if a == b:
             raise ValueError(f"a link must join two different nodes, got {a!r} twice")
+
+
+def grey_body_R(
+    emissivity_a: float, area_a: float, emissivity_b: float, area_b: float, F_ab: float
+) -> float:
+    """Radiative exchange factor R [m^2] between two diffuse grey surfaces (D-020).
+
+    For a two-surface enclosure (or two surfaces whose exchange with others
+    can be neglected) the net heat is Q = sigma R (T_a^4 - T_b^4) with
+
+        1 / R = (1 - eps_a) / (eps_a A_a) + 1 / (A_a F_ab) + (1 - eps_b) / (eps_b A_b).
+
+    ``eps_a * A_a * F_ab`` alone assumes surface b is black and overestimates
+    the exchange (by 20 % for two large parallel plates with eps = 0.8).
+    """
+    values = {"emissivity_a": emissivity_a, "emissivity_b": emissivity_b}
+    for name, eps in values.items():
+        if not (math.isfinite(eps) and 0.0 < eps <= 1.0):
+            raise ValueError(f"{name} must be in (0, 1], got {eps!r}")
+    for name, value in {"area_a": area_a, "area_b": area_b, "F_ab": F_ab}.items():
+        if not (math.isfinite(value) and value > 0.0):
+            raise ValueError(f"{name} must be finite and > 0, got {value!r}")
+    if F_ab > 1.0:
+        raise ValueError(f"F_ab must be <= 1, got {F_ab!r}")
+    resistance = (
+        (1.0 - emissivity_a) / (emissivity_a * area_a)
+        + 1.0 / (area_a * F_ab)
+        + (1.0 - emissivity_b) / (emissivity_b * area_b)
+    )
+    return 1.0 / resistance

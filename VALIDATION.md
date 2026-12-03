@@ -40,6 +40,7 @@ error). The V-11 tolerance is the trapezoid error of a cosine sampled every
 | V-11 | Orbit-average direct solar load on zenith, ram and wake plates, 400 km, β = 0 and 30° | Load table: sampling, eclipse jumps, incidence kinks (D-015) | cos β/π (zenith); cos β (1 + cos a)/(2π) (ram, wake; a = eclipse half-angle) | 2e-4 (relative) | zenith 1/pi = 0.3183, ram 0.2130 at beta = 0 | 9.5e-05 (relative, worst of 6 cases) | pass |
 | V-12 | Albedo factor F_a on the product grid (128 × 256), 400 and 800 km, θ_ss = 0–100°, 4 surface orientations, Sun azimuth 0 and 180° | Exact albedo of a Lambertian, uniform-albedo Earth (D-016) | Same cap integral on a 1200 × 2400 grid | 2.5e-5 | F_a = 0.8819 (nadir, Sun at zenith, 400 km) | 7.1e-06 (absolute, worst of 64 cases) | pass |
 | V-13 | Orbit-average albedo correction for the solar zenith angle, β = 0–90° | SZA correction polynomial of NASA/TM-2001-211221 (D-017) | Table 4.2.1-1 of the TM (two decimals); cos θ_ss-weighted average over the sunlit half orbit | 0.005 | ⟨c⟩ = 0.0422 (beta = 0), 0.1165 (60), 0.3139 (90) | 0.0048 (absolute, worst of 10 rows) | pass |
+| V-14 | Heated sphere inside a sphere held at 250 K, ε = 0.8 and 0.3, steady | Grey-body exchange factor between two surfaces (D-020) | Closed form of the two-surface enclosure (Incropera), concentric spheres | 1e-6 K | T = 395.588914 K (expected 395.588914 K) | 0.0e+00 K | pass |
 
 Pre-check of the expected backward-Euler error for V-04 from
 $\frac{\Delta t}{2e\tau}\Delta T$: 0.018 K, well inside the 0.05 K tolerance.

@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-13, R-01a and R-01b. "Error" is
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-14, R-01a and R-01b. "Error" is
 the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -74,6 +74,7 @@ from models import (  # noqa: E402
     expected_v06,
     expected_v08,
     expected_v11,
+    expected_v14,
     make_mixed_model,
     make_v01_model,
     make_v02_model,
@@ -83,6 +84,7 @@ from models import (  # noqa: E402
     make_v07_model,
     make_v08_loads,
     make_v08_model,
+    make_v14_model,
     orbit_average_sza_correction,
     r01a_box_heating,
     r01b_albedo_factor,
@@ -268,6 +270,14 @@ def v13() -> Result:
     return obtained, worst, f"{worst:.4f} (absolute, worst of {len(V13_TABLE)} rows)"
 
 
+def v14() -> Result:
+    m = make_v14_model()
+    T = float(solve_steady(m)[m.index("inner")])
+    expected = expected_v14()
+    error = abs(T - expected)
+    return f"T = {T:.6f} K (expected {expected:.6f} K)", error, f"{error:.1e} K"
+
+
 def r01a() -> Result:
     worst, worst_beta, closed_worst = 0.0, 0.0, 0.0
     for beta, (closed, tss) in R01A_TABLE.items():
@@ -358,6 +368,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-11": v11,
     "V-12": v12,
     "V-13": v13,
+    "V-14": v14,
     "R-01a": r01a,
     "R-01b": r01b,
 }

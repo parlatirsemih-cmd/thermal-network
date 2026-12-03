@@ -10,7 +10,7 @@ from thermal_network.environment import (
     orbital_loads,
 )
 from thermal_network.loads import LoadTable
-from thermal_network.model import Conductor, Model, Node, RadiativeLink
+from thermal_network.model import Conductor, Model, Node, RadiativeLink, grey_body_R
 from thermal_network.orbit import CircularOrbit
 from thermal_network.solvers import SIGMA, jacobian, net_heat, solve_steady, solve_transient
 
@@ -29,6 +29,7 @@ __all__ = [
     "averaging_time",
     "design_environments",
     "earth_view_factor",
+    "grey_body_R",
     "jacobian",
     "net_heat",
     "orbital_loads",
