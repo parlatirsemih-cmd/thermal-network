@@ -383,6 +383,65 @@ def r01a_box_heating(beta_deg: float, albedo: str = "exact") -> float:
     return float(table.mean(0.0, orbit.period)[0])
 
 
+# --- R-01b: Bannister, NASA TN D-2750, Figure 18 ----------------------------
+
+# T. C. Bannister, "Radiation Geometry Factor Between the Earth and a
+# Satellite", NASA TN D-2750, 1965, Figure 18: albedo factor of one side of a
+# flat plate tilted gamma = 30 deg from nadir, versus altitude. Solid curves:
+# numerical integration (Convair, Ballinger and Christensen 1961); dashed:
+# F_E and F_E cos 60 deg. theta_s is the Sun angle from the local zenith (our
+# theta_ss), phi_c the azimuth of the plate tilt from the Sun's azimuth
+# (0 = tilted towards the Sun). Read from a 300 dpi scan of the page,
+# calibrated on the grid lines and corrected for a 0.4 deg skew
+# (experiments/bannister_fig18.py prints the raw readings).
+# Rows: (theta_s [deg], phi_c [deg], altitude [km], value). phi_c is None for
+# theta_s = 0 (all phi_c give the same curve).
+R01B_GAMMA = 30.0  # deg
+R01B_SOLID: tuple[tuple[float, float | None, float, float], ...] = (
+    (0.0, None, 728, 0.698), (0.0, None, 1242, 0.599), (0.0, None, 1770, 0.521),
+    (0.0, None, 2285, 0.455), (0.0, None, 2814, 0.398), (0.0, None, 3329, 0.351),
+    (0.0, None, 3510, 0.338),
+    (60.0, 0.0, 723, 0.367), (60.0, 0.0, 1238, 0.323), (60.0, 0.0, 1767, 0.285),
+    (60.0, 0.0, 2282, 0.250), (60.0, 0.0, 2811, 0.217), (60.0, 0.0, 3326, 0.186),
+    (60.0, 0.0, 3507, 0.176),
+    (60.0, 90.0, 722, 0.344), (60.0, 90.0, 1237, 0.296), (60.0, 90.0, 1766, 0.258),
+    (60.0, 90.0, 2281, 0.227), (60.0, 90.0, 2811, 0.200), (60.0, 90.0, 3326, 0.175),
+    (60.0, 90.0, 3507, 0.167),
+    (60.0, 180.0, 722, 0.327), (60.0, 180.0, 1237, 0.275), (60.0, 180.0, 1766, 0.236),
+    (60.0, 180.0, 2281, 0.204), (60.0, 180.0, 2810, 0.179), (60.0, 180.0, 3326, 0.157),
+    (60.0, 180.0, 3507, 0.149),
+    (90.0, 0.0, 1233, 0.052), (90.0, 0.0, 1763, 0.058), (90.0, 0.0, 2279, 0.057),
+    (90.0, 0.0, 2808, 0.055), (90.0, 0.0, 3324, 0.049), (90.0, 0.0, 3505, 0.048),
+    (90.0, 90.0, 1233, 0.036), (90.0, 90.0, 1763, 0.042), (90.0, 90.0, 2278, 0.041),
+    (90.0, 90.0, 2808, 0.040), (90.0, 90.0, 3324, 0.038), (90.0, 90.0, 3505, 0.038),
+    (90.0, 180.0, 1233, 0.022), (90.0, 180.0, 1762, 0.028), (90.0, 180.0, 2278, 0.029),
+    (90.0, 180.0, 2808, 0.029), (90.0, 180.0, 3324, 0.026), (90.0, 180.0, 3505, 0.026),
+)  # fmt: skip
+# Dashed "F for IR" readings: the exact value is known (closed form, V-10), so
+# their deviation measures the plotting and reading error of the figure.
+R01B_DASHED_IR: tuple[tuple[float, float], ...] = (
+    (1242, 0.614),
+    (1771, 0.539),
+    (2285, 0.478),
+    (3329, 0.386),
+    (3510, 0.373),
+)
+R01B_TOL = 0.015  # absolute; the dashed F_E curve reads up to 0.013 off the closed form
+
+
+def r01b_albedo_factor(theta_s: float, phi_c: float | None, altitude_km: float) -> float:
+    """Exact albedo factor of one side of Bannister's tilted plate."""
+    from thermal_network import albedo_view_factor
+    from thermal_network.orbit import EARTH_RADIUS
+
+    g, t = np.radians(R01B_GAMMA), np.radians(theta_s)
+    p = np.radians(phi_c or 0.0)
+    sun = np.array([np.sin(t), 0.0, np.cos(t)])
+    normal = np.array([np.sin(g) * np.cos(p), np.sin(g) * np.sin(p), -np.cos(g)])
+    H = (EARTH_RADIUS + altitude_km * 1e3) / EARTH_RADIUS
+    return float(albedo_view_factor(sun, normal, H)[0, 0])
+
+
 # --- unit-test networks -----------------------------------------------------
 
 

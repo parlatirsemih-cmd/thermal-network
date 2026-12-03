@@ -51,7 +51,7 @@ No physical experiment is planned at present; see DECISIONS.md D-012.
 | ID | Case | Feature tested | Expected | Tolerance | Obtained | Error | Status |
 |---|---|---|---|---|---|---|---|
 | R-01a | Orbit-average absorbed heat of a 1 ft unit box (α = ε = 1 on all faces), nadir pointing, 220 nmi, β = 0–90° (8 values) | Direct solar, Earth IR, exact albedo and cylindrical shadow together (D-014 to D-016), against an independent tool | TSS Monte Carlo ("detailed solution"), Rickman (NASA JSC), TFAWS paper, Table 1 | 1 % (relative; TSS uses 10 000 rays per surface and component) | 608.0 Btu/hr at beta = 90 (TSS 607.4); simple model vs Rickman's closed form within 0.09 Btu/hr at all 8 beta | 0.22 % (worst of 8 beta, at beta = 70) | pass |
-| R-01b | Albedo factor on single tilted plates | Exact albedo, face by face (azimuth effect, D-016) | Bannister, NASA TN D-2750, figures for γ = 30° | – | – | – | planned |
+| R-01b | Albedo factor of one side of a flat plate tilted 30° from nadir, θ_s = 0, 60, 90°, φ_c = 0, 90, 180°, 720–3510 km | Exact albedo face by face: azimuth effect and sunlit ground beyond the terminator (D-016) | Integrated curves (Convair) in Bannister, NASA TN D-2750, Figure 18, read from the page scan | 0.015 (absolute; the figure's dashed F_E curve, known in closed form, reads up to 0.013 off) | 46 readings; azimuth spread at theta_s = 60, 1766 km: 0.049 (figure 0.049); reading error of the known F_E curve 0.013 | 0.010 (absolute, worst of 46 readings) | pass |
 | R-02 | Conduction and radiation in a small box or plate | – | Open-source finite-element code (candidate: Elmer FEM) | – | – | – | planned |
 
 R-01a notes. Rickman's fluxes are 443.7 Btu/(hr ft²) solar, albedo 0.3 and
@@ -67,6 +67,25 @@ shadow is least accurate (D-014). A box with identical faces tests the totals
 only: the azimuth errors of the simple model on single faces largely cancel
 in the sum, which R-01b is meant to test. The per-β table behind these numbers is printed
 by `experiments/rickman_r01.py`.
+
+R-01b notes. Figure 18 of TN D-2750 has linear axes and both the integrated
+curves (solid) and the cos θ_s approximation (dashed) for a plate tilted
+γ = 30° from nadir; θ_s is the Sun angle from the local zenith and φ_c the
+azimuth of the tilt from the Sun's azimuth (0 = tilted towards the Sun), as
+in our local frame. The values were read from a 300 dpi scan
+(`experiments/bannister_fig18.py` prints the raw readings; the PDF is public,
+NTRS 19650019693). The tolerance comes from the figure itself: its dashed
+F_E curve has a closed form (V-10) and reads up to 0.013 too high, so
+plotting and reading together are good to about 0.01. The source's Earth
+radius is not stated; WGS 84 is used. What this case adds to R-01a: at
+θ_s = 60° the three azimuths differ by about 0.05 (0.049 at 1766 km in the
+figure and in our model), and at θ_s = 90° the plate still gets 0.02–0.06
+from ground beyond the terminator; the simple model gives the same value for
+all azimuths and zero at θ_s = 90°. Bannister estimates the error of the
+cos θ_s approximation as "less than ±5 % of F_max" without defining F_max; if
+it is F at θ_s = 0 for the same plate and altitude, his own figure exceeds it
+above about 1000 km (at 1763 km: 0.058 at θ_s = 90°, φ_c = 0, against
+F = 0.521, i.e. 11 %).
 
 ## Synthetic test data
 

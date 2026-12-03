@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-13 and R-01a. "Error" is
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-13, R-01a and R-01b. "Error" is
 the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -36,6 +36,9 @@ sys.path.insert(0, str(ROOT / "tests"))
 from cap_integral import cap_integral, cap_integrals, tilted_normal  # noqa: E402
 from models import (  # noqa: E402
     R01A_TABLE,
+    R01B_DASHED_IR,
+    R01B_GAMMA,
+    R01B_SOLID,
     V04_DT,
     V04_T_END,
     V04B_DTS,
@@ -82,6 +85,7 @@ from models import (  # noqa: E402
     make_v08_model,
     orbit_average_sza_correction,
     r01a_box_heating,
+    r01b_albedo_factor,
     v08_error_bound,
     v12_sun,
 )
@@ -279,6 +283,28 @@ def r01a() -> Result:
     return obtained, worst, f"{worst:.2f} % (worst of 8 beta, at beta = {worst_beta:.0f})"
 
 
+def r01b() -> Result:
+    diffs = [r01b_albedo_factor(t, p, h) - v for t, p, h, v in R01B_SOLID]
+    worst = max(abs(d) for d in diffs)
+    reading = max(
+        abs(
+            v
+            - float(
+                earth_view_factor(np.radians(R01B_GAMMA), (EARTH_RADIUS + h * 1e3) / EARTH_RADIUS)[
+                    0
+                ]
+            )
+        )
+        for h, v in R01B_DASHED_IR
+    )
+    spread = r01b_albedo_factor(60.0, 0.0, 1766) - r01b_albedo_factor(60.0, 180.0, 1766)
+    obtained = (
+        f"{len(diffs)} readings; azimuth spread at theta_s = 60, 1766 km: {spread:.3f} "
+        f"(figure 0.049); reading error of the known F_E curve {reading:.3f}"
+    )
+    return obtained, worst, f"{worst:.3f} (absolute, worst of {len(diffs)} readings)"
+
+
 def _errors(m: Model, T: NDArray[np.float64], expected: NDArray[np.float64]) -> tuple[float, float]:
     """Largest absolute error [K] and largest error relative to the expected
     rise above the boundary [%], over the diffusion nodes."""
@@ -333,6 +359,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-12": v12,
     "V-13": v13,
     "R-01a": r01a,
+    "R-01b": r01b,
 }
 
 
