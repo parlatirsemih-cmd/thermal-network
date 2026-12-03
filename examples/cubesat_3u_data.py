@@ -13,7 +13,12 @@ Sources:
 - NIST: NIST Cryogenic Materials Property Database, "6061-T6 Aluminum"
   (trc.nist.gov/cryogenics/materials), log-polynomial fits valid 4-300 K;
   curve-fit error 0.5 % (conductivity) and 5 % (specific heat). Evaluated at
-  293.15 K and used as constants.
+  293.15 K and used as constants. The specific-heat fit gives 943 J/(kg K)
+  at 293 K, 5 % above pure aluminium in the NIST-JANAF tables (Al-002,
+  crystal: 24.209 J/(mol K) at 298.15 K, i.e. 897 J/(kg K) with
+  26.98 g/mol); the alloy may differ slightly. This is within the fit's
+  stated error, but capacitances and time constants come out about 5 % high
+  (D-020).
 """
 
 from __future__ import annotations

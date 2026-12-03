@@ -286,11 +286,18 @@ def time_constants(
 
 
 def betas(quick: bool) -> list[float]:
+    """Beta grid: 15 deg steps up to the largest reachable beta, plus the
+    whole degree 1-2 deg below the critical beta, where the eclipse collapses
+    (chapter 4): 69 deg at 400 km, 1.2 deg below 70.2 deg."""
+    near_critical = math.floor(CircularOrbit(value("altitude"), 0.0).beta_critical_deg) - 1.0
     if quick:
-        return [0.0, 69.0]
-    b_max = math.floor(value("inclination") + value("obliquity"))  # 75 deg
-    grid = [float(b) for b in range(-75, 76, 15) if abs(b) <= b_max]
-    return sorted(grid + [-69.0, 69.0])  # just below the critical beta (70.2 deg at 400 km)
+        return [0.0, near_critical]  # 69 deg at 400 km
+    i = value("inclination")
+    i_folded = min(i, 180.0 - i)  # retrograde orbits fold back onto prograde ones
+    b_max = math.floor(min(90.0, i_folded + value("obliquity")))  # 75 deg for 51.6 deg
+    grid = [float(b) for b in range(-90, 91, 15) if abs(b) <= b_max]
+    extra = [b for b in (-near_critical, near_critical) if abs(b) <= b_max]
+    return sorted(set(grid + extra))
 
 
 def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:

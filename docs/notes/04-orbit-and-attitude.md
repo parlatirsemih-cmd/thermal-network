@@ -56,12 +56,39 @@ the Earth's oblateness), over weeks to months. For an orbit of inclination
 $i$ it stays within
 
 ```math
-|\beta| \le i + 23.44°.
+|\beta| \le \min\left(90°,\ i' + 23.44°\right),
+\qquad i' = \min(i,\ 180° - i),
 ```
 
-For the ISS-like inclination of 51.6° this gives |β| ≤ 75.0°. Thermal
-analyses therefore sweep β over its whole range rather than picking one
-value: the hot case of one surface and the cold case of another usually
+where $i'$ folds retrograde orbits ($i$ > 90°) back onto prograde ones. For
+the ISS-like inclination of 51.6° this gives |β| ≤ 75.0°.
+
+A sun-synchronous orbit ($i \approx 97.4°$, $i'$ = 82.6°) can in principle
+reach any β. Its plane follows the *mean* Sun, so the local time of the
+ascending node (LTAN) sets the β band; but the Sun's declination still swings
+by ±23.44° over the year, and how much of that reaches β depends on the LTAN:
+
+| LTAN | β over a year | Swing |
+|---|---|---|
+| 12:00 (noon–midnight) | −4.6° … +4.6° | 9° |
+| 10:30 or 13:30 | ±16.2° … ±26.0° | 10° |
+| 06:00 or 18:00 (dawn–dusk) | ±59.2° … ±88.6° | 29° |
+
+*Table 4.2. β of a sun-synchronous orbit over a year, i = 97.4°, the
+sun-synchronous inclination at about 500 km (Earth's orbit taken as
+circular, plane following the mean Sun).*
+
+Noon–midnight and mid-morning orbits keep β within about ±5° of their mean.
+A dawn–dusk orbit swings by about 30°. Its smallest |β| (59.2° at 500 km)
+is below the critical β of section 4.4, so it has an **eclipse season** for
+part of the year, which matters for its cold case. The sun-synchronous
+inclination grows with altitude (from the $J_2$ precession of the orbit
+plane: 97.0° at 400 km, 98.6° at 800 km), the smallest |β| falls with it and
+the critical β falls faster; the eclipse season disappears only above about
+1390 km, so it is there at all the usual altitudes.
+
+Thermal analyses therefore sweep β over its whole range rather than picking
+one value: the hot case of one surface and the cold case of another usually
 occur at different β (chapter 5 and `examples/cubesat_3u.py`).
 
 ## 4.3 Coordinate frames
@@ -96,8 +123,9 @@ In the local frame the Sun is at
 ```
 
 Its $z$ component is the cosine of the **sub-satellite solar zenith angle**
-$\theta_{ss}$, the angle of the Sun above the horizon at the point directly
-below the spacecraft:
+$\theta_{ss}$: the angle between the local vertical and the Sun, seen from
+the point directly below the spacecraft. The Sun's elevation above the
+horizon there is $90° - \theta_{ss}$.
 
 ```math
 \cos\theta_{ss} = \hat r\cdot\hat s = \cos\beta\cos u .
@@ -105,9 +133,10 @@ below the spacecraft:
 
 $\theta_{ss}$ < 90° means the spacecraft is above the day side. Note that the
 $y$ component, $\sin\beta$, is constant: a surface facing the orbit normal
-sees the Sun at the same angle all orbit long. At high positive β the $+y$
-face is in the Sun for the whole orbit and the $-y$ face never sees it, which
-makes the shaded orbit-normal face a natural place for a radiator.
+sees the Sun at the same angle whenever the spacecraft is out of eclipse. At
+positive β the $+y$ face is lit for the whole sunlit part of the orbit and the
+$-y$ face never sees the Sun, which makes the shaded orbit-normal face a
+natural place for a radiator.
 
 ## 4.4 Eclipse
 
@@ -122,7 +151,7 @@ r^2\left(1 - (\hat r\cdot\hat s)^2\right) < R_E^2 .
 ```
 
 With $\hat r\cdot\hat s = \cos\beta\cos u$ this happens for
-$|u - \pi| < u_e$, with the **eclipse half-angle**
+$|u - \pi| \lt u_e$, with the **eclipse half-angle**
 
 ```math
 \cos u_e = \frac{\sqrt{1 - (R_E/r)^2}}{\cos\beta},
@@ -151,7 +180,7 @@ which is also the angular radius of the Earth seen from the orbit (70.2° at
 | 70° | 4.3 min | 4.6 % |
 | 71° | none | 0 |
 
-*Table 4.2. Eclipse duration at 400 km.*
+*Table 4.3. Eclipse duration at 400 km.*
 
 The eclipse shrinks slowly at first and then collapses within a few degrees of
 $\beta^\ast$. This is why the example model adds β = ±69° to its 15° grid:
@@ -246,7 +275,7 @@ $\max|T(t+P) - T(t)|$.
    β = −60°?
 4. For a sun-pointing spacecraft, why are there no kink rows in the direct
    solar load, while a nadir-pointing one needs them?
-5. Using table 4.2, sketch the eclipse duration against β and explain why
+5. Using table 4.3, sketch the eclipse duration against β and explain why
    most of the change happens in the last ten degrees.
 
 ## References

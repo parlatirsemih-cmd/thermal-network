@@ -55,13 +55,19 @@ T = \left(\frac{\alpha}{\varepsilon}\,\frac{S}{\sigma}\right)^{1/4}.
 
 | Coating | α | ε | α/ε | T |
 |---|---|---|---|---|
-| Solar cell (TRW) | 0.86 | 0.82 | 1.05 | 398 K (125 °C) |
-| Black anodize | 0.73 | 0.86 | 0.85 | 378 K (105 °C) |
-| Clear anodize | 0.43 | 0.67 | 0.64 | 352 K (79 °C) |
+| TRW solar cell | 0.86 | 0.82 | 1.05 | 398 K (125 °C) |
+| Black anodize with sealer, 1.5 mils | 0.73 | 0.86 | 0.85 | 378 K (105 °C) |
+| Clear anodize, Type 2 Class 1 | 0.43 | 0.67 | 0.64 | 352 K (79 °C) |
 
 *Table 5.1. Sun-facing plate, back insulated, S = 1360.8 W/m². Optical
-values: Kauder, NASA/TP-2005-212792, Tables 4.4 and 4.7 (normal
-emittance).*
+values: Kauder, NASA/TP-2005-212792, Table 4.7 (solar cell) and Table 4.4
+(anodize), normal emittance.*
+
+Coatings with the same name can have very different values: Kauder's table
+lists many black and many clear anodize entries, depending on the alloy, the
+process and the thickness. Without a measured value for your own part, the
+row you pick from the source decides the result, so always quote the full
+row name.
 
 The temperature depends only on the ratio α/ε, to the power ¼: halving α/ε
 lowers the temperature by 16 %. Choosing coatings is the first and cheapest
@@ -90,21 +96,21 @@ to a sphere. With $\gamma$ the angle between the normal and the direction to
 the Earth's centre, $H = r/R_s$ the distance to the centre in sphere radii,
 and $\varphi = \arcsin(1/H)$ the angular radius of the sphere:
 
-- **whole cap in front of the surface** ($\gamma \le \pi/2 - \varphi$):
+**Whole cap in front of the surface**, $\gamma \le \pi/2 - \varphi$:
 
-  ```math
-  F_E = \frac{\cos\gamma}{H^2};
-  ```
+```math
+F_E = \frac{\cos\gamma}{H^2}.
+```
 
-- **cap partly behind the surface** ($\pi/2 - \varphi < \gamma < \pi/2 + \varphi$),
-  with $x = \sqrt{H^2-1}$ and $y = -x\cot\gamma$:
+**Cap partly behind the surface**, $\pi/2 - \varphi \lt \gamma \lt \pi/2 + \varphi$,
+with $x = \sqrt{H^2-1}$ and $y = -x\cot\gamma$:
 
-  ```math
-  F_E = \frac{\cos\gamma\,\arccos y - x\sin\gamma\sqrt{1-y^2}}{\pi H^2}
-      + \frac{1}{\pi}\arctan\frac{\sin\gamma\sqrt{1-y^2}}{x};
-  ```
+```math
+F_E = \frac{\cos\gamma\,\arccos y - x\sin\gamma\sqrt{1-y^2}}{\pi H^2}
+    + \frac{1}{\pi}\arctan\frac{\sin\gamma\sqrt{1-y^2}}{x}.
+```
 
-- **Earth entirely behind the surface**: $F_E = 0$.
+**Earth entirely behind the surface**: $F_E = 0$.
 
 This is the closed form for an arbitrarily tilted element (Howell's catalog,
 B-43; Cunningham 1961), checked against a numerical integral over the
@@ -140,9 +146,14 @@ between $\hat P$ and the same line. The load is $\alpha\,a\,S A F_a$.
 F_a \approx F_E(\gamma)\,\max(0, \cos\theta_{ss}),
 ```
 
-the Earth view factor times the solar zenith angle *below the spacecraft*
-(chapter 4). It is exact for a nadir face with the Sun overhead, but it
-ignores two things:
+the Earth view factor times the cosine of the solar zenith angle *below the
+spacecraft* (chapter 4). Even for a nadir face with the Sun overhead it is
+not exact: ground points near the edge of the visible cap see the Sun at a
+slant and reflect less than the point below, which the simple model ignores.
+It overestimates there by 0.4 % at 400 km, 1.6 % at 1000 km and 7.5 % at
+3500 km (spherical Earth of radius $R_E$, as in R-01b); in the R-01b figure
+the grey line lies above the θ_s = 0 readings at high altitude. Beyond that,
+it ignores two things:
 
 1. **the terminator**: beyond $\theta_{ss}$ = 90° the spacecraft still sees a
    sunlit strip of the Earth, so the true $F_a$ is not zero there;
@@ -166,9 +177,10 @@ and for comparison with older data.
 
 **Validation.** R-01a compares the orbit-average loads of a cube with NASA's
 TSS Monte Carlo results (within 0.22 %); R-01b compares the albedo factor of
-a tilted plate, for three Sun angles and three azimuths, with the numerical
-integration in NASA TN D-2750, Figure 18 (within 0.010; the figure is in the
-README). See `VALIDATION.md`.
+a tilted plate, for three Sun angles and three azimuths, with Convair's
+numerical integration (Ballinger and Christensen 1961) as reproduced in NASA
+TN D-2750, Figure 18 (within 0.010; the figure is in the README). See
+`VALIDATION.md`.
 
 **No albedo in eclipse.** No switch is needed: from inside the shadow no
 sunlit part of the Earth is visible, so the integral is zero by geometry
@@ -182,15 +194,18 @@ emitted from a sphere of radius $R_E$ + 30 km
 (`Environment.source_altitude`, no default; D-017). The shadow is still a
 cylinder of radius $R_E$ (chapter 4). The source sphere is a little larger
 than the Earth, so the spacecraft sees it under a slightly larger angle
-(71.0° instead of 70.2° at 400 km), and albedo fades out slightly *before*
-eclipse entry.
+(71.0° instead of 70.2° at 400 km) but its horizon is closer: the visible cap
+reaches less far around the sphere. The last sunlit part of the cap therefore
+drops out of view slightly *before* eclipse entry, and albedo fades out
+there.
 
 ## 5.6 Hot and cold design environments
 
 Albedo and OLR are not constants. Over a clear ocean the albedo is low;
 over a hot, clear desert the OLR is high; over thick clouds the albedo is
-high and the OLR low, because cloud tops are cold. A short pass over an extreme region heats or cools thin parts
-of the spacecraft; massive parts only feel the average over a longer time.
+high and the OLR low, because cloud tops are cold. A short pass over an
+extreme region heats or cools thin parts of the spacecraft; massive parts
+only feel the average over a longer time.
 
 NASA/TM-2001-211221 (Anderson, Justus, Batts 2001) turned years of ERBE
 satellite data into design values (`design_environments`, D-017):
@@ -235,8 +250,14 @@ Further details (D-017):
   time not longer than τ. The STEM tool recommends the next longer one; ours
   is the more conservative choice.
 - **Constant extremes.** The chosen pair is held for the whole orbit. The TM
-  itself applies short extremes only as pulses (around orbit noon for hot
-  cases), so our envelope is harsher than the TM's method.
+  itself applies short extremes only as pulses, centred on orbit noon in hot
+  cases and on orbit midnight in cold cases, over a one-orbit base
+  environment, so our envelope is harsher than the TM's method.
+- **Sun-synchronous orbits** ($i'$ = 82.6°) fall in the high band. For
+  sun-synchronous orbits that stay in daylight (dawn–dusk orbits outside
+  their eclipse season) the TM notes that the 6 h and 24 h
+  maximum-OLR values of that band include dark-side data and may be about
+  15 W/m² too low (footnote of Table 4.2.3-3; `DAYLIGHT_SSO_NOTE`).
 
 ## 5.7 A hot/cold analysis, step by step
 
@@ -248,7 +269,10 @@ illustrative; the workflow is the point.
    conduction through plates and joints; internal radiation with the
    two-surface grey-body exchange factor of chapter 1 (`grey_body_R`). The
    simpler $\varepsilon A F$ assumes the second surface is black and gives
-   20 % too much exchange for two parallel plates with ε = 0.8.
+   20 % too much exchange for two parallel plates with ε = 0.8. The
+   two-surface formula is itself an approximation inside a box of several
+   surfaces: in the empty 3U box (ε = 0.86) it gives 10–12 % more exchange
+   than the full radiosity solution (D-020).
 2. **Time constants.** For each node the local $\tau_i = C_i/|J_{ii}|$
    (chapter 3) picks its averaging time. The slowest *mode* of
    $\mathbf C^{-1}\mathbf J$ says how many orbits the run needs before it
@@ -271,6 +295,15 @@ illustrative; the workflow is the point.
    β (±69° to ±75°: little or no eclipse) and all cold ones at β = 0° (the
    longest eclipse).
 
+The example links the inner faces only to the stack, not to each other.
+Adding approximate face-to-face links changes the envelope by at most
+2.9 K, in both directions: leaving them out overestimates the hot maxima of
+the ±y and +z faces (conservative), but underestimates the hot maxima of the
+end faces, the stack and the battery by up to 0.6 K and some cold minima by
+up to 0.3 K (non-conservative). See D-020 and
+`experiments/cubesat_face_radiation.py`; proper interior view factors come
+with Phase 2.
+
 The 390 runs take one to two minutes; one orbit takes a few hundredths of a
 second.
 
@@ -283,12 +316,15 @@ second.
 | SZA correction at the sub-satellite point | faces near nadir | orbit-normal faces at high β: about ±5 % on the albedo load (D-017) |
 | Constant extreme environment | conservative envelope | realistic transients: use pulses as in TM §5.3 |
 | No self-shadowing, no reflections between the spacecraft's own surfaces | convex bodies like a plain CubeSat | deployed panels, antennas, cavities: need ray tracing |
+| Two-surface exchange factors for internal radiation | two surfaces that mostly see each other | enclosures of many surfaces: 10–12 % too much exchange in the empty 3U box; use a radiosity network (D-020) |
 
 ## 5.9 Exercises
 
 1. Using table 5.1, which coating would you put on a radiator, and why is
    the Sun-facing temperature the wrong measure for that choice? (Hint: a
-   radiator ideally sees no Sun at all.)
+   radiator ideally sees no Sun at all. Then look up the other clear and
+   black anodize rows in Kauder's Table 4.4: how much does ε vary under the
+   same name?)
 2. Compute $F_E$ for a nadir face at 400 km by hand from $\cos\gamma/H^2$,
    with $R_s = R_E$ and with $R_s = R_E$ + 30 km (answers: 0.885 and 0.894).
    Why does the albedo fade out slightly before eclipse entry with the 30 km
@@ -315,6 +351,8 @@ second.
   catalog of configuration factors (B-43).
 - F. G. Cunningham (1961), the closed form of $F_E$ for a tilted plate, as
   given in Howell's catalog (B-43).
-- R. A. Bannister, NASA TN D-2750 (1965), Figure 18 (R-01b).
+- T. C. Bannister, *Radiation Geometry Factor Between the Earth and a
+  Satellite*, NASA TN D-2750 (1965), Figure 18, which reproduces the Convair
+  integration of Ballinger and Christensen (1961) (R-01b).
 - D. G. Gilmore (ed.), *Spacecraft Thermal Control Handbook, Vol. I*.
 - D-015, D-016, D-017 and D-020 in `DECISIONS.md`.

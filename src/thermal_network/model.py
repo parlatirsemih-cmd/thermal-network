@@ -181,6 +181,12 @@ def grey_body_R(
 
     ``eps_a * A_a * F_ab`` alone assumes surface b is black and overestimates
     the exchange (by 20 % for two large parallel plates with eps = 0.8).
+
+    In an enclosure of more than two surfaces this is an approximation: it
+    treats the pair as if it formed an enclosure on its own, while the other
+    surfaces absorb and re-reflect part of the radiation. In an empty box of
+    0.10 x 0.10 x 0.34 m with eps = 0.86 it gives 10-12 % more than the full
+    radiosity solution (D-020); use a radiosity network there.
     """
     values = {"emissivity_a": emissivity_a, "emissivity_b": emissivity_b}
     for name, eps in values.items():

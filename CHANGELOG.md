@@ -17,6 +17,22 @@ change between minor versions; such changes are listed under **Changed**.
   `examples/`.
 - Theory notes 4 (orbit, eclipse, attitude) and 5 (environmental loads and
   the hot/cold workflow), with `experiments/orbit_notes.py` for their numbers.
+- `experiments/cubesat_face_radiation.py`: size of the face-to-face internal
+  radiation left out of the CubeSat example, and the two-surface formula
+  against the radiosity solution of the empty box (D-020).
+
+### Fixed
+
+- Notes: the sub-satellite solar zenith angle is measured from the vertical;
+  the β range holds for retrograde orbits too, |β| ≤ min(90°, i' + 23.44°)
+  with i' = min(i, 180° − i); the simple albedo model is not exact even at
+  nadir with the Sun overhead; R-01b's integration is Convair's; author of
+  NASA TN D-2750 is T. C. Bannister; a sun-synchronous orbit's β swings by
+  about 30° over the year for dawn–dusk orbits (eclipse season), not "a
+  little"; an orbit-normal face is lit only outside eclipse.
+- `grey_body_R` and D-020 state that the two-surface formula is approximate
+  in enclosures of more than two surfaces (10–12 % high in the empty 3U box).
+- Display math inside lists and math with `<` or `>` now render on GitHub.
 
 ### Changed
 

@@ -466,10 +466,10 @@ Date: 2026-12-01.
   the zenith at $t = 0$ (orbit noon).
 - Loads, with $S$ the solar flux and $q_\text{IR}$ the Earth IR flux:
 
-  ```math
-  Q_\text{sun} = \alpha S A \max(0, \hat n \cdot \hat s)\,[\text{sunlit}], \qquad
-  Q_\text{IR} = \varepsilon\, q_\text{IR} A\, F_E(\gamma, H)
-  ```
+```math
+Q_\text{sun} = \alpha S A \max(0, \hat n \cdot \hat s)\,[\text{sunlit}], \qquad
+Q_\text{IR} = \varepsilon\, q_\text{IR} A\, F_E(\gamma, H)
+```
 
   $F_E$ is the view factor from a small flat surface to a sphere, with
   $\gamma$ the angle between the normal and the direction to the Earth's
@@ -574,7 +574,7 @@ between $\hat r$ and $\hat s$ exceeds $90° + \arccos(R_E/r)$. The edge of the
 visible cap of the source sphere (radius $R_s \ge R_E$, D-017) is at
 $90° + \arccos(R_s/r)$, no later, so no sunlit part of it is visible and
 $F_a = 0$ by geometry (tested). With $R_s = R_E$ the albedo vanishes exactly
-at eclipse entry for β = 0; with $R_s > R_E$ it vanishes slightly before.
+at eclipse entry for β = 0; with $R_s \gt R_E$ it vanishes slightly before.
 
 **Caution for environment data.** A published albedo value may
 have been derived together with a specific model, e.g. a correction for the
@@ -617,7 +617,7 @@ Date: 2026-12-01.
   and Earth–satellite vectors (TM §3.4.2), our $\theta_{ss}$. The fit used
   data with SZA ≤ 65°; the polynomial is clipped at 90° because beyond it
   grows quickly (0.47 at 100°, 0.69 at 110°). $c(90°) = 0.314$, so
-  `Environment` rejects $a_0 + c(90°) > 1$; all tabulated values pass.
+  `Environment` rejects $a_0 + c(90°) \gt 1$; all tabulated values pass.
 - **Direct solar flux** 1360.8 W/m² (Kopp and Lean 2011) scaled by the TM's
   ratios 1414/1367 (hot) and 1322/1367 (cold): 1407.6 and 1316.0 W/m². The
   ratios come from the Earth–Sun distance, ±1.7 %, which changes the flux by
@@ -706,8 +706,8 @@ Date: 2026-12-01.
 **Decision.** For orbital transients the time step is the orbit period
 divided by a whole number, $\Delta t = P/n$, and $t_\text{end}$ is a whole
 number of periods. `solve_transient` needs $t_\text{end} = k\,\Delta t$
-(D-011); with this choice no solver change is needed (checked: $\Delta t =
-P/180$, $t_\text{end} = 3P$ ends exactly at $3P$).
+(D-011); with this choice no solver change is needed (checked:
+$\Delta t = P/180$, $t_\text{end} = 3P$ ends exactly at $3P$).
 
 **Rationale.** Every orbit is sampled at the same phases, so the periodicity
 of a run can be checked directly as $|T(t + P) - T(t)|$ at the time steps.
@@ -750,8 +750,8 @@ $\hat n_L(t) = L(t)^\mathsf{T}\hat n$, with $L(t)$ the local axes. Then:
   constant (zero in eclipse) and no kink rows arise;
 - Earth IR $F_E(\gamma(t))$ with $\cos\gamma = -n_{L,z}$, from the closed form
   per row. Measured at 400 km, the chord error between 30 s rows is largest at
-  the peak ($\gamma = 0$, where $F_E$ is a cosine): $(\omega\Delta t)^2/8 =
-  1.43\times10^{-4}$ of the peak; near the edge where $F_E$ goes to zero it is
+  the peak ($\gamma = 0$, where $F_E$ is a cosine):
+  $(\omega\Delta t)^2/8 = 1.43\times10^{-4}$ of the peak; near the edge where $F_E$ goes to zero it is
   $6.5\times10^{-5}$, so no extra rows are needed (tested);
 - exact albedo: the visible cap depends only on the position, so it stays
   fixed in the local frame for any attitude. Only the surface factor
@@ -847,3 +847,42 @@ Crank–Nicolson for a smaller step error (not needed at 0.11 K).
 can be checked, and every choice that makes the envelope harsher than a
 careful design analysis is stated. The limits and many inputs are
 illustrative, so the margins it prints are not a design result.
+
+**Amendment (2026-12-03), after the owner's review.**
+
+- *Face-to-face internal radiation is missing.* The inner side of each face
+  is linked only to the stack, although the rest of its inner view (55 % for
+  a long face with the example's view factor to the stack) goes to the other
+  faces. `experiments/cubesat_face_radiation.py` adds
+  those links (empty-box view factors from Incropera, Table 13.2, scaled to
+  each face's share not seen by the stack, reciprocity restored by averaging,
+  grey-body exchange) and reruns the envelope. Linearised at 280 K the added
+  links are 0.023–0.029 W/K per long-face pair, against 0.31 W/K of edge
+  conduction. The envelope changes by at most 2.9 K: the hot maximum of the
+  ±y faces drops by 2.9 K and of +z by 1.5 K (leaving the links out is
+  conservative there), while the hot maxima of the end faces, stack and
+  battery rise by 0.3–0.6 K (leaving them out is slightly non-conservative
+  there), and the cold minima move by at most 0.3 K in either direction.
+- *Limits of that estimate (owner's review).* (a) The two-surface formula of
+  `grey_body_R` is itself approximate in an enclosure of seven surfaces: in
+  the empty box (ε = 0.86) it gives 10–12 % more exchange than the full
+  radiosity (Gebhart) solution — opposite long faces 102.6 vs 91.5 cm²,
+  adjacent long faces 81.8 vs 74.3 cm², long to end face 23.2 vs 20.6 cm² —
+  so the 2.9 K above is roughly 0.3 K too large. The same approximation is
+  in the example's existing face–stack links. (b) The example's interior view
+  factors are not a closed set: by reciprocity the stack sends only 72 % of
+  its view to the faces ($\sum_f A_f F_{f,s} = 0.0672$ m² against
+  $A_s = 0.0928$ m²), where a closed box needs nearly 100 % (minus the share
+  to the battery). Both are covered by the *illustrative* mark, but stated
+  here.
+- *Decision (owner, 2026-12-03):* face-to-face links are not added now.
+  Adding them would stack two approximations (scaled, inconsistent view
+  factors and a two-surface formula outside its range). In Phase 2 a closed,
+  consistent set of interior view factors from Monte Carlo will be solved
+  with a radiosity network (Incropera §13.3; Gebhart).
+- *Specific heat of 6061-T6.* The NIST fit gives 943 J/(kg K) at 293 K;
+  pure aluminium in the NIST-JANAF tables (Al-002, crystal) has
+  24.209 J/(mol K) at 298.15 K, i.e. 897 J/(kg K) (the alloy may differ
+  slightly). The difference, +5 %, is at the edge of the fit's
+  stated 5 % error, so capacitances and time constants in the example are
+  about 5 % high. Noted in `examples/cubesat_3u_data.py`; values unchanged.

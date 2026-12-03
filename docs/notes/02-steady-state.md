@@ -214,9 +214,9 @@ Validation case V-03 deliberately starts from 50 K and 1000 K to test this.
 
 An iterative solver needs a stopping rule. Common choices:
 
-- **Step size**: $\max_i |\Delta T_i| < \varepsilon_T$ (e.g. $10^{-6}$ K).
+- **Step size**: $\max_i |\Delta T_i| \lt \varepsilon_T$ (e.g. $10^{-6}$ K).
   Easy to interpret.
-- **Residual**: $\max_i |F_i| < \varepsilon_Q$ in watts. Tells you how far each
+- **Residual**: $\max_i |F_i| \lt \varepsilon_Q$ in watts. Tells you how far each
   node is from energy balance.
 - **Global energy balance**: total heat into the boundaries equals total heat
   generated. Engineering reports often state this as a percentage error; it

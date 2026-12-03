@@ -32,8 +32,8 @@ Goals:
 ![Albedo factor of a tilted plate: exact model against NASA TN D-2750, Figure 18](docs/images/r01b_bannister.png)
 
 Albedo factor of one side of a plate tilted 30° from nadir, for three Sun
-angles and three azimuths: our exact model (lines) against the numerical
-integration in NASA TN D-2750, Figure 18 (markers), within 0.010 at all 46
+angles and three azimuths: our exact model (lines) against Convair's numerical
+integration as reproduced in NASA TN D-2750, Figure 18 (markers), within 0.010 at all 46
 readings; the simple cos θ_s model (grey) misses the azimuth effect and the
 sunlit ground beyond the terminator. All cases: [`VALIDATION.md`](VALIDATION.md).
 
