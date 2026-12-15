@@ -103,6 +103,10 @@ Figure 18: our exact model as lines and the 46 readings as markers lie on top
 of each other for all three Sun angles and all three azimuths, while the grey
 simple-model lines run above the readings at θ_s = 0° at high altitude, cannot
 separate the three azimuths at θ_s = 60°, and are zero at θ_s = 90°.
+`python experiments/r01b_plot.py FILE.png --social` draws the same data and
+model as a 1080 × 1350 px figure for phone screens (not kept in the
+repository): large type, the three Sun angles labelled on the lines, and the
+worst of the 46 differences (0.010) in the title.
 
 ## Synthetic test data
 
