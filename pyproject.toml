@@ -41,6 +41,9 @@ dev = [
 plot = [
     "matplotlib>=3.8",
 ]
+docs = [
+    "zensical==0.1.6",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/thermal_network"]

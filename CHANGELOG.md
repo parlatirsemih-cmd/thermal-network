@@ -20,6 +20,10 @@ change between minor versions; such changes are listed under **Changed**.
 - `experiments/cubesat_face_radiation.py`: size of the face-to-face internal
   radiation left out of the CubeSat example, and the two-surface formula
   against the radiosity solution of the empty box (D-020).
+- Notes website (https://parlatirsemih-cmd.github.io/thermal-network/):
+  Zensical with MathJax, built in strict mode on every push and pull request
+  and published from `main` (`mkdocs.yml`, `.github/workflows/docs.yml`,
+  `docs` extra; D-021).
 - `experiments/r01b_plot.py --social`: the R-01b figure laid out for phone
   screens (1080 × 1350 px).
 

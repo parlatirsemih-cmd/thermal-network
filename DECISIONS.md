@@ -886,3 +886,46 @@ illustrative, so the margins it prints are not a design result.
   slightly). The difference, +5 %, is at the edge of the fit's
   stated 5 % error, so capacitances and time constants in the example are
   about 5 % high. Noted in `examples/cubesat_3u_data.py`; values unchanged.
+
+---
+
+## D-021 Notes site: Zensical with MathJax, published to GitHub Pages — accepted
+
+Date: 2026-12-15.
+
+**Decision.** The theory notes in `docs/notes/` are also published as a
+website at https://parlatirsemih-cmd.github.io/thermal-network/: the five
+notes and a short home page (`docs/index.md`). Code, `VALIDATION.md` and
+`DECISIONS.md` stay on GitHub; the home page links to them. The site is built
+by Zensical (pinned, `docs` extra) from `mkdocs.yml` and published by
+`.github/workflows/docs.yml`, which builds on every push and pull request in
+strict mode (warnings, such as a broken link, fail the build) and deploys from
+`main`. Math is typeset by MathJax 3 (pinned version). The notes stay one
+source: the same Markdown renders on GitHub and on the site, with GitHub's
+math syntax (`$...$` inline, ```` ```math ```` and ```` ```mermaid ````
+fences) mapped by `pymdownx.arithmatex` and `pymdownx.superfences`. The theme
+uses system fonts, so a visit makes no request to Google Fonts.
+
+**Alternatives.**
+
+- *MkDocs 1.6 with Material for MkDocs 9.* Mature, and the same
+  `mkdocs.yml` builds with it (checked: all five notes, no warnings). But
+  Material for MkDocs is in maintenance mode (critical fixes only; its team
+  now develops Zensical), and MkDocs 1.x would have to be pinned below 2.0,
+  whose pre-release drops the plugin system and the YAML configuration.
+- *Notes on GitHub only.* No extra tooling, but visitors reach the notes
+  only by browsing the repository, and GitHub's math renderer blocks some
+  macros (`\operatorname` had to be replaced in note 04).
+- *KaTeX instead of MathJax.* Faster, but covers a subset of LaTeX; GitHub
+  renders math with MathJax, so MathJax accepts everything that already
+  renders there.
+- *VALIDATION.md and DECISIONS.md on the site too.* They live at the
+  repository root, outside `docs/`; including them needs copies or an extra
+  plugin. The home page links to them on GitHub instead.
+
+**Rationale.** Zensical is maintained, MIT-licensed, and reads the existing
+`mkdocs.yml`, so the choice is cheap to reverse: the same file builds with
+MkDocs 1.6 and Material 9. It is young (0.1.6), hence the exact pin. Checked
+locally on the built site with MathJax 3.2.2: 778 formulas typeset across the
+five notes, none left as raw text, no MathJax errors; the mermaid diagram of
+note 1 is drawn.

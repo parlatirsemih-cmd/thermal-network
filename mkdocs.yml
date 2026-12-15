@@ -1,0 +1,46 @@
+# Site of the theory notes, built with Zensical (D-021). The same file also
+# builds with MkDocs 1.6 and Material for MkDocs 9.
+site_name: thermal-network
+site_description: Theory notes of thermal-network, an open-source nodal thermal solver for small satellites
+site_url: https://parlatirsemih-cmd.github.io/thermal-network/
+repo_url: https://github.com/parlatirsemih-cmd/thermal-network
+repo_name: thermal-network
+copyright: Apache-2.0
+docs_dir: docs
+
+theme:
+  name: material
+  font: false  # system fonts: no requests to Google Fonts
+
+markdown_extensions:
+  - tables
+  - toc:
+      permalink: true
+  # $...$ inline math, as on GitHub
+  - pymdownx.arithmatex:
+      generic: true
+  # ```math and ```mermaid fences, as on GitHub
+  - pymdownx.superfences:
+      custom_fences:
+        - name: math
+          class: arithmatex
+          format: !!python/object/apply:pymdownx.arithmatex.arithmatex_fenced_format
+            kwds:
+              mode: generic
+              tag: pre
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js
+
+nav:
+  - Home: index.md
+  - Theory notes:
+      - notes/01-thermal-networks.md
+      - notes/02-steady-state.md
+      - notes/03-transient.md
+      - notes/04-orbit-and-attitude.md
+      - notes/05-environmental-loads.md

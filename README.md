@@ -40,7 +40,9 @@ sunlit ground beyond the terminator. All cases: [`VALIDATION.md`](VALIDATION.md)
 ## Learn the theory
 
 Five chapters, from a single node to a full hot/cold analysis of a CubeSat,
-with exercises. They assume first-year calculus and physics; their numbers
+with exercises: on the website,
+**https://parlatirsemih-cmd.github.io/thermal-network/**, and here in
+`docs/notes/`. They assume first-year calculus and physics; their numbers
 are reproduced by the tests or by scripts in `experiments/`.
 
 1. [Thermal networks: the idea](docs/notes/01-thermal-networks.md): how a
@@ -116,6 +118,9 @@ pip install -e ".[dev]"        # add ",plot" for the plots (matplotlib)
 ruff check . && ruff format --check . && mypy && pytest
 ```
 
+The notes site: `pip install -e ".[docs]"`, then `zensical serve` for a local
+preview or `zensical build --strict` (output in `site/`).
+
 Units are SI everywhere; temperatures are kelvin internally.
 
 ## Repository layout
@@ -125,6 +130,7 @@ src/thermal_network/   package
 tests/                 pytest suite, incl. analytic validation cases
 examples/              runnable example models (3U CubeSat: examples/cubesat_3u.py)
 docs/notes/            theory notes: networks, steady state, transient, orbit, environmental loads
+docs/index.md          home page of the notes site (mkdocs.yml, D-021)
 docs/images/           figures used in README and VALIDATION.md
 scripts/               maintenance scripts (fills VALIDATION.md)
 experiments/           scripts that reproduce numbers in DECISIONS.md and VALIDATION.md
