@@ -1073,7 +1073,10 @@ but grey surfaces exchange through reflections even then (R > 0), and the
 link would join a node to itself. Such pairs are now left out, which is
 exact because they share one temperature, and all surfaces on the same two
 nodes are summed into one link. Tests: five closed boxes, two plates on one
-node against the full radiosity solution.
+node against the full radiosity solution. The owner, reading the fix, found that
+the open-part link used an unsorted key, so a surface on the space node gave
+two links between the same nodes when the names sorted the other way; the
+key is now sorted on both paths, with a test for both name orders.
 
 ---
 

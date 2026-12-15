@@ -124,6 +124,6 @@ def add_enclosure(
                 key = (nodes[i], nodes[j]) if nodes[i] < nodes[j] else (nodes[j], nodes[i])
                 pairs[key] = pairs.get(key, 0.0) + float(R[i, j])
         if space is not None and R_space[i] > 0.0 and nodes[i] != space:
-            key = (nodes[i], space)
+            key = (nodes[i], space) if nodes[i] < space else (space, nodes[i])
             pairs[key] = pairs.get(key, 0.0) + float(R_space[i])
     return [model.add_radiative_link(a, b, R_ab) for (a, b), R_ab in pairs.items()]

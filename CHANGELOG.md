@@ -45,7 +45,8 @@ change between minor versions; such changes are listed under **Changed**.
 - `add_enclosure`: closed enclosures whose view-factor rows sum to one only
   up to rounding no longer ask for a space node; surfaces on the same node
   are allowed, their mutual exchange is left out (exact) and links between
-  the same two nodes are summed (D-024 amendment).
+  the same two nodes are summed (D-024 amendment), also when a surface sits
+  on the space node.
 - VALIDATION.md: the V-17 result text contained `|`, which split its table
   cell, and `scripts/update_validation.py` added a cell on every run; the
   script now refuses rows that are not eight cells. V-16c now has a face

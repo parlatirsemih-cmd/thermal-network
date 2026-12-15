@@ -177,3 +177,23 @@ def test_surfaces_on_one_node() -> None:
     q = radiosity_net_heat(A, eps, F, np.array([350.0, 350.0, 280.0]), 3.0)
     Q = net_heat(m, T)  # heat into each node
     assert Q[m.index("plates")] == pytest.approx(-(q[0] + q[1]), rel=1e-12)
+
+
+def test_surface_on_the_space_node() -> None:
+    """A surface may sit on the space node itself. Its pair link and the
+    open-part link of the other surface join the same two nodes and must
+    become one link, whatever the alphabetical order of the names."""
+    A = np.array([1.0, 1.0])
+    F = np.array([[0.0, 0.4], [0.4, 0.0]])
+    eps = np.array([0.8, 0.6])
+    for plate, space in (("zz", "aaa"), ("aaa", "zz")):
+        m = Model()
+        m.add_node(plate, capacitance=1.0, T0=350.0)
+        m.add_boundary(space, T=3.0)
+        links = add_enclosure(m, [plate, space], A, eps, F, space=space)
+        assert len(links) == 1
+        R, R_space = radiosity_R(A, eps, F)
+        T = m.initial_temperatures()
+        Q = net_heat(m, T)
+        expected = SIGMA * (R[0, 1] + R_space[0]) * (3.0**4 - 350.0**4)
+        assert Q[m.index(plate)] == pytest.approx(expected, rel=1e-12)
