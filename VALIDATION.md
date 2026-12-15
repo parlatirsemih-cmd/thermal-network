@@ -19,7 +19,8 @@ For V-04b, "Obtained" lists the observed orders of accuracy from successive
 halvings of the time step, and "Error" is their largest deviation from 1.
 V-09 compares eclipse fractions, so its error is a fraction of an orbit. V-10,
 V-12 and V-15 compare view and albedo factors (absolute error), V-11
-orbit-average loads and V-16 exchange factors and net heats (relative error). The V-11 tolerance is the trapezoid
+orbit-average loads and V-16 exchange factors and net heats (relative error).
+V-17 gives the error of Monte Carlo estimates in units of their standard error. The V-11 tolerance is the trapezoid
 error of a cosine sampled every 30 s, $(\omega \Delta t)^2/12 \approx 1\times10^{-4}$, with a factor of two.
 
 ## Analytic cases
@@ -43,6 +44,14 @@ error of a cosine sampled every 30 s, $(\omega \Delta t)^2/12 \approx 1\times10^
 | V-14 | Heated sphere inside a sphere held at 250 K, ε = 0.8 and 0.3, steady | Grey-body exchange factor between two surfaces (D-020) | Closed form of the two-surface enclosure (Incropera), concentric spheres | 1e-6 K | T = 395.588914 K (expected 395.588914 K) | 0.0e+00 K | pass |
 | V-15 | View factors between rectangles: aligned parallel (5 shapes, sides 0.05–6.7 times the gap) and perpendicular with a common edge (7 shapes, sides 0.2–5 times the common edge); 6 × 6 matrices of 4 closed boxes | Closed forms of Incropera Table 13.2 / Howell's catalog, made stable for distant plates (D-023) | Lambert's contour formula from each point of the emitting rectangle, integrated by 64 × 64 Gauss–Legendre (tests/view_factor_reference.py); box rows sum to 1 and A_i F_ij = A_j F_ji | 1e-7 (absolute) | cube: 0.199825 (opposite), 0.200044 (adjacent); 4 boxes: rows sum to 1 within 7e-16, reciprocity within 4e-17 | 2.3e-08 (absolute, worst of 12 pairs and 4 boxes) | pass |
 | V-16 | Radiosity exchange factors of grey, diffuse enclosures: (a) concentric spheres, the outer one seeing itself; (b) two plates in a box whose four walls reradiate (ε = 0); (c) the 3U box with one end open to space, ε from 0.05 to 1, at fixed temperatures | Radiosity network as radiative links, openings to space (D-024) | (a) two-surface closed form (Incropera); (b) Incropera's three-surface network with a reradiating surface; (c) the radiosity equations solved directly at the given temperatures | 1e-12 (relative) | R = 171.3596 cm² (spheres), 0.044599 m² (plates); open box: largest net heat 3.826 W | 1.2e-15 (relative; a 2e-16, b 2e-16, c 1e-15) | pass |
+| V-17 | Monte Carlo view factors: two aligned parallel 1 m squares 1 m apart, two perpendicular rectangles with a common edge (0.34 × 0.1 m and 0.34 × 0.1 m), the closed 3U box (0.1 × 0.1 × 0.34 m); 200 000 rays per surface, fixed seed | Ray tracing from uniformly sampled points in cosine-weighted directions, nearest front-side hit (D-025) | Closed forms of V-15; each element compared in units of its binomial standard error sqrt(F (1 − F) / N) | 4 (standard errors) | worst |F_mc - F| = 2.1e-03 at N = 200,000 rays per surface | 2.8 standard errors (worst; parallel squares 0.4, perpendicular rectangles 0.8, 3U box 2.8) | pass | 2.8 standard errors (worst; parallel squares 0.4, perpendicular rectangles 0.8, 3U box 2.8) | pass | 2.8 standard errors (worst; parallel squares 0.4, perpendicular rectangles 0.8, 3U box 2.8) | pass |
+
+V-17 convergence (`python experiments/mc_view_factors.py`): for the 3U box
+with N = 10³ … 10⁶ rays per face and ten seeds each, the RMS error over the 30
+off-diagonal elements is 0.88–1.11 times the binomial prediction
+$\sqrt{F(1-F)/N}$, and log(RMS) falls with log(N) at a slope of −0.508
+(expected −1/2): 1.2·10⁻² at 10³ rays, 4.0·10⁻⁴ at 10⁶. The raw estimates do
+not satisfy reciprocity exactly; they are corrected before use (D-025).
 
 Pre-check of the expected backward-Euler error for V-04 from
 $\frac{\Delta t}{2e\tau}\Delta T$: 0.018 K, well inside the 0.05 K tolerance.

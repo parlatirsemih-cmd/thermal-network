@@ -20,6 +20,7 @@ from analytic_solutions import (
 from numpy.typing import NDArray
 
 from thermal_network import SIGMA, LoadTable, Model
+from thermal_network.view_factors import Rectangle
 
 T_SPACE = 3.0  # K, deep-space sink used by the radiative cases
 
@@ -574,6 +575,59 @@ def radiosity_net_heat(
     M = np.eye(len(A)) - (1.0 - eps)[:, None] * F
     J = np.linalg.solve(M, eps * Eb + (1.0 - eps) * f_space * Eb_space)
     return np.asarray(A * (J - F @ J - f_space * Eb_space), dtype=np.float64)
+
+
+# --- V-17: Monte Carlo view factors -----------------------------------------
+
+# Ray-traced F against the closed forms of V-15: two aligned parallel
+# squares, two perpendicular rectangles with a common edge, and the closed
+# 3U box. Each element is compared in units of its binomial standard error
+# sqrt(F (1 - F) / N); with 34 compared elements a 4-sigma limit is crossed by
+# chance with probability about 0.2 %, and the seed is fixed.
+V17_N = 200_000  # rays per surface
+V17_SEED = 2026
+V17_TOL = 4.0  # in standard errors
+V17_PARALLEL = (1.0, 1.0, 1.0)  # a, b, gap [m]
+V17_PERPENDICULAR = (0.34, 0.1, 0.1)  # common edge, own side, other side [m]
+V17_BOX = (0.1, 0.1, 0.34)  # m
+
+
+def v17_cases() -> list[tuple[str, list[Rectangle], NDArray[np.float64]]]:
+    """(name, surfaces, exact F) of the three V-17 scenes."""
+    from thermal_network.view_factors import (
+        box_rectangles,
+        box_view_factors,
+        parallel_rectangles,
+        perpendicular_rectangles,
+    )
+
+    a, b, c = V17_PARALLEL
+    bottom = Rectangle((0.0, 0.0, 0.0), (a, 0.0, 0.0), (0.0, b, 0.0))  # normal +z
+    top = Rectangle((0.0, 0.0, c), (0.0, b, 0.0), (a, 0.0, 0.0))  # normal -z
+    f = parallel_rectangles(a, b, c)
+    parallel = np.array([[0.0, f], [f, 0.0]])
+
+    common, own, other = V17_PERPENDICULAR
+    floor = Rectangle((0.0, 0.0, 0.0), (common, 0.0, 0.0), (0.0, own, 0.0))  # z = 0, +z
+    wall = Rectangle((0.0, 0.0, 0.0), (0.0, 0.0, other), (common, 0.0, 0.0))  # y = 0, +y
+    perp = np.array(
+        [
+            [0.0, perpendicular_rectangles(common, own, other)],
+            [perpendicular_rectangles(common, other, own), 0.0],
+        ]
+    )
+    return [
+        ("parallel squares", [bottom, top], parallel),
+        ("perpendicular rectangles", [floor, wall], perp),
+        ("3U box", box_rectangles(*V17_BOX), box_view_factors(*V17_BOX)),
+    ]
+
+
+def worst_z(F_mc: NDArray[np.float64], F: NDArray[np.float64], n: int) -> float:
+    """Largest |F_mc - F| in standard errors, over the elements with F > 0."""
+    mask = F > 0.0
+    sigma = np.sqrt(F[mask] * (1.0 - F[mask]) / n)
+    return float((np.abs(F_mc[mask] - F[mask]) / sigma).max())
 
 
 # --- unit-test networks -----------------------------------------------------

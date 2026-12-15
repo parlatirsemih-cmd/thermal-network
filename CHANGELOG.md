@@ -24,6 +24,9 @@ change between minor versions; such changes are listed under **Changed**.
   Zensical with MathJax, built in strict mode on every push and pull request
   and published from `main` (`mkdocs.yml`, `.github/workflows/docs.yml`,
   `docs` extra; D-021).
+- `monte_carlo_view_factors`, `Rectangle` and `box_rectangles`: view factors
+  of one-sided flat rectangles by ray tracing, with shadowing and openings
+  (V-17, D-025); `experiments/mc_view_factors.py` for the convergence study.
 - `radiosity_R` and `add_enclosure`: exact exchange factors of an enclosure
   of grey, diffuse surfaces, with openings to space, as radiative links
   (V-16, D-024).

@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-16, R-01a and R-01b. "Error" is
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-17, R-01a and R-01b. "Error" is
 the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -12,7 +12,7 @@ brackets a relative error:
 V-04b reports the observed orders of accuracy; its error is max |p - 1|.
 V-09 compares eclipse fractions (dimensionless), V-10, V-12 and V-15 view and
 albedo factors (absolute), V-11 orbit-average loads and V-16 exchange factors
-and net heats (relative).
+and net heats (relative); V-17 gives Monte Carlo errors in standard errors.
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
@@ -75,6 +75,8 @@ from models import (  # noqa: E402
     V15_PERPENDICULAR,
     V16C_T,
     V16C_T_SPACE,
+    V17_N,
+    V17_SEED,
     backward_euler_v08,
     box_areas,
     expected_mixed,
@@ -105,6 +107,8 @@ from models import (  # noqa: E402
     v12_sun,
     v16b_inputs,
     v16c_inputs,
+    v17_cases,
+    worst_z,
 )
 from view_factor_reference import parallel_reference, perpendicular_reference  # noqa: E402
 
@@ -127,6 +131,7 @@ from thermal_network import (  # noqa: E402
     solve_transient,
 )
 from thermal_network.orbit import EARTH_RADIUS  # noqa: E402
+from thermal_network.view_factors import monte_carlo_view_factors  # noqa: E402
 
 VALIDATION = ROOT / "VALIDATION.md"
 
@@ -349,6 +354,18 @@ def v16() -> Result:
     return obtained, error, f"{error:.1e} (relative; a {err_a:.0e}, b {err_b:.0e}, c {err_c:.0e})"
 
 
+def v17() -> Result:
+    worst, worst_abs, parts = 0.0, 0.0, []
+    for name, surfaces, F in v17_cases():
+        F_mc = monte_carlo_view_factors(surfaces, V17_N, seed=V17_SEED)
+        z = worst_z(F_mc, F, V17_N)
+        worst = max(worst, z)
+        worst_abs = max(worst_abs, float(np.abs(F_mc - F).max()))
+        parts.append(f"{name} {z:.1f}")
+    obtained = f"worst |F_mc - F| = {worst_abs:.1e} at N = {V17_N:,} rays per surface"
+    return obtained, worst, f"{worst:.1f} standard errors (worst; " + ", ".join(parts) + ")"
+
+
 def r01a() -> Result:
     worst, worst_beta, closed_worst = 0.0, 0.0, 0.0
     for beta, (closed, tss) in R01A_TABLE.items():
@@ -442,6 +459,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-14": v14,
     "V-15": v15,
     "V-16": v16,
+    "V-17": v17,
     "R-01a": r01a,
     "R-01b": r01b,
 }

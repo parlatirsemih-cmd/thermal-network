@@ -8,12 +8,15 @@ surface j directly:
 Any set obeys reciprocity, A_i F_ij = A_j F_ji, and inside a closed
 enclosure each row sums to one. The formulas are those of Incropera (Table
 13.2) and Howell's catalog of configuration factors; V-15 checks them against
-an independent integration.
+an independent integration. ``monte_carlo_view_factors`` estimates F for any
+set of flat rectangles, with shadowing, by ray tracing (V-17).
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
+from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
@@ -79,4 +82,123 @@ def box_view_factors(lx: float, ly: float, lz: float) -> NDArray[np.float64]:
             # length along the other face's normal axis.
             third = next(k for k in "xyz" if k not in (ai, aj))
             F[i, j] = perpendicular_rectangles(size[third], size[aj], size[ai])
+    return F
+
+
+# --- Monte Carlo ray tracing --------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Rectangle:
+    """Flat parallelogram origin + s u + t v, s and t in [0, 1] (a rectangle
+    when u is at right angles to v). One-sided: it emits from, and stops
+    rays on, its front side only, the side of the normal u x v; from behind
+    it is transparent. Model a thin plate as two rectangles back to back.
+    Coordinates in m."""
+
+    origin: tuple[float, float, float]
+    u: tuple[float, float, float]
+    v: tuple[float, float, float]
+
+    def __post_init__(self) -> None:
+        values = np.array([self.origin, self.u, self.v], dtype=np.float64)
+        if values.shape != (3, 3) or not np.all(np.isfinite(values)):
+            raise ValueError("origin, u and v must be three finite 3-vectors")
+        if self.area <= 0.0:
+            raise ValueError("u and v must span a non-zero area")
+
+    @property
+    def area(self) -> float:
+        """Area [m^2]."""
+        return float(np.linalg.norm(np.cross(self.u, self.v)))
+
+    @property
+    def normal(self) -> NDArray[np.float64]:
+        """Unit normal of the front side, along u x v."""
+        c = np.cross(self.u, self.v)
+        return np.asarray(c / np.linalg.norm(c), dtype=np.float64)
+
+
+def box_rectangles(lx: float, ly: float, lz: float) -> list[Rectangle]:
+    """Inner faces of the box [0, lx] x [0, ly] x [0, lz], normals pointing
+    inwards, in the order of ``BOX_FACES``."""
+    _check_lengths(lx=lx, ly=ly, lz=lz)
+    X, Y, Z = (lx, 0.0, 0.0), (0.0, ly, 0.0), (0.0, 0.0, lz)
+    zero = (0.0, 0.0, 0.0)
+    # (origin, u, v) with u x v pointing into the box
+    return [
+        Rectangle(X, Z, Y),  # +x at x = lx, normal -x
+        Rectangle(zero, Y, Z),  # -x at x = 0, normal +x
+        Rectangle(Y, X, Z),  # +y at y = ly, normal -y
+        Rectangle(zero, Z, X),  # -y at y = 0, normal +y
+        Rectangle(Z, Y, X),  # +z at z = lz, normal -z
+        Rectangle(zero, X, Y),  # -z at z = 0, normal +z
+    ]
+
+
+def monte_carlo_view_factors(
+    surfaces: Sequence[Rectangle], n_rays: int, seed: int = 0, chunk: int = 200_000
+) -> NDArray[np.float64]:
+    """View factors by Monte Carlo ray tracing (D-025).
+
+    From each surface, ``n_rays`` rays start at uniformly random points and
+    leave in cosine-weighted (diffuse) directions; F_ij is the fraction whose
+    nearest front-side hit is surface j. Surfaces in the way shadow each
+    other. Rays that hit nothing leave to space, so a row sums to less than
+    one for an open scene. Flat surfaces do not see themselves (F_ii = 0).
+
+    The estimate is binomial: its standard error is sqrt(F (1 - F) / n_rays).
+    It does not satisfy A_i F_ij = A_j F_ji exactly. The same ``seed`` gives
+    the same result.
+    """
+    if n_rays < 1 or chunk < 1:
+        raise ValueError("n_rays and chunk must be >= 1")
+    n = len(surfaces)
+    origins = np.array([s.origin for s in surfaces], dtype=np.float64)
+    us = np.array([s.u for s in surfaces], dtype=np.float64)
+    vs = np.array([s.v for s in surfaces], dtype=np.float64)
+    normals = np.array([s.normal for s in surfaces])
+    # Dual vectors: for a point q in the plane of j, (q - o_j) . du_j = s
+    # and (q - o_j) . dv_j = t.
+    scale = np.einsum("kj,kj->k", np.cross(us, vs), normals)
+    du = np.cross(vs, normals) / scale[:, None]
+    dv = np.cross(normals, us) / scale[:, None]
+    size = float(np.abs(np.concatenate([origins, us, vs])).max())
+    t_min = 1e-9 * size  # a ray must travel further than this to hit
+
+    rng = np.random.default_rng(seed)
+    F = np.zeros((n, n))
+    for i in range(n):
+        u_hat = us[i] / np.linalg.norm(us[i])
+        w_hat = np.cross(normals[i], u_hat)
+        counts = np.zeros(n + 1, dtype=np.int64)  # last bin: escaped
+        done = 0
+        while done < n_rays:
+            m = min(chunk, n_rays - done)
+            s, t, xi1, xi2 = rng.random((4, m))
+            p = origins[i] + s[:, None] * us[i] + t[:, None] * vs[i]
+            sin_th, cos_th, phi = np.sqrt(xi1), np.sqrt(1.0 - xi1), 2.0 * np.pi * xi2
+            d = (
+                (sin_th * np.cos(phi))[:, None] * u_hat
+                + (sin_th * np.sin(phi))[:, None] * w_hat
+                + cos_th[:, None] * normals[i]
+            )
+            nearest = np.full(m, np.inf)
+            hit = np.full(m, n)
+            for j in range(n):
+                if j == i:
+                    continue
+                denom = d @ normals[j]
+                front = denom < 0.0
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    dist = ((origins[j] - p) @ normals[j]) / denom
+                q = p + dist[:, None] * d - origins[j]
+                a, b = q @ du[j], q @ dv[j]
+                ok = front & (dist > t_min) & (dist < nearest)
+                ok &= (a >= 0.0) & (a <= 1.0) & (b >= 0.0) & (b <= 1.0)
+                nearest[ok] = dist[ok]
+                hit[ok] = j
+            counts += np.bincount(hit, minlength=n + 1)
+            done += m
+        F[i] = counts[:n] / n_rays
     return F

@@ -15,7 +15,10 @@ from thermal_network.orbit import CircularOrbit
 from thermal_network.radiosity import add_enclosure, radiosity_R
 from thermal_network.solvers import SIGMA, jacobian, net_heat, solve_steady, solve_transient
 from thermal_network.view_factors import (
+    Rectangle,
+    box_rectangles,
     box_view_factors,
+    monte_carlo_view_factors,
     parallel_rectangles,
     perpendicular_rectangles,
 )
@@ -30,15 +33,18 @@ __all__ = [
     "Model",
     "Node",
     "RadiativeLink",
+    "Rectangle",
     "Surface",
     "add_enclosure",
     "albedo_view_factor",
     "averaging_time",
+    "box_rectangles",
     "box_view_factors",
     "design_environments",
     "earth_view_factor",
     "grey_body_R",
     "jacobian",
+    "monte_carlo_view_factors",
     "net_heat",
     "orbital_loads",
     "parallel_rectangles",

@@ -1062,3 +1062,46 @@ Incropera's three-surface network with a reradiating surface, and with the
 radiosity equations solved directly at given temperatures for a box with
 one end open to space; all agree to 10⁻¹⁵ (relative). The empty-box values
 quoted in D-020 (91.5, 74.3 and 20.6 cm²) are reproduced and tested.
+
+---
+
+## D-025 Monte Carlo view factors on one-sided rectangles — accepted
+
+Date: 2026-12-15.
+
+**Decision.** `monte_carlo_view_factors(surfaces, n_rays, seed)` estimates
+F_ij for any set of flat parallelograms (`Rectangle`: origin and two edge
+vectors) by ray tracing. From each surface, `n_rays` rays start at uniformly
+sampled points and leave in cosine-weighted directions (θ = arcsin √ξ₁,
+φ = 2πξ₂, the Lambertian distribution); F_ij is the fraction whose nearest
+hit is surface j. Surfaces are one-sided (owner, 2026-12-15): they emit
+from and stop rays on the side of the normal u × v only and are transparent
+from behind, so a thin plate is two rectangles back to back, each its own
+surface. Surfaces in the way shadow each other; rays that hit nothing go to
+space. The estimate of each element is binomial, with standard error
+√(F(1 − F)/N); the same seed gives the same result. Pure NumPy, vectorised
+over rays and processed in chunks; no new dependency.
+
+The raw estimates do not satisfy A_i F_ij = A_j F_ji exactly, and
+`radiosity_R` rejects them on purpose: they are corrected first (closure
+and reciprocity enforcement, next step).
+
+**Alternatives.**
+
+- *Two-sided opaque surfaces.* A hit from either side would count for the
+  same surface, so the two faces of a plate could not be told apart.
+- *Hemicube or other deterministic projection methods.* Faster for large
+  mesh models, but with discretisation errors that are harder to bound than
+  a binomial standard error.
+- *Compiled ray tracing (C, numba) or a GPU library.* Not needed at the size
+  of a CubeSat model: about 0.2 s per million rays here
+  (`experiments/mc_view_factors.py`); it would add a dependency.
+- *Importance or stratified sampling.* Lower variance for the same N, but
+  the plain estimator's error is known in closed form; kept simple.
+
+**Rationale.** Ray tracing handles any arrangement of flat surfaces,
+including shadowing by the card stack inside the CubeSat, which the closed
+forms of D-023 cannot. V-17 compares it with those closed forms element by
+element (within 2.8 standard errors at 200 000 rays per surface), and the
+convergence study shows the RMS error at 0.88–1.11 times the binomial
+prediction with a slope of −0.508 against N.
