@@ -976,3 +976,47 @@ direction. A single fitted scalar cannot produce that difference, so it
 comes from the shape of the simple model. The residual 1–2 % is of the size
 of the unexplained 1 % offset of ESATAN's nadir Earth IR (VALIDATION.md,
 R-01c notes), which bounds what a tighter tolerance could show.
+
+---
+
+## D-023 View factors between rectangles in closed form — accepted
+
+Date: 2026-12-15.
+
+**Decision.** `thermal_network.view_factors` gives the view factor between
+two aligned, directly opposite rectangles, between two rectangles at right
+angles that share a full edge (Incropera, Table 13.2; Howell's catalog), and
+the 6 × 6 matrix between the inner faces of a closed rectangular box built
+from them (`box_view_factors`, face order `BOX_FACES`). These are the exact
+references for the radiosity network and the Monte Carlo view factors that
+follow, and the interior of the CubeSat example is such a box. V-15 checks
+the closed forms against an independent integration (Lambert's contour
+formula from each point of the emitting rectangle, Gauss–Legendre over it)
+and the box matrices against summation and reciprocity.
+
+The textbook forms are rewritten in one place: each logarithm of a ratio
+close to one is computed as `log1p` of (ratio − 1). For distant plates the
+whole result sits in that logarithm (F → XY/π for X, Y → 0), and `log()` of
+1 + 10⁻¹² keeps only four digits. Before the change F was 9 × 10⁻⁵ too large
+(relative) for 1 × 1 plates 1000 apart and exactly 0 at 10 000 apart; after
+it the error is below 10⁻⁷ up to 10 000 (`test_parallel_far_apart`). It
+grows again to 5 × 10⁻⁵ at a million plate sizes, where the arctangent terms
+lose digits; no model needs that range.
+
+**Alternatives.**
+
+- *Keep the formulas in `experiments/cubesat_face_radiation.py`.* They are
+  needed by the next steps; that script now imports them from the package
+  (its output is unchanged).
+- *A general closed form for any two flat polygons* (double contour
+  integral). More general, but longer and harder to check; the Monte Carlo
+  view factors cover general shapes.
+- *Coaxial discs* (in the first plan of this step). Left out until a disc
+  shape is needed (owner, 2026-12-15).
+- *Numerical integration only.* Slower, and its accuracy falls where two
+  rectangles touch along an edge (V-15 needs 64 × 64 points there for 10⁻⁸).
+
+**Rationale.** Closed forms are exact and fast, and they are the yardstick
+for everything numerical in this phase. An independent integration, rather
+than a table read from a figure, checks the transcription of formulas that
+are easy to copy wrongly; it also found the loss of precision above.

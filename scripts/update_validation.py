@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-14, R-01a and R-01b. "Error" is
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-15, R-01a and R-01b. "Error" is
 the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -10,8 +10,8 @@ brackets a relative error:
   the exact solution during the run.
 
 V-04b reports the observed orders of accuracy; its error is max |p - 1|.
-V-09 compares eclipse fractions (dimensionless), V-10 and V-12 view and albedo
-factors (absolute), V-11 orbit-average loads (relative).
+V-09 compares eclipse fractions (dimensionless), V-10, V-12 and V-15 view and
+albedo factors (absolute), V-11 orbit-average loads (relative).
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
@@ -65,7 +65,11 @@ from models import (  # noqa: E402
     V12_SUN_AZIMUTHS,
     V12_THETA_SS,
     V13_TABLE,
+    V15_BOXES,
+    V15_PARALLEL,
+    V15_PERPENDICULAR,
     backward_euler_v08,
+    box_areas,
     expected_mixed,
     expected_v01,
     expected_v02,
@@ -91,6 +95,7 @@ from models import (  # noqa: E402
     v08_error_bound,
     v12_sun,
 )
+from view_factor_reference import parallel_reference, perpendicular_reference  # noqa: E402
 
 from thermal_network import (  # noqa: E402
     CircularOrbit,
@@ -98,9 +103,12 @@ from thermal_network import (  # noqa: E402
     Model,
     Surface,
     albedo_view_factor,
+    box_view_factors,
     earth_view_factor,
     net_heat,
     orbital_loads,
+    parallel_rectangles,
+    perpendicular_rectangles,
     solve_steady,
     solve_transient,
 )
@@ -278,6 +286,33 @@ def v14() -> Result:
     return f"T = {T:.6f} K (expected {expected:.6f} K)", error, f"{error:.1e} K"
 
 
+def v15() -> Result:
+    worst = 0.0
+    for dims in V15_PARALLEL:
+        worst = max(worst, abs(parallel_rectangles(*dims) - parallel_reference(*dims)))
+    for dims in V15_PERPENDICULAR:
+        worst = max(worst, abs(perpendicular_rectangles(*dims) - perpendicular_reference(*dims)))
+    closure, reciprocity = 0.0, 0.0
+    for dims in V15_BOXES:
+        F = box_view_factors(*dims)
+        AF = box_areas(*dims)[:, None] * F
+        closure = max(closure, float(np.abs(F.sum(axis=1) - 1.0).max()))
+        reciprocity = max(reciprocity, float(np.abs(AF - AF.T).max() / AF.max()))
+    cube = box_view_factors(1.0, 1.0, 1.0)
+    obtained = (
+        f"cube: {cube[0, 1]:.6f} (opposite), {cube[0, 2]:.6f} (adjacent); "
+        f"{len(V15_BOXES)} boxes: rows sum to 1 within {closure:.0e}, "
+        f"reciprocity within {reciprocity:.0e}"
+    )
+    n_cases = len(V15_PARALLEL) + len(V15_PERPENDICULAR)
+    error = max(worst, closure, reciprocity)
+    return (
+        obtained,
+        error,
+        f"{error:.1e} (absolute, worst of {n_cases} pairs and {len(V15_BOXES)} boxes)",
+    )
+
+
 def r01a() -> Result:
     worst, worst_beta, closed_worst = 0.0, 0.0, 0.0
     for beta, (closed, tss) in R01A_TABLE.items():
@@ -369,6 +404,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-12": v12,
     "V-13": v13,
     "V-14": v14,
+    "V-15": v15,
     "R-01a": r01a,
     "R-01b": r01b,
 }

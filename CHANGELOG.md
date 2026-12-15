@@ -24,6 +24,9 @@ change between minor versions; such changes are listed under **Changed**.
   Zensical with MathJax, built in strict mode on every push and pull request
   and published from `main` (`mkdocs.yml`, `.github/workflows/docs.yml`,
   `docs` extra; D-021).
+- `thermal_network.view_factors`: view factors between aligned parallel
+  rectangles and between perpendicular rectangles with a common edge, and the
+  6 × 6 matrix of a closed box (V-15, D-023).
 - Validation case R-01c: albedo on a flat plate against ESATAN-TMS results of
   a TU Delft MSc thesis, six cases (`experiments/r01c_esatan.py`, which reads
   the data from the thesis repository; figure `docs/images/r01c_esatan.png`;
@@ -47,6 +50,8 @@ change between minor versions; such changes are listed under **Changed**.
 
 ### Changed
 
+- `experiments/cubesat_face_radiation.py` uses the view factors of the
+  package; its output is unchanged.
 - README: the theory notes come right after the validation figure, with one
   line per chapter saying what it answers.
 - `examples/cubesat_3u.py --plot`: two panels (hottest and coldest orbit per

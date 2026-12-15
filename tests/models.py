@@ -478,6 +478,36 @@ def make_v14_model() -> Model:
     return m
 
 
+# --- V-15: view factors between rectangles ----------------------------------
+
+# Closed forms (thermal_network.view_factors) against Lambert's contour formula
+# integrated over the emitting rectangle (tests/view_factor_reference.py), and
+# the 6 x 6 matrices of closed boxes against summation and reciprocity.
+V15_PARALLEL = [  # (a, b, c): a x b rectangles at distance c [m]
+    (1.0, 1.0, 1.0),
+    (0.1, 0.34, 0.1),
+    (0.1, 0.1, 0.34),
+    (2.0, 0.5, 0.3),
+    (0.05, 3.0, 1.0),
+]
+V15_PERPENDICULAR = [  # (common edge, own side, other side) [m]
+    (1.0, 1.0, 1.0),
+    (0.34, 0.1, 0.1),
+    (0.1, 0.34, 0.1),
+    (0.1, 0.1, 0.34),
+    (1.0, 3.0, 0.2),
+    (1.0, 0.2, 3.0),
+    (0.2, 1.0, 1.0),
+]
+V15_BOXES = [(1.0, 1.0, 1.0), (0.1, 0.1, 0.34), (0.2, 0.5, 1.3), (3.0, 0.1, 0.7)]  # m
+V15_TOL = 1e-7  # absolute; the reference's own error is below 3e-8 (64 x 64 Gauss)
+
+
+def box_areas(lx: float, ly: float, lz: float) -> NDArray[np.float64]:
+    """Face areas in the order of BOX_FACES."""
+    return np.array([ly * lz, ly * lz, lx * lz, lx * lz, lx * ly, lx * ly])
+
+
 # --- unit-test networks -----------------------------------------------------
 
 

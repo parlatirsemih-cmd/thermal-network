@@ -13,6 +13,11 @@ from thermal_network.loads import LoadTable
 from thermal_network.model import Conductor, Model, Node, RadiativeLink, grey_body_R
 from thermal_network.orbit import CircularOrbit
 from thermal_network.solvers import SIGMA, jacobian, net_heat, solve_steady, solve_transient
+from thermal_network.view_factors import (
+    box_view_factors,
+    parallel_rectangles,
+    perpendicular_rectangles,
+)
 
 __all__ = [
     "Attitude",
@@ -27,12 +32,15 @@ __all__ = [
     "Surface",
     "albedo_view_factor",
     "averaging_time",
+    "box_view_factors",
     "design_environments",
     "earth_view_factor",
     "grey_body_R",
     "jacobian",
     "net_heat",
     "orbital_loads",
+    "parallel_rectangles",
+    "perpendicular_rectangles",
     "solve_steady",
     "solve_transient",
 ]

@@ -17,10 +17,10 @@ temperature would make every error look small:
 
 For V-04b, "Obtained" lists the observed orders of accuracy from successive
 halvings of the time step, and "Error" is their largest deviation from 1.
-V-09 compares eclipse fractions, so its error is a fraction of an orbit. V-10
-and V-12 compare view and albedo factors (absolute error) and V-11 orbit-average loads (relative
-error). The V-11 tolerance is the trapezoid error of a cosine sampled every
-30 s, $(\omega \Delta t)^2/12 \approx 1\times10^{-4}$, with a factor of two.
+V-09 compares eclipse fractions, so its error is a fraction of an orbit. V-10,
+V-12 and V-15 compare view and albedo factors (absolute error) and V-11
+orbit-average loads (relative error). The V-11 tolerance is the trapezoid
+error of a cosine sampled every 30 s, $(\omega \Delta t)^2/12 \approx 1\times10^{-4}$, with a factor of two.
 
 ## Analytic cases
 
@@ -41,6 +41,7 @@ error). The V-11 tolerance is the trapezoid error of a cosine sampled every
 | V-12 | Albedo factor F_a on the product grid (128 × 256), 400 and 800 km, θ_ss = 0–100°, 4 surface orientations, Sun azimuth 0 and 180° | Exact albedo of a Lambertian, uniform-albedo Earth (D-016) | Same cap integral on a 1200 × 2400 grid | 2.5e-5 | F_a = 0.8819 (nadir, Sun at zenith, 400 km) | 7.1e-06 (absolute, worst of 64 cases) | pass |
 | V-13 | Orbit-average albedo correction for the solar zenith angle, β = 0–90° | SZA correction polynomial of NASA/TM-2001-211221 (D-017) | Table 4.2.1-1 of the TM (two decimals); cos θ_ss-weighted average over the sunlit half orbit | 0.005 | ⟨c⟩ = 0.0422 (beta = 0), 0.1165 (60), 0.3139 (90) | 0.0048 (absolute, worst of 10 rows) | pass |
 | V-14 | Heated sphere inside a sphere held at 250 K, ε = 0.8 and 0.3, steady | Grey-body exchange factor between two surfaces (D-020) | Closed form of the two-surface enclosure (Incropera), concentric spheres | 1e-6 K | T = 395.588914 K (expected 395.588914 K) | 0.0e+00 K | pass |
+| V-15 | View factors between rectangles: aligned parallel (5 shapes, sides 0.05–6.7 times the gap) and perpendicular with a common edge (7 shapes, sides 0.2–5 times the common edge); 6 × 6 matrices of 4 closed boxes | Closed forms of Incropera Table 13.2 / Howell's catalog, made stable for distant plates (D-023) | Lambert's contour formula from each point of the emitting rectangle, integrated by 64 × 64 Gauss–Legendre (tests/view_factor_reference.py); box rows sum to 1 and A_i F_ij = A_j F_ji | 1e-7 (absolute) | cube: 0.199825 (opposite), 0.200044 (adjacent); 4 boxes: rows sum to 1 within 7e-16, reciprocity within 4e-17 | 2.3e-08 (absolute, worst of 12 pairs and 4 boxes) | pass |
 
 Pre-check of the expected backward-Euler error for V-04 from
 $\frac{\Delta t}{2e\tau}\Delta T$: 0.018 K, well inside the 0.05 K tolerance.

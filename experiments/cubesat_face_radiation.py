@@ -23,7 +23,6 @@ printed). The result is an estimate of the size of the effect, not a model.
 from __future__ import annotations
 
 import argparse
-import math
 import sys
 from itertools import combinations
 from pathlib import Path
@@ -34,28 +33,12 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
 import cubesat_3u as cubesat  # noqa: E402
 from cubesat_3u_data import value  # noqa: E402
 
-from thermal_network import SIGMA, grey_body_R  # noqa: E402
-
-
-def f_parallel(x: float, y: float, gap: float) -> float:
-    """Aligned parallel rectangles x by y, distance gap (Incropera Table 13.2)."""
-    X, Y = x / gap, y / gap
-    a, b = math.sqrt(1 + X * X), math.sqrt(1 + Y * Y)
-    s = 0.5 * math.log((1 + X * X) * (1 + Y * Y) / (1 + X * X + Y * Y))
-    s += X * b * math.atan(X / b) + Y * a * math.atan(Y / a) - X * math.atan(X) - Y * math.atan(Y)
-    return 2.0 / (math.pi * X * Y) * s
-
-
-def f_perpendicular(common: float, own: float, other: float) -> float:
-    """From rectangle common x own to rectangle common x other, at right angles
-    with a common edge (Incropera Table 13.2)."""
-    H, W = other / common, own / common
-    r = math.sqrt(H * H + W * W)
-    t = W * math.atan(1 / W) + H * math.atan(1 / H) - r * math.atan(1 / r)
-    ln = math.log((1 + W * W) * (1 + H * H) / (1 + W * W + H * H))
-    ln += W * W * math.log(W * W * (1 + W * W + H * H) / ((1 + W * W) * (W * W + H * H)))
-    ln += H * H * math.log(H * H * (1 + H * H + W * W) / ((1 + H * H) * (H * H + W * W)))
-    return (t + ln / 4) / (math.pi * W)
+from thermal_network import (  # noqa: E402
+    SIGMA,
+    grey_body_R,
+    parallel_rectangles,
+    perpendicular_rectangles,
+)
 
 
 def box_view_factors() -> dict[tuple[str, str], float]:
@@ -69,13 +52,17 @@ def box_view_factors() -> dict[tuple[str, str], float]:
             if i == j:
                 continue
             if opposite[i] == j:
-                F[i, j] = f_parallel(W, L, W) if i in cubesat.LONG else f_parallel(W, W, L)
+                F[i, j] = (
+                    parallel_rectangles(W, L, W)
+                    if i in cubesat.LONG
+                    else parallel_rectangles(W, W, L)
+                )
             elif i in cubesat.LONG and j in cubesat.LONG:
-                F[i, j] = f_perpendicular(L, W, W)
+                F[i, j] = perpendicular_rectangles(L, W, W)
             elif i in cubesat.LONG:  # long face to end face, common edge W
-                F[i, j] = f_perpendicular(W, L, W)
+                F[i, j] = perpendicular_rectangles(W, L, W)
             else:  # end face to long face
-                F[i, j] = f_perpendicular(W, W, L)
+                F[i, j] = perpendicular_rectangles(W, W, L)
     return F
 
 
