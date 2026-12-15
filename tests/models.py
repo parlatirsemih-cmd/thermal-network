@@ -524,8 +524,9 @@ def box_areas(lx: float, ly: float, lz: float) -> NDArray[np.float64]:
 V16B_DIMS = (0.3, 0.5, 0.2)  # plate a x b, gap c [m]
 V16B_EPS = (0.7, 0.4)
 V16C_DIMS = (0.1, 0.1, 0.34)  # m
-V16C_EPS = (0.86, 0.86, 0.86, 0.86, 0.05, 1.0)  # BOX_FACES order; +z is the open end
-V16C_T = (290.0, 300.0, 310.0, 280.0, 250.0, 330.0)  # K; the +z entry is unused
+V16C_FACES = (0, 1, 2, 3, 5)  # +x, -x, +y, -y, -z of BOX_FACES; +z is the open end
+V16C_EPS = (0.86, 0.86, 0.86, 0.05, 1.0)  # for those five faces
+V16C_T = (290.0, 300.0, 310.0, 280.0, 330.0)  # K, for those five faces
 V16C_T_SPACE = 3.0  # K
 V16_TOL = 1e-12  # relative
 
@@ -556,9 +557,9 @@ def v16c_inputs() -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.
     """Areas, emissivities and F of the 3U box without its +z face (5 surfaces)."""
     from thermal_network import box_view_factors
 
-    keep = [0, 1, 2, 3, 5]
+    keep = list(V16C_FACES)
     F = box_view_factors(*V16C_DIMS)[np.ix_(keep, keep)]
-    return box_areas(*V16C_DIMS)[keep], np.array(V16C_EPS)[keep], F
+    return box_areas(*V16C_DIMS)[keep], np.array(V16C_EPS), F
 
 
 def radiosity_net_heat(

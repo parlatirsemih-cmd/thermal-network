@@ -340,7 +340,7 @@ def v16() -> Result:
     Rb, _ = radiosity_R(*v16b_inputs())
     err_b = abs(Rb[0, 1] / expected_v16b() - 1.0)
     A, eps, Fc = v16c_inputs()
-    T = np.array(V16C_T)[[0, 1, 2, 3, 5]]
+    T = np.array(V16C_T)
     Rc, Rs = radiosity_R(A, eps, Fc)
     T4 = T**4
     q_links = SIGMA * ((Rc * (T4[:, None] - T4[None, :])).sum(axis=1) + Rs * (T4 - V16C_T_SPACE**4))
@@ -362,7 +362,7 @@ def v17() -> Result:
         worst = max(worst, z)
         worst_abs = max(worst_abs, float(np.abs(F_mc - F).max()))
         parts.append(f"{name} {z:.1f}")
-    obtained = f"worst |F_mc - F| = {worst_abs:.1e} at N = {V17_N:,} rays per surface"
+    obtained = f"worst abs(F_mc − F) = {worst_abs:.1e} at N = {V17_N:,} rays per surface"
     return obtained, worst, f"{worst:.1f} standard errors (worst; " + ", ".join(parts) + ")"
 
 
@@ -482,7 +482,13 @@ def main() -> None:
             raise SystemExit(f"no tolerance found for {case_id}: {cells[5]!r}")
         tolerance = float(match.group())
 
+        if len(cells) != 10:
+            raise SystemExit(
+                f"row {case_id} has {len(cells) - 2} cells, expected 8: fix it by hand"
+            )
         obtained, error, error_text = run()
+        if "|" in obtained + error_text:
+            raise SystemExit(f"{case_id}: '|' in the result text would split the table cell")
         status = "pass" if error <= tolerance else "FAIL"
         cells[6:9] = [f" {obtained} ", f" {error_text} ", f" {status} "]
         lines[i] = "|".join(cells) + "\n"

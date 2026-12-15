@@ -1063,6 +1063,18 @@ radiosity equations solved directly at given temperatures for a box with
 one end open to space; all agree to 10⁻¹⁵ (relative). The empty-box values
 quoted in D-020 (91.5, 74.3 and 20.6 cm²) are reproduced and tested.
 
+**Amendment to D-024 (2026-12-15, owner's review).** Two faults of
+`add_enclosure`, both reproduced and fixed. (1) A closed box whose rows of F
+sum to 1 − 10⁻¹⁶ by rounding was treated as open and asked for `space=`
+(5 of 7 boxes tried, the cube included); a row now counts as open only when
+it is short of one by more than `ROW_SUM_TOL`. (2) Surfaces on the same
+node: the docstring allowed it only for surfaces that do not see each other,
+but grey surfaces exchange through reflections even then (R > 0), and the
+link would join a node to itself. Such pairs are now left out, which is
+exact because they share one temperature, and all surfaces on the same two
+nodes are summed into one link. Tests: five closed boxes, two plates on one
+node against the full radiosity solution.
+
 ---
 
 ## D-025 Monte Carlo view factors on one-sided rectangles — accepted
@@ -1079,7 +1091,7 @@ from and stop rays on the side of the normal u × v only and are transparent
 from behind, so a thin plate is two rectangles back to back, each its own
 surface. Surfaces in the way shadow each other; rays that hit nothing go to
 space. The estimate of each element is binomial, with standard error
-√(F(1 − F)/N); the same seed gives the same result. Pure NumPy, vectorised
+√(F(1 − F)/N); the same seed and chunk size give the same result. Pure NumPy, vectorised
 over rays and processed in chunks; no new dependency.
 
 The raw estimates do not satisfy A_i F_ij = A_j F_ji exactly, and
@@ -1094,7 +1106,7 @@ and reciprocity enforcement, next step).
   mesh models, but with discretisation errors that are harder to bound than
   a binomial standard error.
 - *Compiled ray tracing (C, numba) or a GPU library.* Not needed at the size
-  of a CubeSat model: about 0.2 s per million rays here
+  of a CubeSat model: 0.2–0.4 s per million rays on the two machines checked
   (`experiments/mc_view_factors.py`); it would add a dependency.
 - *Importance or stratified sampling.* Lower variance for the same N, but
   the plain estimator's error is known in closed form; kept simple.

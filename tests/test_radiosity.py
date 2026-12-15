@@ -21,7 +21,7 @@ from models import (
     v16c_inputs,
 )
 
-from thermal_network import SIGMA, Model, box_view_factors, grey_body_R, solve_steady
+from thermal_network import SIGMA, Model, box_view_factors, grey_body_R, net_heat, solve_steady
 from thermal_network.radiosity import add_enclosure, radiosity_R
 
 
@@ -47,7 +47,7 @@ def test_links_reproduce_radiosity_solution_with_an_opening() -> None:
     """V-16c: net heats from the links equal the radiosity equations solved
     directly, for an enclosure with one end open to space."""
     A, eps, F = v16c_inputs()
-    T = np.array(V16C_T)[[0, 1, 2, 3, 5]]
+    T = np.array(V16C_T)
     R, R_space = radiosity_R(A, eps, F)
     T4 = T**4
     q_links = SIGMA * (
@@ -139,3 +139,41 @@ def test_rejects_bad_input(
 ) -> None:
     with pytest.raises(ValueError, match=match):
         radiosity_R(areas, eps, F)
+
+
+@pytest.mark.parametrize(
+    "dims",
+    [(1.0, 1.0, 1.0), (0.1, 0.1, 0.34), (0.2, 0.5, 1.3), (3.0, 0.1, 0.7), (1.0, 2.0, 3.0)],
+)
+def test_closed_boxes_need_no_space(dims: tuple[float, float, float]) -> None:
+    """Row sums of 1 - 1e-16 are rounding, not an opening (found in review:
+    the cube and four of six other boxes asked for space=)."""
+    A, F = box_areas(*dims), box_view_factors(*dims)
+    R, R_space = radiosity_R(A, [0.8] * 6, F)
+    assert np.all(R_space == 0.0)
+    m = Model()
+    names = ["a", "b", "c", "d", "e", "f"]
+    for name in names:
+        m.add_node(name, capacitance=1.0, T0=300.0)
+    assert len(add_enclosure(m, names, A, [0.8] * 6, F)) == 15
+
+
+def test_surfaces_on_one_node() -> None:
+    """Two plates that see only a common wall still exchange through
+    reflections (R > 0). On one node that exchange is internal and is left
+    out, exactly: the net heats equal the full radiosity solution with both
+    plates at the node's temperature."""
+    A = np.array([1.0, 1.0, 2.0])
+    F = np.array([[0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.5, 0.5, 0.0]])
+    eps = np.array([0.8, 0.6, 0.7])
+    R, _ = radiosity_R(A, eps, F)
+    assert R[0, 1] > 0.0
+    m = Model()
+    m.add_node("plates", capacitance=1.0, T0=350.0)
+    m.add_boundary("wall", T=280.0)
+    links = add_enclosure(m, ["plates", "plates", "wall"], A, eps, F)
+    assert len(links) == 1  # one summed link plates-wall, none plates-plates
+    T = m.initial_temperatures()
+    q = radiosity_net_heat(A, eps, F, np.array([350.0, 350.0, 280.0]), 3.0)
+    Q = net_heat(m, T)  # heat into each node
+    assert Q[m.index("plates")] == pytest.approx(-(q[0] + q[1]), rel=1e-12)

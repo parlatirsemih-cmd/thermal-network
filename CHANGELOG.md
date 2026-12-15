@@ -42,6 +42,16 @@ change between minor versions; such changes are listed under **Changed**.
 
 ### Fixed
 
+- `add_enclosure`: closed enclosures whose view-factor rows sum to one only
+  up to rounding no longer ask for a space node; surfaces on the same node
+  are allowed, their mutual exchange is left out (exact) and links between
+  the same two nodes are summed (D-024 amendment).
+- VALIDATION.md: the V-17 result text contained `|`, which split its table
+  cell, and `scripts/update_validation.py` added a cell on every run; the
+  script now refuses rows that are not eight cells. V-16c now has a face
+  with ε = 0.05 (it was on the open end, so unused).
+- README status line: verification cases, references and plans brought up
+  to date.
 - Notes: the sub-satellite solar zenith angle is measured from the vertical;
   the β range holds for retrograde orbits too, |β| ≤ min(90°, i' + 23.44°)
   with i' = min(i, 180° − i); the simple albedo model is not exact even at

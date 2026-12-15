@@ -22,10 +22,14 @@ Goals:
 > loads on flat surfaces with nadir, offset and inertial (e.g. sun-pointing)
 > attitudes, hot and cold design environments from NASA/TM-2001-211221, and an
 > example 3U CubeSat model with its hot and cold envelope
-> (`examples/cubesat_3u.py`). Validated against fourteen analytic cases and two
-> published references (`VALIDATION.md`); changes in `CHANGELOG.md`. Planned
-> next: Monte Carlo view factors, uncertainty analysis and correlation of the
-> model with test data.
+> (`examples/cubesat_3u.py`). Since then, on `main`: view factors between
+> rectangles in closed form and by Monte Carlo ray tracing, exact radiative
+> exchange in enclosures of grey, diffuse surfaces (radiosity), and a
+> comparison with ESATAN-TMS results. Validated against seventeen analytic
+> cases and three published references (`VALIDATION.md`); changes in
+> `CHANGELOG.md`. Planned next: closure and reciprocity of Monte Carlo view
+> factors, internal radiation in the CubeSat example, uncertainty analysis and
+> correlation of the model with test data.
 
 ## Validation at a glance
 

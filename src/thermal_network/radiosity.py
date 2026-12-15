@@ -29,7 +29,8 @@ from numpy.typing import ArrayLike, NDArray
 from thermal_network.model import Model, RadiativeLink
 
 ROW_SUM_TOL = 1e-9
-"""Rows of F may exceed one by at most this (rounding), else it is an error."""
+"""Rounding allowed in the row sums of F: a row may exceed one by at most
+this, and a row short of one by no more than this counts as closed."""
 RECIPROCITY_TOL = 1e-8
 """Largest |A_i F_ij - A_j F_ji| allowed, relative to the largest A_i F_ij."""
 
@@ -73,7 +74,9 @@ def radiosity_R(
     AF = A[:, None] * Fm
     if np.abs(AF - AF.T).max() > RECIPROCITY_TOL * AF.max():
         raise ValueError("view factors are not reciprocal (A_i F_ij != A_j F_ji)")
-    f_space = np.clip(1.0 - row, 0.0, None)
+    # Only a real opening goes to space: 1 - row of a closed set is rounding
+    # (1e-16), and a link to space would then be required for nothing.
+    f_space = np.where(1.0 - row > ROW_SUM_TOL, 1.0 - row, 0.0)
 
     if not np.any(eps > 0.0):
         return np.zeros((n, n)), np.zeros(n)  # nothing emits or absorbs
@@ -99,8 +102,10 @@ def add_enclosure(
 ) -> list[RadiativeLink]:
     """Add the radiosity links of an enclosure to ``model``.
 
-    ``nodes[i]`` is the node of surface i (several surfaces may share a node
-    only if they never see each other). Links with R = 0 are skipped. If the
+    ``nodes[i]`` is the node of surface i. Several surfaces may share a node
+    (for example the faces of one isothermal part); the exchange between
+    them is then internal to the node and is left out, which is exact, since
+    they have the same temperature. Links with R = 0 are skipped. If the
     view factors leave part of a view open, ``space`` names the boundary node
     that receives it. A surface's emission to space through other links (for
     example ``Surface.add_to`` for its outer side) is not affected: this
@@ -111,11 +116,14 @@ def add_enclosure(
         raise ValueError(f"{len(nodes)} nodes for {R.shape[0]} surfaces")
     if space is None and np.any(R_space > 0.0):
         raise ValueError("the view factors leave part of the view open: pass space=")
-    links: list[RadiativeLink] = []
+    # Sum the exchange of all surfaces on the same pair of nodes into one link.
+    pairs: dict[tuple[str, str], float] = {}
     for i in range(len(nodes)):
         for j in range(i + 1, len(nodes)):
-            if R[i, j] > 0.0:
-                links.append(model.add_radiative_link(nodes[i], nodes[j], float(R[i, j])))
-        if space is not None and R_space[i] > 0.0:
-            links.append(model.add_radiative_link(nodes[i], space, float(R_space[i])))
-    return links
+            if R[i, j] > 0.0 and nodes[i] != nodes[j]:
+                key = (nodes[i], nodes[j]) if nodes[i] < nodes[j] else (nodes[j], nodes[i])
+                pairs[key] = pairs.get(key, 0.0) + float(R[i, j])
+        if space is not None and R_space[i] > 0.0 and nodes[i] != space:
+            key = (nodes[i], space)
+            pairs[key] = pairs.get(key, 0.0) + float(R_space[i])
+    return [model.add_radiative_link(a, b, R_ab) for (a, b), R_ab in pairs.items()]

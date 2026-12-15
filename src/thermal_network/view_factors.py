@@ -148,8 +148,9 @@ def monte_carlo_view_factors(
     one for an open scene. Flat surfaces do not see themselves (F_ii = 0).
 
     The estimate is binomial: its standard error is sqrt(F (1 - F) / n_rays).
-    It does not satisfy A_i F_ij = A_j F_ji exactly. The same ``seed`` gives
-    the same result.
+    It does not satisfy A_i F_ij = A_j F_ji exactly. The same ``seed`` and
+    ``chunk`` give the same result; another ``chunk`` draws the random numbers
+    in another order.
     """
     if n_rays < 1 or chunk < 1:
         raise ValueError("n_rays and chunk must be >= 1")
