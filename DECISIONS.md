@@ -1020,3 +1020,45 @@ lose digits; no model needs that range.
 for everything numerical in this phase. An independent integration, rather
 than a table read from a figure, checks the transcription of formulas that
 are easy to copy wrongly; it also found the loss of precision above.
+
+---
+
+## D-024 Radiosity network as ordinary radiative links — accepted
+
+Date: 2026-12-15.
+
+**Decision.** `radiosity_R(areas, emissivities, F)` solves the radiosity
+equations of an enclosure of grey, diffuse surfaces once, for unit
+blackbody powers, and returns the exchange factors R_ij between the surfaces
+(Hottel's A_i 𝓕_ij, equal to A_i ε_i B_ij with Gebhart's B) and R_i,space
+from each surface to a black space node for the part of its view that
+F leaves open (1 − Σ_j F_ij). The net heats are linear in σT⁴ with a
+symmetric, zero-row-sum matrix, so these R give exactly the radiosity
+solution as `RadiativeLink`s: the solvers do not change. `add_enclosure`
+adds them to a model, skipping zero links. Inputs are checked: rows of F
+must not exceed one and A_i F_ij = A_j F_ji must hold to 10⁻⁸ (relative),
+so that Monte Carlo view factors are corrected before use, not here.
+F_ii > 0 (concave surfaces) and ε = 0 (reradiating surfaces) are allowed.
+
+**Alternatives.**
+
+- *Solve for the radiosities inside the solver at every iteration.* Same
+  result for grey surfaces, but the Newton solver and the Jacobian would
+  need a second kind of unknown; constant R keeps them as they are.
+- *Radiosity nodes in the network* (one extra arithmetic node per surface,
+  with surface and space resistances, Oppenheim's network). Equivalent, but
+  adds n nodes and many links to every model; the matrix inverse is done
+  once instead.
+- *Require closed enclosures only.* An opening would have to be added by
+  hand as a black surface with a made-up area; the owner chose the
+  automatic space link (2026-12-15).
+- *Keep `grey_body_R`.* Still right for two surfaces; in the empty 3U box it
+  is 10–12 % high (D-020).
+
+**Rationale.** One linear solve per enclosure gives the exact grey-diffuse
+exchange, and the result is in the form the rest of the code already uses
+and checks. V-16 compares it with the two-surface closed form, with
+Incropera's three-surface network with a reradiating surface, and with the
+radiosity equations solved directly at given temperatures for a box with
+one end open to space; all agree to 10⁻¹⁵ (relative). The empty-box values
+quoted in D-020 (91.5, 74.3 and 20.6 cm²) are reproduced and tested.

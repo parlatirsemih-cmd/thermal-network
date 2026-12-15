@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-15, R-01a and R-01b. "Error" is
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-16, R-01a and R-01b. "Error" is
 the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -11,7 +11,8 @@ brackets a relative error:
 
 V-04b reports the observed orders of accuracy; its error is max |p - 1|.
 V-09 compares eclipse fractions (dimensionless), V-10, V-12 and V-15 view and
-albedo factors (absolute), V-11 orbit-average loads (relative).
+albedo factors (absolute), V-11 orbit-average loads and V-16 exchange factors
+and net heats (relative).
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
@@ -65,9 +66,15 @@ from models import (  # noqa: E402
     V12_SUN_AZIMUTHS,
     V12_THETA_SS,
     V13_TABLE,
+    V14_EPS1,
+    V14_EPS2,
+    V14_R1,
+    V14_R2,
     V15_BOXES,
     V15_PARALLEL,
     V15_PERPENDICULAR,
+    V16C_T,
+    V16C_T_SPACE,
     backward_euler_v08,
     box_areas,
     expected_mixed,
@@ -79,6 +86,7 @@ from models import (  # noqa: E402
     expected_v08,
     expected_v11,
     expected_v14,
+    expected_v16b,
     make_mixed_model,
     make_v01_model,
     make_v02_model,
@@ -92,12 +100,16 @@ from models import (  # noqa: E402
     orbit_average_sza_correction,
     r01a_box_heating,
     r01b_albedo_factor,
+    radiosity_net_heat,
     v08_error_bound,
     v12_sun,
+    v16b_inputs,
+    v16c_inputs,
 )
 from view_factor_reference import parallel_reference, perpendicular_reference  # noqa: E402
 
 from thermal_network import (  # noqa: E402
+    SIGMA,
     CircularOrbit,
     Environment,
     Model,
@@ -105,10 +117,12 @@ from thermal_network import (  # noqa: E402
     albedo_view_factor,
     box_view_factors,
     earth_view_factor,
+    grey_body_R,
     net_heat,
     orbital_loads,
     parallel_rectangles,
     perpendicular_rectangles,
+    radiosity_R,
     solve_steady,
     solve_transient,
 )
@@ -313,6 +327,28 @@ def v15() -> Result:
     )
 
 
+def v16() -> Result:
+    A1, A2 = 4 * np.pi * V14_R1**2, 4 * np.pi * V14_R2**2
+    F = np.array([[0.0, 1.0], [A1 / A2, 1.0 - A1 / A2]])
+    Ra, _ = radiosity_R([A1, A2], [V14_EPS1, V14_EPS2], F)
+    err_a = abs(Ra[0, 1] / grey_body_R(V14_EPS1, A1, V14_EPS2, A2, 1.0) - 1.0)
+    Rb, _ = radiosity_R(*v16b_inputs())
+    err_b = abs(Rb[0, 1] / expected_v16b() - 1.0)
+    A, eps, Fc = v16c_inputs()
+    T = np.array(V16C_T)[[0, 1, 2, 3, 5]]
+    Rc, Rs = radiosity_R(A, eps, Fc)
+    T4 = T**4
+    q_links = SIGMA * ((Rc * (T4[:, None] - T4[None, :])).sum(axis=1) + Rs * (T4 - V16C_T_SPACE**4))
+    q_direct = radiosity_net_heat(A, eps, Fc, T, V16C_T_SPACE)
+    err_c = float(np.abs(q_links - q_direct).max() / np.abs(q_direct).max())
+    error = max(err_a, err_b, err_c)
+    obtained = (
+        f"R = {Ra[0, 1] * 1e4:.4f} cm² (spheres), {Rb[0, 1]:.6f} m² (plates); "
+        f"open box: largest net heat {np.abs(q_direct).max():.3f} W"
+    )
+    return obtained, error, f"{error:.1e} (relative; a {err_a:.0e}, b {err_b:.0e}, c {err_c:.0e})"
+
+
 def r01a() -> Result:
     worst, worst_beta, closed_worst = 0.0, 0.0, 0.0
     for beta, (closed, tss) in R01A_TABLE.items():
@@ -405,6 +441,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-13": v13,
     "V-14": v14,
     "V-15": v15,
+    "V-16": v16,
     "R-01a": r01a,
     "R-01b": r01b,
 }

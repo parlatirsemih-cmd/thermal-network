@@ -1,0 +1,141 @@
+"""Radiosity exchange factors (V-16, D-024)."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+from models import (
+    V14_EPS1,
+    V14_EPS2,
+    V14_R1,
+    V14_R2,
+    V16_TOL,
+    V16C_T,
+    V16C_T_SPACE,
+    box_areas,
+    expected_v16b,
+    radiosity_net_heat,
+    v16b_inputs,
+    v16c_inputs,
+)
+
+from thermal_network import SIGMA, Model, box_view_factors, grey_body_R, solve_steady
+from thermal_network.radiosity import add_enclosure, radiosity_R
+
+
+def test_concentric_spheres_match_two_surface_formula() -> None:
+    """V-16a: the outer sphere sees itself (F_22 = 1 - A1/A2)."""
+    A1, A2 = 4 * math.pi * V14_R1**2, 4 * math.pi * V14_R2**2
+    F = np.array([[0.0, 1.0], [A1 / A2, 1.0 - A1 / A2]])
+    R, R_space = radiosity_R([A1, A2], [V14_EPS1, V14_EPS2], F)
+    expected = grey_body_R(V14_EPS1, A1, V14_EPS2, A2, 1.0)
+    assert R[0, 1] == pytest.approx(expected, rel=V16_TOL)
+    assert np.all(R_space == 0.0)
+
+
+def test_reradiating_walls_match_three_surface_network() -> None:
+    """V-16b: plates linked only through each other and the reradiating walls."""
+    R, R_space = radiosity_R(*v16b_inputs())
+    assert R[0, 1] == pytest.approx(expected_v16b(), rel=V16_TOL)
+    assert R[0, 2] == 0.0 and R[1, 2] == 0.0  # eps = 0: no net exchange with the walls
+    assert np.all(R_space == 0.0)
+
+
+def test_links_reproduce_radiosity_solution_with_an_opening() -> None:
+    """V-16c: net heats from the links equal the radiosity equations solved
+    directly, for an enclosure with one end open to space."""
+    A, eps, F = v16c_inputs()
+    T = np.array(V16C_T)[[0, 1, 2, 3, 5]]
+    R, R_space = radiosity_R(A, eps, F)
+    T4 = T**4
+    q_links = SIGMA * (
+        (R * (T4[:, None] - T4[None, :])).sum(axis=1) + R_space * (T4 - V16C_T_SPACE**4)
+    )
+    q_direct = radiosity_net_heat(A, eps, F, T, V16C_T_SPACE)
+    assert np.allclose(q_links, q_direct, rtol=V16_TOL, atol=V16_TOL * np.abs(q_direct).max())
+    assert np.all(R_space > 0.0)  # every face sees the opening
+
+
+def test_empty_3u_box_numbers_of_d020() -> None:
+    """The radiosity values quoted in D-020 (eps = 0.86), in cm^2."""
+    dims = (0.1, 0.1, 0.34)
+    R, _ = radiosity_R(box_areas(*dims), [0.86] * 6, box_view_factors(*dims))
+    assert R[2, 3] * 1e4 == pytest.approx(91.5, abs=0.05)  # opposite long faces
+    assert R[2, 0] * 1e4 == pytest.approx(74.3, abs=0.05)  # adjacent long faces
+    assert R[2, 4] * 1e4 == pytest.approx(20.6, abs=0.05)  # long face to end face
+
+
+def test_black_surfaces_give_area_times_view_factor() -> None:
+    dims = (0.2, 0.5, 1.3)
+    A, F = box_areas(*dims), box_view_factors(*dims)
+    keep = [0, 1, 2, 3, 4]  # one end open
+    A, F = A[keep], F[np.ix_(keep, keep)]
+    R, R_space = radiosity_R(A, np.ones(5), F)
+    assert np.allclose(R, A[:, None] * F, rtol=1e-12, atol=0.0)
+    assert np.allclose(R_space, A * (1.0 - F.sum(axis=1)), rtol=1e-12)
+
+
+def test_single_surface_sees_only_space() -> None:
+    """eps A, the same as Surface.add_to."""
+    R, R_space = radiosity_R([2.0], [0.6], [[0.0]])
+    assert R.shape == (1, 1) and R[0, 0] == 0.0
+    assert R_space[0] == pytest.approx(1.2, rel=1e-15)
+
+
+def test_symmetry_and_no_emission() -> None:
+    A, eps, F = v16c_inputs()
+    R, _ = radiosity_R(A, eps, F)
+    assert np.array_equal(R, R.T)
+    assert np.all(np.diag(R) == 0.0)
+    R0, Rs0 = radiosity_R(A, np.zeros(5), F)
+    assert not R0.any() and not Rs0.any()
+
+
+def test_add_enclosure_in_a_steady_solve() -> None:
+    """A heater plate in the plate-walls box: the steady temperatures satisfy
+    the radiosity equations (heater emits q, the cold plate absorbs it)."""
+    A, eps, F = v16b_inputs()
+    m = Model()
+    m.add_node("hot", capacitance=1.0, T0=300.0, q=5.0)
+    m.add_boundary("cold", T=250.0)
+    m.add_boundary("walls", T=270.0)  # any value: with eps = 0 it has no links
+    links = add_enclosure(m, ["hot", "cold", "walls"], A, eps, F)
+    assert len(links) == 1  # the reradiating walls get no links
+    T = solve_steady(m)
+    T_hot = T[m.index("hot")]
+    q = radiosity_net_heat(A, eps, F, np.array([T_hot, 250.0, 270.0]), 3.0)
+    assert q[0] == pytest.approx(5.0, rel=1e-9)
+    assert q[1] == pytest.approx(-5.0, rel=1e-9)
+
+
+def test_add_enclosure_needs_space_for_an_opening() -> None:
+    A, eps, F = v16c_inputs()
+    m = Model()
+    names = ["a", "b", "c", "d", "e"]
+    for name in names:
+        m.add_node(name, capacitance=1.0, T0=300.0)
+    with pytest.raises(ValueError, match="space"):
+        add_enclosure(m, names, A, eps, F)
+    m.add_boundary("space", T=3.0)
+    links = add_enclosure(m, names, A, eps, F, space="space")
+    assert len(links) == 10 + 5  # all pairs, and each face to space
+
+
+@pytest.mark.parametrize(
+    ("areas", "eps", "F", "match"),
+    [
+        ([1.0, 1.0], [0.5, 0.5], [[0.0, 1.1], [1.1, 0.0]], "sums to"),
+        ([1.0, 2.0], [0.5, 0.5], [[0.0, 0.5], [0.5, 0.0]], "reciprocal"),
+        ([1.0, 1.0], [0.5, 1.5], [[0.0, 0.5], [0.5, 0.0]], "emissivities"),
+        ([1.0, 0.0], [0.5, 0.5], [[0.0, 0.5], [0.5, 0.0]], "areas"),
+        ([1.0, 1.0], [0.5, 0.5], [[0.0, -0.1], [-0.1, 0.0]], "view factors"),
+        ([1.0, 1.0], [0.5, 0.5], [[0.0, 0.5]], "need"),
+    ],
+)
+def test_rejects_bad_input(
+    areas: list[float], eps: list[float], F: list[list[float]], match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        radiosity_R(areas, eps, F)

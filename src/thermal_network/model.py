@@ -186,7 +186,8 @@ def grey_body_R(
     treats the pair as if it formed an enclosure on its own, while the other
     surfaces absorb and re-reflect part of the radiation. In an empty box of
     0.10 x 0.10 x 0.34 m with eps = 0.86 it gives 10-12 % more than the full
-    radiosity solution (D-020); use a radiosity network there.
+    radiosity solution (D-020); use ``radiosity_R`` or ``add_enclosure``
+    there (D-024).
     """
     values = {"emissivity_a": emissivity_a, "emissivity_b": emissivity_b}
     for name, eps in values.items():

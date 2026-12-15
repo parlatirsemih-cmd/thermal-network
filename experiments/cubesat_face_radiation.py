@@ -39,6 +39,7 @@ from thermal_network import (  # noqa: E402
     parallel_rectangles,
     perpendicular_rectangles,
 )
+from thermal_network.radiosity import radiosity_R as enclosure_R  # noqa: E402
 
 
 def box_view_factors() -> dict[tuple[str, str], float]:
@@ -84,22 +85,18 @@ def face_links() -> list[tuple[str, str, float]]:
 
 def radiosity_R(eps: float) -> dict[tuple[str, str], float]:
     """Exact exchange factors of the empty box (all six faces grey, eps), from
-    the radiosity equations: J = eps Eb + (1 - eps) F J (Incropera 13.3)."""
+    the radiosity network (thermal_network.radiosity, D-024)."""
     faces = list(cubesat.FACES)
     F = box_view_factors()
     A = np.array([cubesat.area(f) for f in faces])
     Fm = np.array([[0.0 if a == b else F[a, b] for b in faces] for a in faces])
-    M = np.eye(len(faces)) - (1.0 - eps) * Fm
-    out = {}
-    for k, fk in enumerate(faces):
-        Eb = np.zeros(len(faces))
-        Eb[k] = 1.0
-        J = np.linalg.solve(M, eps * Eb)
-        absorbed = -A * eps / (1.0 - eps) * (Eb - J)  # net into each surface
-        for m, fm in enumerate(faces):
-            if m != k:
-                out[fm, fk] = float(absorbed[m])
-    return out
+    R, _ = enclosure_R(A, [eps] * len(faces), Fm)
+    return {
+        (fm, fk): float(R[m, k])
+        for m, fm in enumerate(faces)
+        for k, fk in enumerate(faces)
+        if m != k
+    }
 
 
 def main(quick: bool) -> None:

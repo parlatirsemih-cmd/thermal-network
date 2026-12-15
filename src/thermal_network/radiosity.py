@@ -1,0 +1,121 @@
+"""Radiative exchange in an enclosure of grey, diffuse surfaces (D-024).
+
+Radiosity J_i (all radiation leaving surface i, emitted plus reflected):
+
+    J_i = eps_i Eb_i + (1 - eps_i) (sum_j F_ij J_j + F_i,space Eb_space),
+    q_i = A_i (J_i - sum_j F_ij J_j - F_i,space Eb_space),
+
+with Eb = sigma T^4 and F_i,space = 1 - sum_j F_ij, the part of i's view
+that leaves through openings (deep space, black). The net heats are linear
+in Eb, q = K Eb, and K is symmetric with zero row sums, so the solution is
+exactly a set of radiative links
+
+    q_i = sum_j sigma R_ij (T_i^4 - T_j^4),   R_ij = -K_ij = A_i script-F_ij
+
+(Hottel's total exchange factor; A_i eps_i B_ij with Gebhart's B). These are
+the R of ``Model.add_radiative_link``. Assumptions: grey (eps independent of
+wavelength), diffuse emission and reflection, uniform temperature and
+radiosity over each surface, transparent medium. eps = 0 is a perfect
+reflector (a "reradiating" surface); eps = 1 is black.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+import numpy as np
+from numpy.typing import ArrayLike, NDArray
+
+from thermal_network.model import Model, RadiativeLink
+
+ROW_SUM_TOL = 1e-9
+"""Rows of F may exceed one by at most this (rounding), else it is an error."""
+RECIPROCITY_TOL = 1e-8
+"""Largest |A_i F_ij - A_j F_ji| allowed, relative to the largest A_i F_ij."""
+
+
+def radiosity_R(
+    areas: ArrayLike, emissivities: ArrayLike, F: ArrayLike
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Exchange factors [m^2] between n grey surfaces, and from each to space.
+
+    Args:
+        areas: A_i [m^2], shape (n,), > 0.
+        emissivities: eps_i, shape (n,), in [0, 1].
+        F: view factors F_ij, shape (n, n), reciprocal (A_i F_ij = A_j F_ji),
+            rows summing to at most one; F_ii may be > 0 (concave surfaces).
+            Whatever a row lacks to one goes to space.
+
+    Returns:
+        R: (n, n), symmetric, zero diagonal, for the links between surfaces.
+        R_space: (n,), for the links from each surface to a black space node;
+            all zero for a closed enclosure. With all eps = 1, R = A F (off
+            the diagonal) and R_space = A (1 - sum_j F_ij).
+    """
+    A = np.asarray(areas, dtype=np.float64)
+    eps = np.asarray(emissivities, dtype=np.float64)
+    Fm = np.asarray(F, dtype=np.float64)
+    n = A.size
+    if A.ndim != 1 or eps.shape != (n,) or Fm.shape != (n, n):
+        raise ValueError(
+            f"need areas (n,), emissivities (n,), F (n, n); got {A.shape}, {eps.shape}, {Fm.shape}"
+        )
+    if not (np.all(np.isfinite(A)) and np.all(A > 0.0)):
+        raise ValueError("areas must be finite and > 0")
+    if not (np.all(np.isfinite(eps)) and np.all((eps >= 0.0) & (eps <= 1.0))):
+        raise ValueError("emissivities must be in [0, 1]")
+    if not (np.all(np.isfinite(Fm)) and np.all(Fm >= 0.0)):
+        raise ValueError("view factors must be finite and >= 0")
+    row = Fm.sum(axis=1)
+    if np.any(row > 1.0 + ROW_SUM_TOL):
+        i = int(np.argmax(row))
+        raise ValueError(f"row {i} of F sums to {row[i]!r} > 1")
+    AF = A[:, None] * Fm
+    if np.abs(AF - AF.T).max() > RECIPROCITY_TOL * AF.max():
+        raise ValueError("view factors are not reciprocal (A_i F_ij != A_j F_ji)")
+    f_space = np.clip(1.0 - row, 0.0, None)
+
+    if not np.any(eps > 0.0):
+        return np.zeros((n, n)), np.zeros(n)  # nothing emits or absorbs
+    eye = np.eye(n)
+    G = np.linalg.inv(eye - (1.0 - eps)[:, None] * Fm)
+    out = A[:, None] * (eye - Fm)  # q = A (I - F) J - A f_space Eb_space
+    K = out @ G @ np.diag(eps)
+    K_space = out @ G @ ((1.0 - eps) * f_space) - A * f_space
+    R = -K
+    np.fill_diagonal(R, 0.0)
+    R = 0.5 * (R + R.T)  # exact in theory; removes rounding
+    R_space = -K_space
+    return np.clip(R, 0.0, None), np.clip(R_space, 0.0, None)
+
+
+def add_enclosure(
+    model: Model,
+    nodes: Sequence[str],
+    areas: ArrayLike,
+    emissivities: ArrayLike,
+    F: ArrayLike,
+    space: str | None = None,
+) -> list[RadiativeLink]:
+    """Add the radiosity links of an enclosure to ``model``.
+
+    ``nodes[i]`` is the node of surface i (several surfaces may share a node
+    only if they never see each other). Links with R = 0 are skipped. If the
+    view factors leave part of a view open, ``space`` names the boundary node
+    that receives it. A surface's emission to space through other links (for
+    example ``Surface.add_to`` for its outer side) is not affected: this
+    covers only the side that faces the enclosure.
+    """
+    R, R_space = radiosity_R(areas, emissivities, F)
+    if len(nodes) != R.shape[0]:
+        raise ValueError(f"{len(nodes)} nodes for {R.shape[0]} surfaces")
+    if space is None and np.any(R_space > 0.0):
+        raise ValueError("the view factors leave part of the view open: pass space=")
+    links: list[RadiativeLink] = []
+    for i in range(len(nodes)):
+        for j in range(i + 1, len(nodes)):
+            if R[i, j] > 0.0:
+                links.append(model.add_radiative_link(nodes[i], nodes[j], float(R[i, j])))
+        if space is not None and R_space[i] > 0.0:
+            links.append(model.add_radiative_link(nodes[i], space, float(R_space[i])))
+    return links

@@ -508,6 +508,74 @@ def box_areas(lx: float, ly: float, lz: float) -> NDArray[np.float64]:
     return np.array([ly * lz, ly * lz, lx * lz, lx * lz, lx * ly, lx * ly])
 
 
+# --- V-16: radiosity exchange factors ---------------------------------------
+
+# (a) Concentric spheres (V-14 geometry): two-surface closed form (grey_body_R),
+#     with the outer sphere seeing itself.
+# (b) Box with two grey end plates and four reradiating walls (eps = 0) lumped
+#     into one surface: Incropera's three-surface network with a reradiating
+#     surface,
+#       q_12 = sigma (T1^4 - T2^4) / [(1 - e1)/(e1 A1)
+#              + 1/(A1 F12 + 1/(1/(A1 F1R) + 1/(A2 F2R))) + (1 - e2)/(e2 A2)].
+# (c) The 3U box with the +z end open to space and mixed emissivities: net
+#     heats from the links against a direct solution of the radiosity
+#     equations at given temperatures.
+V16B_DIMS = (0.3, 0.5, 0.2)  # plate a x b, gap c [m]
+V16B_EPS = (0.7, 0.4)
+V16C_DIMS = (0.1, 0.1, 0.34)  # m
+V16C_EPS = (0.86, 0.86, 0.86, 0.86, 0.05, 1.0)  # BOX_FACES order; +z is the open end
+V16C_T = (290.0, 300.0, 310.0, 280.0, 250.0, 330.0)  # K; the +z entry is unused
+V16C_T_SPACE = 3.0  # K
+V16_TOL = 1e-12  # relative
+
+
+def v16b_inputs() -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    """Areas, emissivities and F of the plate-plate-walls enclosure."""
+    from thermal_network import parallel_rectangles
+
+    a, b, c = V16B_DIMS
+    A1 = a * b
+    F12 = parallel_rectangles(a, b, c)
+    AR = 2.0 * (a + b) * c
+    FR1 = A1 * (1.0 - F12) / AR
+    F = np.array([[0.0, F12, 1.0 - F12], [F12, 0.0, 1.0 - F12], [FR1, FR1, 1.0 - 2.0 * FR1]])
+    return np.array([A1, A1, AR]), np.array([*V16B_EPS, 0.0]), F
+
+
+def expected_v16b() -> float:
+    """R between the two plates from the three-surface network [m^2]."""
+    A, eps, F = v16b_inputs()
+    e1, e2 = eps[0], eps[1]
+    A1F12, A1F1R, A2F2R = A[0] * F[0, 1], A[0] * F[0, 2], A[1] * F[1, 2]
+    space = 1.0 / (A1F12 + 1.0 / (1.0 / A1F1R + 1.0 / A2F2R))
+    return float(1.0 / ((1.0 - e1) / (e1 * A[0]) + space + (1.0 - e2) / (e2 * A[1])))
+
+
+def v16c_inputs() -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    """Areas, emissivities and F of the 3U box without its +z face (5 surfaces)."""
+    from thermal_network import box_view_factors
+
+    keep = [0, 1, 2, 3, 5]
+    F = box_view_factors(*V16C_DIMS)[np.ix_(keep, keep)]
+    return box_areas(*V16C_DIMS)[keep], np.array(V16C_EPS)[keep], F
+
+
+def radiosity_net_heat(
+    A: NDArray[np.float64],
+    eps: NDArray[np.float64],
+    F: NDArray[np.float64],
+    T: NDArray[np.float64],
+    T_space: float,
+) -> NDArray[np.float64]:
+    """Net heat leaving each surface [W], from the radiosity equations solved
+    at the given temperatures (no exchange factors involved)."""
+    Eb, Eb_space = SIGMA * T**4, SIGMA * T_space**4
+    f_space = 1.0 - F.sum(axis=1)
+    M = np.eye(len(A)) - (1.0 - eps)[:, None] * F
+    J = np.linalg.solve(M, eps * Eb + (1.0 - eps) * f_space * Eb_space)
+    return np.asarray(A * (J - F @ J - f_space * Eb_space), dtype=np.float64)
+
+
 # --- unit-test networks -----------------------------------------------------
 
 
