@@ -37,6 +37,29 @@ integration as reproduced in NASA TN D-2750, Figure 18 (markers), within 0.010 a
 readings; the simple cos θ_s model (grey) misses the azimuth effect and the
 sunlit ground beyond the terminator. All cases: [`VALIDATION.md`](VALIDATION.md).
 
+## Learn the theory
+
+Five chapters, from a single node to a full hot/cold analysis of a CubeSat,
+with exercises. They assume first-year calculus and physics; their numbers
+are reproduced by the tests or by scripts in `experiments/`.
+
+1. [Thermal networks: the idea](docs/notes/01-thermal-networks.md): how a
+   spacecraft becomes nodes, conductors and radiation links, and a
+   heater–radiator pair you can solve by hand.
+2. [Steady state: solving for equilibrium](docs/notes/02-steady-state.md):
+   why the simple fixed-point (Picard) iteration diverges on one radiator even
+   when started within 1 K of the answer, and what Newton's method does
+   instead.
+3. [Transient: following temperatures in time](docs/notes/03-transient.md):
+   why one small, fast part can force thousands of explicit steps per orbit,
+   and why backward Euler stays stable at any step size.
+4. [Orbit, eclipse and attitude](docs/notes/04-orbit-and-attitude.md): when an
+   orbit has no eclipse at all (β above 70.2° at 400 km), and why a dawn–dusk
+   orbit still gets an eclipse season.
+5. [Environmental loads: Sun, albedo and Earth IR](docs/notes/05-environmental-loads.md):
+   why the textbook albedo shortcut overestimates the albedo on a typical
+   radiator face by 27 % (400 km, β = 60°).
+
 ## Quick look
 
 ```python
@@ -84,17 +107,6 @@ t, T = solve_transient(m, t_end, dt=orbit.period / 180, loads=loads)
 
 A complete model with six hot and cold cases over 13 β angles:
 `examples/cubesat_3u.py`.
-
-## Learn the theory
-
-New to thermal networks, or want to know why the solver is built the way it
-is? Start with the notes in `docs/notes/`:
-
-1. [Thermal networks: the idea](docs/notes/01-thermal-networks.md)
-2. [Steady state: solving for equilibrium](docs/notes/02-steady-state.md)
-3. [Transient: following temperatures in time](docs/notes/03-transient.md)
-4. [Orbit, eclipse and attitude](docs/notes/04-orbit-and-attitude.md)
-5. [Environmental loads: Sun, albedo and Earth IR](docs/notes/05-environmental-loads.md)
 
 ## Development
 

@@ -20,6 +20,8 @@ change between minor versions; such changes are listed under **Changed**.
 - `experiments/cubesat_face_radiation.py`: size of the face-to-face internal
   radiation left out of the CubeSat example, and the two-surface formula
   against the radiosity solution of the empty box (D-020).
+- `experiments/r01b_plot.py --social`: the R-01b figure laid out for phone
+  screens (1080 × 1350 px).
 
 ### Fixed
 
@@ -33,9 +35,12 @@ change between minor versions; such changes are listed under **Changed**.
 - `grey_body_R` and D-020 state that the two-surface formula is approximate
   in enclosures of more than two surfaces (10–12 % high in the empty 3U box).
 - Display math inside lists and math with `<` or `>` now render on GitHub.
+- Note 1 lists all five chapters (it stopped at chapter 3).
 
 ### Changed
 
+- README: the theory notes come right after the validation figure, with one
+  line per chapter saying what it answers.
 - `examples/cubesat_3u.py --plot`: two panels (hottest and coldest orbit per
   node), eclipse shaded, direct labels, inputs marked illustrative in the title.
 
