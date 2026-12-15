@@ -929,3 +929,50 @@ MkDocs 1.6 and Material 9. It is young (0.1.6), hence the exact pin. Checked
 locally on the built site with MathJax 3.2.2: 778 formulas typeset across the
 five notes, none left as raw text, no MathJax errors; the mermaid diagram of
 note 1 is drawn.
+
+---
+
+## D-022 R-01c: ESATAN-TMS albedo from a thesis repository, one fitted coefficient — accepted
+
+Date: 2026-12-15.
+
+**Decision.** R-01c compares our albedo models with the ESATAN-TMS time
+series behind Table 4.1 of Meijering's TU Delft MSc thesis (2024), six plate
+cases. The data stay in the thesis repository
+(github.com/FrankMeijering/ThermalAnalysis, folder `ESATAN/`), which states no
+licence: `experiments/r01c_esatan.py` reads them from a local clone and warns
+if the clone is not at commit 2658c76, where the numbers were checked; no
+file of that repository is copied here, and the case is not part of the
+pytest suite or `scripts/update_validation.py`, which must run without it.
+ESATAN's inputs are not stated in the thesis. The solar constant
+(1414 W/m²) is inferred from the direct-solar peaks and checked by the
+script; the albedo coefficient is fitted by least squares, one value for all
+six cases, so the case tests the shape of each albedo curve and the ratios
+between the cases, not the coefficient. Tolerance: 3 % RMSE of the mean
+albedo per case. Time is matched by orbit angle from noon. The plot
+(`docs/images/r01c_esatan.png`) shows the ESATAN points with the source named;
+the same data are published as figures in the thesis.
+
+**Alternatives.**
+
+- *Copy the CSV files into `tests/`* (as the R-01b readings are). Not without
+  a licence; the author has been contacted.
+- *Read values off the thesis figures.* Less precise than the files, and the
+  same licence question.
+- *One coefficient per case, 1 %.* Errors of 0.02–0.20 %, but it would
+  test each curve's shape only, not the six cases together.
+- *Fixed a = 0.3.* Exact model 2.7–4.7 %: this would test a guess of ESATAN's
+  input rather than the model.
+- *Wait for the author's reply.* The owner decided to go ahead, since the
+  data are public and nothing is redistributed; the case is updated if the
+  author gives the actual ESATAN settings.
+
+**Rationale.** The thesis reports albedo errors of 5.8–23.4 % between the
+simple model and ESATAN and leaves their cause open. With the ESATAN series
+the question can be answered directly: with one coefficient, the exact model
+is within 0.4–1.9 % in all six cases, while the simple model, with its own
+best coefficient, stays 10–23 % off on faces looking along the flight
+direction. A single fitted scalar cannot produce that difference, so it
+comes from the shape of the simple model. The residual 1–2 % is of the size
+of the unexplained 1 % offset of ESATAN's nadir Earth IR (VALIDATION.md,
+R-01c notes), which bounds what a tighter tolerance could show.

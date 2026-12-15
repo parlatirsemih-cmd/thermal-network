@@ -24,6 +24,10 @@ change between minor versions; such changes are listed under **Changed**.
   Zensical with MathJax, built in strict mode on every push and pull request
   and published from `main` (`mkdocs.yml`, `.github/workflows/docs.yml`,
   `docs` extra; D-021).
+- Validation case R-01c: albedo on a flat plate against ESATAN-TMS results of
+  a TU Delft MSc thesis, six cases (`experiments/r01c_esatan.py`, which reads
+  the data from the thesis repository; figure `docs/images/r01c_esatan.png`;
+  D-022).
 - `experiments/r01b_plot.py --social`: the R-01b figure laid out for phone
   screens (1080 × 1350 px).
 
