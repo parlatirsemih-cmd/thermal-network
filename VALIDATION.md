@@ -126,8 +126,9 @@ a = 0.294) with ESATAN-TMS for six plate cases and found albedo errors of
 5.8–23.4 % (thesis Table 4.1), growing with altitude and largest near the
 dark side; he left the cause open as future work. The ESATAN time series are
 in the thesis repository (folder `ESATAN/`), which states no licence, so they
-are not copied here: `python experiments/r01c_esatan.py PATH [--plot FILE]`
-reads them from a clone and prints every number of this row (D-022).
+are not copied here; the author agreed to this use (D-022).
+`python experiments/r01c_esatan.py PATH [--plot FILE]` reads them from a
+clone and prints every number of this row.
 ESATAN's inputs are not stated; they are inferred from the data. The solar
 constant is 1414 W/m²: the direct-solar peaks of all six cases match it to
 0.03 %. Earth IR comes out at 238.2–239.7 W/m² on the flight-direction faces

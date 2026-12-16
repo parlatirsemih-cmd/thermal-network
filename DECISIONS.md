@@ -977,6 +977,13 @@ comes from the shape of the simple model. The residual 1–2 % is of the size
 of the unexplained 1 % offset of ESATAN's nadir Earth IR (VALIDATION.md,
 R-01c notes), which bounds what a tighter tolerance could show.
 
+**Amendment to D-022 (2026-12-16, author's reply).** The thesis author
+agreed by e-mail that the case reads his repository from a clone as set up
+here. He no longer has the ESATAN settings of these runs, so the albedo
+coefficient stays fitted and the solar constant inferred, as above. The
+licence situation of the files is unchanged: they are still not copied into
+this repository.
+
 ---
 
 ## D-023 View factors between rectangles in closed form — accepted
