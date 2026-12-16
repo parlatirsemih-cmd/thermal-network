@@ -19,9 +19,14 @@ Prints two tables for a 400 km orbit:
    albedo loads, per row / per ground point.
 
 Run:  python experiments/albedo_models.py
+      python experiments/albedo_models.py --social FILE.png
+The second form draws table 2 at beta = 60 deg as a 1080 x 1350 px (4:5)
+bar chart for phone screens (needs the ``plot`` extra).
 """
 
 from __future__ import annotations
+
+import sys
 
 import numpy as np
 from numpy.typing import NDArray
@@ -62,20 +67,26 @@ def sun_local(orbit: CircularOrbit) -> NDArray[np.float64]:
     return np.asarray(np.einsum("kij,i->kj", local_frame(orbit, t), orbit.sun_direction()))
 
 
-def orbit_averages() -> None:
+def face_errors(beta: float) -> tuple[NDArray[np.float64], NDArray[np.float64], float]:
+    """Mean error and worst instant (both in %) per face of ``FACES``, and the
+    exact orbit-average ratio +normal / -normal, at ``beta`` in degrees."""
     normals = np.array(list(FACES.values()))
+    s = sun_local(CircularOrbit(altitude=ALTITUDE, beta_deg=beta))
+    exact = albedo_view_factor(s, normals, H)
+    simple = albedo_view_factor(s, normals, H, model="simple")
+    mean_error = 100.0 * (simple.mean(axis=0) / exact.mean(axis=0) - 1.0)
+    worst = 100.0 * np.abs(simple - exact).max(axis=0) / exact.max(axis=0)
+    return mean_error, worst, float(exact[:, 3].mean() / exact[:, 4].mean())
+
+
+def orbit_averages() -> None:
     print("| Face | β | Mean error | Worst instant |")
     print("|---|---|---|---|")
     ratios = {}
     for beta in (0.0, 60.0):
-        s = sun_local(CircularOrbit(altitude=ALTITUDE, beta_deg=beta))
-        exact = albedo_view_factor(s, normals, H)
-        simple = albedo_view_factor(s, normals, H, model="simple")
-        mean_error = 100.0 * (simple.mean(axis=0) / exact.mean(axis=0) - 1.0)
-        worst = 100.0 * np.abs(simple - exact).max(axis=0) / exact.max(axis=0)
+        mean_error, worst, ratios[beta] = face_errors(beta)
         for j, name in enumerate(FACES):
             print(f"| {name} | {beta:.0f}° | {mean_error[j]:+.1f} % | {worst[j]:.1f} % |")
-        ratios[beta] = exact[:, 3].mean() / exact[:, 4].mean()
     print()
     for beta, ratio in ratios.items():
         print(f"Exact orbit-average albedo, +normal / -normal, beta = {beta:.0f} deg: {ratio:.3f}")
@@ -104,7 +115,70 @@ def sza_correction_placement() -> None:
         print(f"| {beta:.0f}° | " + " | ".join(cells) + " |")
 
 
+def social(path: str) -> None:
+    """Table 2 at beta = 60 deg for a phone screen: 1080 x 1350 px (4:5)."""
+    import matplotlib.pyplot as plt
+
+    beta = 60.0
+    mean_error, _, ratio = face_errors(beta)
+    labels = {
+        "nadir": "Earth-facing (nadir)",
+        "ram": "Flight direction (ram)",
+        "wake": "Trailing (wake)",
+        "+normal (Sun side)": "Orbit-normal, Sun side",
+        "-normal (shade side)": "Orbit-normal, shade side",
+    }
+    text, muted = "#191919", "#555555"
+    low, high = "#257de0", "#ec4647"  # shortcut too low / too high
+    y = np.arange(len(FACES))[::-1].astype(float)
+
+    fig = plt.figure(figsize=(7.2, 9.0), dpi=150)
+    ax = fig.add_axes((0.06, 0.19, 0.88, 0.56))
+    x_min, x_max = -30.0, 36.0
+    colors = [high if e > 0 else low for e in mean_error]
+    ax.barh(y, mean_error, height=0.42, color=colors, zorder=2)
+    for yi, e, name in zip(y, mean_error, FACES, strict=True):
+        ax.text(x_min, yi + 0.36, labels[name], fontsize=15, color=text, va="bottom", zorder=4,
+                bbox={"facecolor": "white", "edgecolor": "none", "pad": 1.0})  # fmt: skip
+        ha, dx = ("left", 0.8) if e > 0 else ("right", -0.8)
+        value = f"{e:+.1f} %".replace("-", "\u2212")
+        ax.text(e + dx, yi, value, ha=ha, va="center", fontsize=16, color=text, weight="bold")
+    ax.axvline(0.0, color=text, lw=1.2, zorder=3)
+    ax.set_xlim(x_min, x_max)
+    ax.set_ylim(-0.6, len(FACES) - 0.05)
+    ax.set_yticks([])
+    ticks = (-20, -10, 0, 10, 20, 30)
+    ax.set_xticks(ticks, [f"{t:+d} %".replace("-", "\u2212") if t else "0" for t in ticks])
+    ax.tick_params(axis="x", labelsize=12, colors=muted, length=0, pad=6)
+    for side in ("top", "right", "left", "bottom"):
+        ax.spines[side].set_visible(False)
+    fig.text(0.06, 0.125, "← shortcut too low", color=low, fontsize=13)
+    fig.text(0.94, 0.125, "shortcut too high →", color=high, fontsize=13, ha="right")
+
+    fig.text(0.06, 0.94, "The albedo shortcut on five faces", fontsize=22, weight="bold",
+             color=text)  # fmt: skip
+    fig.text(0.06, 0.895, f"Orbit-average error vs the full integral, 400 km, β = {beta:.0f}°",
+             fontsize=14, color=text)  # fmt: skip
+    fig.text(0.06, 0.80, f"The Sun-side face gets {ratio:.2f}× the albedo load of the\n"
+             "shade-side face. The shortcut gives both the same.",
+             fontsize=14, color=text, linespacing=1.3)  # fmt: skip
+    fig.text(0.06, 0.085, "Shortcut: Earth view factor × cos(Sun angle below the spacecraft).",
+             fontsize=11, color=muted)  # fmt: skip
+    fig.text(0.06, 0.06, "Full integral: Lambertian Earth, uniform albedo, terminator included.",
+             fontsize=11, color=muted)  # fmt: skip
+    fig.text(0.06, 0.035, "experiments/albedo_models.py (decision D-016)", fontsize=11,
+             color=muted)  # fmt: skip
+    fig.text(0.06, 0.01, "github.com/parlatirsemih-cmd/thermal-network", fontsize=11,
+             color=muted)  # fmt: skip
+    fig.savefig(path, dpi=150)
+    print(f"wrote {path}; errors " + ", ".join(f"{e:+.1f} %" for e in mean_error)
+          + f"; ratio {ratio:.3f}")  # fmt: skip
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] == "--social":
+        social(sys.argv[2])
+        raise SystemExit
     theta_sweep()
     print()
     orbit_averages()
