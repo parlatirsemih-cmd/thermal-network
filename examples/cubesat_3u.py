@@ -18,11 +18,10 @@ What the script does:
 3. Beta refinement: the beta steps next to each node's extremes are halved
    down to 0.25 deg; the change of the envelope in the last halving is
    reported (a note if it is 0.1 K or more).
-4. Time-step check on every run that sets an extreme, with P/(2n) and
-   P/(4n); if the extremes change by 0.5 K or more, all runs are repeated
-   with P/(2n) (backward Euler is first order, so the change estimates the
-   error of the coarser step). An error if P/1440 is not enough, or if a run
-   reaches no periodic state.
+4. Check every envelope-setting run against P/(2n) and P/(4n). Estimate
+   the error at P/n from both changes assuming first-order convergence.
+   If either estimate reaches 0.5 K, repeat the sweep at P/(2n). Raise
+   an error if P/1440 is insufficient or a run fails to reach periodicity.
 5. Periodic state: start from the steady state of the orbit-average loads,
    then whole orbits until max |T(t + P) - T(t)| < 0.01 K.
 6. Envelope table with margins to illustrative limits, an energy consistency
@@ -84,7 +83,7 @@ END = ("+x", "-x")  # clear anodize
 NODES = (*FACES, "stack", "battery")
 SPACE_T = 3.0  # K
 TOL_PERIODIC = 0.01  # K
-TOL_STEP = 0.5  # K, change of the extremes between dt and dt / 2
+TOL_STEP = 0.5  # K, estimated error of the reported extremes at dt
 MAX_STEPS = 1440  # time steps per orbit, upper limit of the time-step check
 MAX_ORBITS = 30
 TOL_BETA = 0.1  # K, largest change of the envelope in the last halving of the beta steps
@@ -372,11 +371,11 @@ def refine_betas(
                 bs = sorted({key[2] for key in results if key[:2] == (t_avg, case)})
                 i = bs.index(b)
                 for j in (i - 1, i + 1):
-                    if 0 <= j < len(bs) and abs(bs[j] - b) >= 2.0 * BETA_STEP_MIN - 1e-9:
+                    if 0 <= j < len(bs) and abs(bs[j] - b) > BETA_STEP_MIN + 1e-9:
                         new.add((t_avg, case, round(0.5 * (b + bs[j]), 3)))
         new -= results.keys()
         if not new:
-            break  # steps at BETA_STEP_MIN
+            break  # all neighbouring steps are at most BETA_STEP_MIN
         for key in sorted(new):
             results[key] = run(key)
         added += len(new)
@@ -384,6 +383,16 @@ def refine_betas(
         change = float(np.abs(after - before).max())
         before = after
     return added, change
+
+
+def coarse_step_error(change_half: float, change_quarter: float) -> float:
+    """Estimate the error at dt [K] from changes relative to that same step.
+
+    For Q(h) = Q(0) + c h + O(h^2), Q(h) - Q(h/r) has leading term
+    (1 - 1/r) c h. Keep the larger estimate. This is a convergence
+    diagnostic, not a bound when a peak moves between time samples.
+    """
+    return max(2.0 * abs(change_half), (4.0 / 3.0) * abs(change_quarter))
 
 
 def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
@@ -444,30 +453,33 @@ def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
             return run_at(key, n)
 
         added, beta_change = refine_betas(results, run_now, t_sets)
-        # Time-step check on every run that sets an extreme, with dt / 2 and
-        # dt / 4: backward Euler is first order, so the first change estimates
-        # the error of dt and the second should be about half of it.
+        # Keep the same runs, nodes and sides for both comparisons with dt.
+        extremes = [
+            (key, node, side)
+            for t_of in t_sets
+            for (node, side), key in extreme_keys(results, t_of).items()
+        ]
+        setting = {key for key, _, _ in extremes}
         changes = []
         for factor in (2, 4):
-            setting = {key for t_of in t_sets for key in extreme_keys(results, t_of).values()}
             fine = {key: run_at(key, factor * n_steps) for key in setting}
             changes.append(
                 max(
                     abs(_extreme(fine[key], n, side) - _extreme(results[key], n, side))
-                    for t_of in t_sets
-                    for (n, side), key in extreme_keys(results, t_of).items()
+                    for key, n, side in extremes
                 )
             )
+        estimate = coarse_step_error(changes[0], changes[1])
         print(
             f"Time step P/{n_steps}: the extremes change by {changes[0]:.2f} K with "
             f"P/{2 * n_steps} and by {changes[1]:.2f} K with P/{4 * n_steps} "
-            "(runs that set the envelope)."
+            f"(runs that set the envelope). Estimated error at P/{n_steps}: {estimate:.2f} K."
         )
-        if changes[0] < TOL_STEP:
+        if estimate < TOL_STEP:
             break
         if 2 * n_steps > MAX_STEPS:
             raise RuntimeError(
-                f"time step not converged: {changes[0]:.2f} K >= {TOL_STEP} K at P/{n_steps}"
+                f"time step not converged: {estimate:.2f} K >= {TOL_STEP} K at P/{n_steps}"
             )
         n_steps *= 2
     t_runs = time.perf_counter() - t0

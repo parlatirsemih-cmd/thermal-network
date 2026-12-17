@@ -813,11 +813,9 @@ the critical β of 70.2° at 400 km; β_max = i + 23.44° = 75°). Its choices:
   averaging time needed, and a node's envelope comes only from the runs of its
   own time. The extreme pair is held for the whole orbit, which is harsher than
   the pulse method of the TM (D-017).
-- **Time step.** dt = P/180. Before the run sets, the run with the shortest
-  averaging time (hot albedo, β = 0) is repeated with P/360; backward Euler is
-  first order, so the change of the extremes estimates the error of the
-  coarser step. The step is halved while the change is ≥ 0.5 K. Result:
-  0.11 K, P/180 kept.
+- **Original time step.** The shortest averaging time (hot albedo, β = 0)
+  gave a 0.11 K change from P/180 to P/360. The amendments below expand
+  the check to all envelope-setting runs and estimate the error at P/180.
 - **Periodic state.** Each run starts from the steady state under the
   orbit-average loads and repeats whole orbits until
   max |T(t + P) − T(t)| < 0.01 K (at most 30). The number of orbits is
@@ -908,13 +906,13 @@ illustrative, so the margins it prints are not a design result.
 - *The time-step check used one convenient run.* It checked β = 0°,
   hot_albedo, 16 s (0.11 K) and applied P/180 to all runs; another run of the
   same sweep changes by 0.74 K from P/180 to P/360 (+y face minimum of
-  `periodic_run` at β = 69°, hot_olr, 128 s), above the 0.5 K criterion. The check now reruns every run
-  that sets an extreme with P/360 and P/720 and repeats the whole sweep at
-  half the step if a change reaches 0.5 K: 0.06 K and 0.09 K (ratio 1.5, as
-  expected for a first-order method), so P/180 stays. A run without a
-  periodic state after 30 orbits, or a step finer than P/1440 being needed,
-  is now an error instead of a silent result.
-- *New envelope* (`python examples/cubesat_3u.py`, 668 runs, about 165 s):
+  `periodic_run` at β = 69°, hot_olr, 128 s), above the 0.5 K criterion.
+  The check reruns every case that sets an extreme at P/360 and P/720.
+  The largest changes relative to P/180 are 0.06 K and 0.09 K. The
+  follow-up below gives the acceptance rule. A run that fails to reach a
+  periodic state in 30 orbits or requires a step finer than P/1440 raises
+  an error.
+- *New envelope* (`python examples/cubesat_3u.py`, 668 runs before the follow-up):
   the cold minima are unchanged (all at β = 0°); the hot maxima rise, all
   but +z now at ±70.218°: battery 42.2 → 44.5 °C (margin −2.2 → −4.5 K),
   stack 40.6 → 43.2 °C, ±y 65.5 → 67.3 °C, −z 45.6 → 48.2 °C, end faces
@@ -930,6 +928,21 @@ illustrative, so the margins it prints are not a design result.
   its sunlight, and the first orbit without any shadow is at 70.49°. The
   size of that effect on the hot peak is open (the package has no penumbra
   load model).
+
+**Follow-up to D-020 (2026-12-17).** The 0.25° limit applies to each gap
+beside an extreme. Halving only at 0.5° or more left gaps of 0.469° from
+the original 15° grid. Split every gap above 0.25° and test the actual
+neighbours even when the extreme stays put.
+
+For an extreme Q at step h, let d₂ and d₄ be the absolute differences
+between Q(h) and the results at h/2 and h/4. The leading error term of
+backward Euler is proportional to h. Estimate the error at h with
+max(2 d₂, 4 d₄ / 3) over the selected extremes. Repeat the sweep at h/2
+when this reaches 0.5 K. Peak sampling can disturb the first-order trend,
+so the estimate is a diagnostic. Using the unrounded changes gives a
+maximum estimate of 0.13 K and the reported step remains P/180.
+The sweep now has 570 initial runs and 112 added runs. The envelope
+is unchanged to 0.1 °C.
 
 ---
 
@@ -1282,8 +1295,8 @@ here before fixing, and each now has a test that fails on 9a405ef.
   closed form (they agree with the former bisection to rounding). A sign test
   on the grid missed two crossings inside one step: a surface that only just
   sees the Sun lost its short lit part (0 J instead of 0.234 J per orbit at
-  30 s steps). Such a part now gets seven extra samples, which keeps 98.4 %
-  of its energy (owner: fix now rather than document).
+  30 s steps). The first fix added seven samples only when both roots lay
+  inside one grid step. The follow-up below covers other phases.
 - *Solvers.* `solve_steady` returns the fixed temperatures of a model of
   boundary nodes only, as `solve_transient` does. Both solvers raise an
   error when the converged, unlimited Newton step leaves a diffusion node
@@ -1295,3 +1308,18 @@ here before fixing, and each now has a test that fails on 9a405ef.
 **Rationale.** All of these were silent: a wrong number without an error.
 The fixes either make the number right or turn it into a clear error, and
 none changes a validated result (VALIDATION.md is unchanged byte for byte).
+
+**Follow-up to D-027 (2026-12-17).**
+
+- For each interval of positive incidence, form both roots before clipping
+  to the requested time window. If the interval spans fewer than 32 regular
+  steps, divide it into 32 equal parts and merge these samples with the
+  grid. A grazing pulse is nearly parabolic, so its relative trapezoid error
+  is about 1/32². The analytic regression checks multiple phases, including
+  a pulse split across the orbit boundary and a root near a grid point.
+- `LoadTable` exposes times, values and names as read-only properties.
+  The arrays use immutable backing buffers. Create a new table to replace
+  samples so that the cached integral always matches the data.
+- Check closed reflector groups before the all-reflector shortcut. An open
+  all-reflector system still returns zero exchange when every group can
+  reach space.

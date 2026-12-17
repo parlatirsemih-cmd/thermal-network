@@ -85,9 +85,9 @@ def radiosity_R(
     # (1e-16), and a link to space would then be required for nothing.
     f_space = np.where(1.0 - row > ROW_SUM_TOL, 1.0 - row, 0.0)
 
+    _check_reflector_groups(Fm, eps)
     if not np.any(eps > 0.0):
         return np.zeros((n, n)), np.zeros(n)  # nothing emits or absorbs
-    _check_reflector_groups(Fm, eps)
     eye = np.eye(n)
     G = np.linalg.inv(eye - (1.0 - eps)[:, None] * Fm)
     out = A[:, None] * (eye - Fm)  # q = A (I - F) J - A f_space Eb_space

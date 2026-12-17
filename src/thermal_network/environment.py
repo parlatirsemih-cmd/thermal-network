@@ -402,15 +402,14 @@ def _incidence_zero_crossings(
     grid: NDArray[np.float64],
 ) -> NDArray[np.float64]:
     """Times where n . s changes sign for any of the normals (a kink in a
-    load), plus samples of lit parts too short to contain a grid time.
+    load), plus extra samples for short intervals of positive incidence.
 
     For a normal fixed in the local frame, n . s = A cos(w t) + B sin(w t) + C
     exactly (w = 2 pi / P; the frame turns uniformly about the orbit normal,
     the Sun is fixed). A, B, C follow from three values, and the roots from
-    w t = phi +- arccos(-C / R), R = hypot(A, B), phi = atan2(B, A). Two roots
-    can fall inside one grid step (a surface that only just sees the Sun);
-    the lobe between them then gets seven extra samples, so that its energy
-    is not lost (piecewise-linear error about 1.6 % of that small lobe).
+    w t = phi +- arccos(-C / R), R = hypot(A, B), phi = atan2(B, A).
+    A short positive lobe can straddle a grid point or an orbit boundary.
+    Sample the whole lobe before clipping to the requested time window.
     None for inertial attitudes: n . s is constant.
     """
     if attitude.frame == "inertial":
@@ -429,15 +428,15 @@ def _incidence_zero_crossings(
         if R == 0.0 or abs(C) >= R:
             continue  # never changes sign (or only touches zero)
         phi, half = math.atan2(B, A), math.acos(-C / R)
-        base = np.array([phi - half, phi + half]) / w  # one root of each kind
-        k = np.arange(math.floor((t0 - base.max()) / P), math.ceil((t1 - base.min()) / P) + 1)
-        roots = np.sort((base[None, :] + P * k[:, None]).ravel())
-        roots = roots[(roots > t0) & (roots < t1)]
-        found.append(roots)
-        # Consecutive roots with no grid time between them: sample the lobe.
-        for a, b in zip(roots[:-1], roots[1:], strict=True):
-            if not np.any((grid > a) & (grid < b)):
-                found.append(a + (b - a) * np.arange(1, 8) / 8.0)
+        # Incidence is positive from phi - half to phi + half, modulo 2 pi.
+        # For a grazing (nearly parabolic) lobe the relative trapezoid
+        # error with m equal intervals is about 1/m^2. Use at least 32.
+        start, end = (phi - half) / w, (phi + half) / w
+        count = 32 if end - start < 32 * (grid[1] - grid[0]) else 1
+        base = np.linspace(start, end, count + 1)
+        k = np.arange(math.floor((t0 - end) / P), math.ceil((t1 - start) / P) + 1)
+        samples = (base[None, :] + P * k[:, None]).ravel()
+        found.append(samples[(samples > t0) & (samples < t1)])
     if not found:
         return np.empty(0)
     return np.asarray(np.concatenate(found), dtype=np.float64)

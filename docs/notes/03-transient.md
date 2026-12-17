@@ -168,8 +168,9 @@ $\Delta t \gg \tau$ are simply damped to their equilibrium, which is the right
 physical behaviour. The step size is now chosen for **accuracy**, not
 stability.
 
-**Accuracy.** Backward Euler is **first order**: halving $\Delta t$ halves the
-error. For a single exponential mode, the error peaks near $t = \tau$ at about
+**Accuracy.** Backward Euler is **first order**. Once the leading error
+term dominates, halving $\Delta t$ approximately halves the error.
+For a single exponential mode, the error peaks near $t = \tau$ at about
 
 ```math
 e_\mathrm{max} \approx \frac{\Delta t}{2e\,\tau}\,|T_0 - T_\infty|.
@@ -180,8 +181,20 @@ test of case V-04 measures 0.0184 K. Practical guidance:
 
 - Choose $\Delta t$ small compared with the time constants *you care about*
   and with the time scale of the loads (e.g. eclipse entry and exit).
-- Confirm by halving $\Delta t$: if the answer changes by less than your
-  tolerance, the step is adequate.
+- Compare the same quantity $Q$ at $h = \Delta t$, $h/2$ and $h/4$.
+  If $Q(h) = Q(0) + c h + O(h^2)$, the difference
+  $|Q(h) - Q(h/2)|$ estimates the error at $h/2$. For the result at
+  $h$, estimate the error from both refinements.
+
+```math
+e_h \approx 2 |Q(h) - Q(h/2)|
+    \approx \frac{4}{3} |Q(h) - Q(h/4)|.
+```
+
+These estimates depend on first-order convergence. A sampled peak may
+move between time samples as the step changes. Check the peak time and
+refine further if the two estimates disagree. Load sampling and convergence
+to a periodic state also need separate checks.
 
 ## 3.6 Other integrators
 

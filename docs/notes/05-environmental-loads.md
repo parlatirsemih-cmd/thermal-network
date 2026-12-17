@@ -300,11 +300,14 @@ illustrative; the workflow is the point.
    the battery).
 5. **Periodic state.** Start from the steady state under orbit-average
    loads; repeat whole orbits until $\max|T(t+P) - T(t)|$ < 0.01 K.
-6. **Check the time step.** Backward Euler is first order: rerun the runs
-   that set the envelope with $\Delta t/2$; the change of the extremes
-   estimates the error of $\Delta t$ (0.06 K for $P/180$ in the example).
-   Checking one convenient run is not enough: another run of the same model
-   can change by much more (0.74 K for the minimum of one face at β = 69°).
+6. **Check the time step.** For each extreme, keep the same node, case
+   and β and compare $h = P/180$ with $h/2$ and $h/4$. The largest changes
+   relative to $h$ are 0.06 K and 0.09 K. Scaling by 2 and 4/3 respectively
+   gives two first-order estimates of the error at $h$ (section 3.5).
+   Using the unrounded changes gives a larger estimate of 0.13 K.
+   If either estimate reaches 0.5 K, repeat the entire sweep at half
+   the step. This checks the selected extremes.
+   Other runs can change by more (0.74 K for one face minimum at β = 69°).
 7. **Envelope.** For each node, the minimum and maximum over all its runs,
    compared with its limits. In the example all hot extremes but one occur
    at the critical β (±70.2°: no eclipse yet the faces well lit) and all
@@ -319,8 +322,8 @@ up to 0.3 K (non-conservative). See D-020 and
 `experiments/cubesat_face_radiation.py`; proper interior view factors come
 with Phase 2.
 
-The 668 runs take about three minutes; one orbit takes a few hundredths of
-a second.
+The full sweep (682 runs) takes a few minutes. A single orbit with
+precomputed loads takes a few hundredths of a second.
 
 ## 5.8 Assumptions and their limits
 

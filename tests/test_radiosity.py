@@ -239,3 +239,14 @@ def test_failed_add_enclosure_leaves_the_model_unchanged() -> None:
     with pytest.raises(KeyError, match="nobody"):
         add_enclosure(m, ["a", "nobody"], [1.0, 1.0], [1.0, 1.0], F, space=None)
     assert m.radiative_links == []
+
+
+def test_closed_mirrors_rejected_even_without_other_surfaces() -> None:
+    with pytest.raises(ValueError, match="surfaces 0, 1"):
+        radiosity_R([1.0, 1.0], [0.0, 0.0], [[0.0, 1.0], [1.0, 0.0]])
+
+
+def test_open_mirrors_still_exchange_no_heat() -> None:
+    # Only the second mirror sees space. The first can reach it by reflection.
+    R, R_space = radiosity_R([1.0, 2.0], [0.0, 0.0], [[0.0, 1.0], [0.5, 0.0]])
+    assert not R.any() and not R_space.any()

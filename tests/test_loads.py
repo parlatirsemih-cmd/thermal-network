@@ -91,3 +91,23 @@ def test_table_is_not_changed_through_the_caller_s_arrays() -> None:
         table.values[:] = 0.0
     with pytest.raises(ValueError, match="read-only"):
         table.times[0] = -1.0
+
+
+def test_table_fields_cannot_be_replaced_after_integration() -> None:
+    table = LoadTable([0.0, 1.0], {"a": [1.0, 1.0]})
+    with pytest.raises(AttributeError):
+        table.values = table.values * 2
+    with pytest.raises(AttributeError):
+        table.times = table.times + 1
+    with pytest.raises(AttributeError):
+        table.names = ("b",)
+    assert table.names == ("a",)
+    np.testing.assert_array_equal(table.mean(0.0, 1.0), [1.0])
+
+
+def test_table_arrays_cannot_be_made_writeable() -> None:
+    table = LoadTable([0.0, 1.0], {"a": [1.0, 3.0]})
+    for array in (table.times, table.values):
+        with pytest.raises(ValueError):
+            array.setflags(write=True)
+    np.testing.assert_array_equal(table.mean(0.0, 1.0), [2.0])

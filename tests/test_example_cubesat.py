@@ -116,3 +116,50 @@ def test_a_run_without_periodic_state_is_an_error(monkeypatch: pytest.MonkeyPatc
     table = cubesat.case_table(cubesat.unit_tables(orbit), env, cold=False)
     with pytest.raises(RuntimeError, match="no periodic state"):
         cubesat.periodic_run(table, orbit.period, 180)
+
+
+def test_beta_refinement_limits_both_gaps_even_when_minimum_stays_put() -> None:
+    def fake(key: tuple[float, str, float]) -> cubesat.Run:
+        T = np.full((1, len(cubesat.NODES)), 300.0 + abs(key[2]))
+        return cubesat.Run(np.zeros(1), T, 1, 0.0)
+
+    results = {(1.0, "cold_olr", b): fake((1.0, "cold_olr", b)) for b in cubesat.betas(False)}
+    t_sets = [dict.fromkeys(cubesat.NODES, 1.0)]
+    _, change = cubesat.refine_betas(results, fake, t_sets)
+    assert change == 0.0
+    bs = sorted(key[2] for key in results)
+    for _, _, b in cubesat.extreme_keys(results, t_sets[0]).values():
+        i = bs.index(b)
+        for j in (i - 1, i + 1):
+            if 0 <= j < len(bs):
+                assert abs(bs[j] - b) <= cubesat.BETA_STEP_MIN + 1e-9
+
+
+def test_coarse_error_for_first_order_convergence() -> None:
+    # For a coarse error of 0.12 K the two coarse-to-fine changes are
+    # 0.06 and 0.09 K. Both must give the same estimate independently.
+    assert cubesat.coarse_step_error(0.06, 0.0) == pytest.approx(0.12)
+    assert cubesat.coarse_step_error(0.0, 0.09) == pytest.approx(0.12)
+    assert cubesat.coarse_step_error(0.06, 0.09) == pytest.approx(0.12)
+
+
+@pytest.mark.parametrize(("half", "quarter"), [(0.4, 0.6), (0.1, 0.4), (0.25, 0.1)])
+def test_either_refinement_can_require_a_smaller_step(half: float, quarter: float) -> None:
+    assert cubesat.coarse_step_error(half, quarter) >= cubesat.TOL_STEP
+
+
+def test_sweep_rejects_a_step_when_only_quarter_step_detects_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The first comparison alone would accept P/180. The second gives
+    a coarse error estimate of 4/3 times 0.4 K, over the 0.5 K limit."""
+
+    def fake(table: cubesat.LoadTable, period: float, n_steps: int) -> cubesat.Run:
+        T = np.full((1, len(cubesat.NODES)), 300.4 if n_steps == 720 else 300.0)
+        return cubesat.Run(np.zeros(1), T, 1, 0.0)
+
+    monkeypatch.setattr(cubesat, "betas", lambda quick: [0.0])
+    monkeypatch.setattr(cubesat, "periodic_run", fake)
+    monkeypatch.setattr(cubesat, "MAX_STEPS", 180)
+    with pytest.raises(RuntimeError, match="time step not converged"):
+        cubesat.main()

@@ -48,6 +48,14 @@ change between minor versions; such changes are listed under **Changed**.
 
 ### Fixed
 
+- The 3U example now refines every gap above 0.25° next to an extreme.
+  Both time-step comparisons contribute to the first-order error estimate
+  for the reported step. Notes 3 and 5 give the scaling (D-020).
+- Short solar pulses now include samples across grid and orbit boundaries
+  (D-027). The grazing regression stays within 0.1 % of its analytic energy
+  at all tested phases. `LoadTable` prevents field replacement and re-enabling
+  array writes. Closed groups of perfect reflectors raise `ValueError` even
+  when every surface is a reflector.
 - Theory notes, after an independent review: a steady state needs a path to
   a boundary node from every connected group of diffusion nodes, and only
   the block of the diffusion nodes is positive definite (notes 1, 2); Bi
@@ -69,7 +77,7 @@ change between minor versions; such changes are listed under **Changed**.
   refined around every node's extremes; the old grid (±69°, ±75°) missed
   the battery's peak by 2.3 K. The time-step check covers every run that
   sets the envelope; a run without a periodic state or a step finer than
-  P/1440 being needed is an error. 668 runs, about three minutes.
+  P/1440 being needed is an error.
 - Library fixes after an independent review of 9a405ef (D-027):
   `radiosity_R` gives a perfect reflector (ε = 0) exactly zero links (it
   gave 1e-16 m² residues, which became links) and rejects a group of

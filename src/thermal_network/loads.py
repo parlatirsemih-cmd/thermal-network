@@ -23,15 +23,15 @@ class LoadTable:
             in a row to describe a jump; never three times.
         loads: Node name -> loads [W] at ``times``, one value per time.
 
-    The table keeps copies of ``times`` and ``loads``; its own ``times`` and
-    ``values`` arrays are read-only.
+    The table owns its data. Its names, times and values are read-only.
+    Construct a new table to change the loads or sampling times.
 
     Raises:
         ValueError: If the times or loads are malformed or not finite.
     """
 
     def __init__(self, times: ArrayLike, loads: Mapping[str, ArrayLike]) -> None:
-        t = np.array(times, dtype=np.float64)  # own copy: see "read-only" below
+        t = np.asarray(times, dtype=np.float64)
         if t.ndim != 1 or t.size < 2:
             raise ValueError("times must be a 1-D array with at least two entries")
         if not np.all(np.isfinite(t)):
@@ -56,30 +56,43 @@ class LoadTable:
                 raise ValueError(f"loads[{name!r}] must be finite")
             values[row] = v
 
-        self.times: NDArray[np.float64] = t
-        self.names: tuple[str, ...] = names
-        self.values: NDArray[np.float64] = values
+        # Immutable backing buffers prevent callers from re-enabling writes
+        # on the public views and invalidating the cached integrals.
+        self._times = np.frombuffer(t.tobytes(), dtype=np.float64)
+        self._names = names
+        self._values = np.frombuffer(values.tobytes(), dtype=np.float64).reshape(values.shape)
         # Integral of each load from times[0] to times[k] (trapezoids are exact
         # for piecewise-linear data; a jump is a zero-width segment and adds 0).
         segments = 0.5 * (values[:, 1:] + values[:, :-1]) * dt
         self._cumulative: NDArray[np.float64] = np.concatenate(
             [np.zeros((len(names), 1)), np.cumsum(segments, axis=1)], axis=1
         )
-        # The integrals above are computed once; a later change of times or
-        # values would not reach them. Read-only arrays make such a change an
-        # error instead of a silently wrong mean.
-        for array in (self.times, self.values, self._cumulative):
-            array.flags.writeable = False
+        self._cumulative.flags.writeable = False
+
+    @property
+    def times(self) -> NDArray[np.float64]:
+        """Sampling times [s]."""
+        return self._times.view()
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        """Node names in row order."""
+        return self._names
+
+    @property
+    def values(self) -> NDArray[np.float64]:
+        """Heat loads [W], one row per node and one column per time."""
+        return self._values.view()
 
     @property
     def t_start(self) -> float:
         """First time of the table [s]."""
-        return float(self.times[0])
+        return float(self._times[0])
 
     @property
     def t_end(self) -> float:
         """Last time of the table [s]."""
-        return float(self.times[-1])
+        return float(self._times[-1])
 
     def mean(self, t0: float, t1: float) -> NDArray[np.float64]:
         """Exact average of every load over [t0, t1] [W], in ``names`` order.
@@ -100,11 +113,11 @@ class LoadTable:
         """Integral of every load from t_start to t [J]."""
         # Last index with times[k] <= t; for a jump at t this is the value after
         # the jump, whose segment starts at t, so the partial integral is 0.
-        k = int(np.searchsorted(self.times, t, side="right")) - 1
-        if k >= self.times.size - 1:
+        k = int(np.searchsorted(self._times, t, side="right")) - 1
+        if k >= self._times.size - 1:
             return self._cumulative[:, -1].copy()
-        t_k, t_next = self.times[k], self.times[k + 1]
-        v_k, v_next = self.values[:, k], self.values[:, k + 1]
+        t_k, t_next = self._times[k], self._times[k + 1]
+        v_k, v_next = self._values[:, k], self._values[:, k + 1]
         v_t = v_k + (v_next - v_k) * (t - t_k) / (t_next - t_k)
         partial = 0.5 * (v_k + v_t) * (t - t_k)
         return np.asarray(self._cumulative[:, k] + partial, dtype=np.float64)

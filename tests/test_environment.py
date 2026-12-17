@@ -313,13 +313,22 @@ def test_surface_without_emissivity_adds_no_link() -> None:
     assert m.radiative_links == []
 
 
-def test_two_sign_changes_inside_one_step_are_found() -> None:
-    """A surface that only just sees the Sun: its lit part of the orbit is a
-    few seconds long and lies inside one 30 s grid step. Both zero crossings
-    and the short lit part between them must be sampled. Closed form for the
-    absorbed energy of cos(angle) = a cos u - b over one orbit (alpha = 1,
-    1 m^2): S P / pi (a sin z - b z) with cos z = b / a."""
-    o = CircularOrbit(400e3, 45.0, phase_deg=-180 / 186)
+@pytest.mark.parametrize(
+    ("phase", "orbits"),
+    [
+        (-180 / 186, 1),  # both roots in a single grid cell
+        (0.0, 1),  # pulse split across the endpoints
+        (-360 / 186, 1),  # peak on a grid point
+        (-360 / 186 - 0.478, 1),  # first root just before a grid point
+        (-360 / 186 - 0.479, 1),  # first root just after it
+        (0.0, 3),  # include the complete interior pulses, too
+    ],
+)
+def test_grazing_solar_energy(phase: float, orbits: int) -> None:
+    """A full orbit has the same energy at any initial phase. For incidence
+    a cos u - b on this 1 m^2 plate the integral is S P / pi (a sin z - b z)
+    with cos z = b / a. The positive lobe is entirely outside eclipse."""
+    o = CircularOrbit(400e3, 45.0, phase_deg=phase)
     angle = np.deg2rad(44.999)
     surf = Surface("p", 1.0, 1.0, 1.0, (0.0, -np.sin(angle), np.cos(angle)))
     env = Environment(1360.0, 0.0, 0.0, 0.0)
@@ -327,6 +336,7 @@ def test_two_sign_changes_inside_one_step_are_found() -> None:
     b = np.sin(angle) * np.sin(np.pi / 4)
     z = np.arccos(b / a)
     exact = 1360.0 * o.period / np.pi * (a * np.sin(z) - b * z)
-    table = orbital_loads(o, [surf], env, o.period, max_dt=30.0, albedo="simple")
-    energy = table.mean(0.0, o.period)[0] * o.period
-    assert energy == pytest.approx(exact, rel=0.02)
+    table = orbital_loads(o, [surf], env, orbits * o.period, max_dt=30.0, albedo="simple")
+    for i in range(orbits):
+        energy = table.mean(i * o.period, (i + 1) * o.period)[0] * o.period
+        assert energy == pytest.approx(exact, rel=1e-3)
