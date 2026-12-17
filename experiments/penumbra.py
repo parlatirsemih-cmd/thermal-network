@@ -20,15 +20,19 @@ Constants: R_E (WGS 84) and mu from thermal_network.orbit; nominal solar
 radius 695 700 km (IAU 2015 Resolution B3); AU = 149 597 870 700 m (IAU 2012
 Resolution B2).
 
+It also prints, per altitude, the beta band of partial eclipses (penumbra
+only), around the cylinder's critical beta.
+
 Run:  python experiments/penumbra.py
 """
 
 from __future__ import annotations
 
 import math
+import warnings
 
 import numpy as np
-from scipy.integrate import quad
+from scipy.integrate import IntegrationWarning, quad
 
 from thermal_network import CircularOrbit
 from thermal_network.orbit import EARTH_RADIUS
@@ -104,6 +108,21 @@ def transit(altitude: float, beta_deg: float) -> tuple[float, bool, float] | Non
     return duration, u_in is not None, 2.0 * value * seconds_per_radian
 
 
+def partial_band(altitude: float, step: float = 0.01) -> tuple[float, float]:
+    """Beta range [deg] (to ``step``) where the orbit sees only a partial
+    eclipse: from the last beta with an umbra to the first with no penumbra."""
+    b_star = CircularOrbit(altitude=altitude, beta_deg=0.0).beta_critical_deg
+    b = math.floor((b_star - 2.0) / step) * step
+    last_umbra = b
+    with warnings.catch_warnings():  # only the umbra flag is used, not the sunlit-time integral
+        warnings.simplefilter("ignore", IntegrationWarning)
+        while (result := transit(altitude, b)) is not None:
+            if result[1]:
+                last_umbra = b
+            b += step
+    return last_umbra, b
+
+
 def main() -> None:
     rho_e = math.asin(EARTH_RADIUS / (EARTH_RADIUS + 400e3))
     thetas = [rho_e + d * RHO_SUN for d in (-0.9, -0.5, 0.0, 0.5, 0.9)]
@@ -126,6 +145,14 @@ def main() -> None:
             note = "" if umbra else " (partial only)"
             share = 100.0 * diff / period
             print(f"| {label} | {duration:.1f} s{note} | {diff:+.3f} s | {share:.4f} |")
+    print()
+    for altitude in CASES:
+        lo, hi = partial_band(altitude)
+        b_star = CircularOrbit(altitude=altitude, beta_deg=0.0).beta_critical_deg
+        print(
+            f"{altitude / 1e3:.0f} km: umbra up to beta = {lo:.2f}°, partial eclipse only up to "
+            f"{hi:.2f}°, cylinder edge beta* = {b_star:.2f}°"
+        )
 
 
 if __name__ == "__main__":

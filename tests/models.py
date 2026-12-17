@@ -726,14 +726,20 @@ def make_v18b_model(n: int) -> Model:
     return m
 
 
-def v18b_error(n: int, dt: float = V18B_DT) -> float:
-    """V-18b with n nodes: the largest nodal error of theta* at Fo = V18B_FO."""
+def v18b_node_errors(n: int, dt: float = V18B_DT) -> NDArray[np.float64]:
+    """V-18b with n nodes: |theta* - exact| of every node at Fo = V18B_FO,
+    from c0 (insulated face) to c{n-1} (next to the wall)."""
     m = make_v18b_model(n)
     _, T = solve_transient(m, t_end=V18B_TIME, dt=dt)
     x = (np.arange(n) + 0.5) * V18B_L / n
     exact = slab_sudden_wall_temperature(x, V18B_FO, V18B_L)
     theta = (T[-1, [m.index(f"c{i}") for i in range(n)]] - V18B_T_W) / (V18B_T0 - V18B_T_W)
-    return float(np.abs(theta - exact).max())
+    return np.abs(theta - exact)
+
+
+def v18b_error(n: int, dt: float = V18B_DT) -> float:
+    """V-18b with n nodes: the largest nodal error of theta* at Fo = V18B_FO."""
+    return float(v18b_node_errors(n, dt).max())
 
 
 def observed_orders(errors: list[float]) -> NDArray[np.float64]:

@@ -81,7 +81,7 @@ No physical experiment is planned at present; see DECISIONS.md D-012.
 |---|---|---|---|---|---|---|---|
 | R-01a | Orbit-average absorbed heat of a 1 ft unit box (α = ε = 1 on all faces), nadir pointing, 220 nmi, β = 0–90° (8 values) | Direct solar, Earth IR, exact albedo and cylindrical shadow together (D-014 to D-016), against an independent tool | TSS Monte Carlo ("detailed solution"), Rickman (NASA JSC), TFAWS paper, Table 1 | 1 % (relative; TSS uses 10 000 rays per surface and component) | 608.0 Btu/hr at beta = 90 (TSS 607.4); simple model vs Rickman's closed form within 0.09 Btu/hr at all 8 beta | 0.22 % (worst of 8 beta, at beta = 70) | pass |
 | R-01b | Albedo factor of one side of a flat plate tilted 30° from nadir, θ_s = 0, 60, 90°, φ_c = 0, 90, 180°, 720–3510 km | Exact albedo face by face: azimuth effect and sunlit ground beyond the terminator (D-016) | Numerical integration by Convair (Ballinger and Christensen 1961), reproduced in Bannister, NASA TN D-2750, Figure 18, read from the page scan | 0.015 (absolute; source uncertainty: the figure's dashed F_E curve lies 0.007–0.013 above its closed form) | 46 readings; azimuth spread at theta_s = 60, 1766 km: 0.049 (figure 0.049); the figure's dashed F_E curve is 0.013 off its closed form | 0.010 (absolute, worst of 46 readings) | pass |
-| R-01c | Absorbed albedo flux on one plate (α = 1) over one orbit, 55 samples: facing the flight direction at 408 km (β = 0, 45, 80°) and at 300 and 1000 km (β = 0°), facing nadir at 408 km (β = 0°) | Exact albedo along the orbit, terminator included, against an industry tool (D-016, D-022) | ESATAN-TMS results of Meijering, TU Delft MSc thesis (2024), Table 4.1; time series from the thesis repository at commit 2658c76 | 3 % (RMSE in % of the case's mean albedo; one albedo coefficient fitted to all six cases) | a = 0.306; RMSE 1.4, 0.4, 1.6, 1.9, 0.7, 1.6 % (simple model, own fit a = 0.304: 12.7, 0.6, 12.6, 16.6, 10.0, 23.4 %) | 1.9 % (worst of six cases) | pass |
+| R-01c | Absorbed albedo flux on one plate (α = 1) over one orbit, 51–55 samples (51 at β = 80°): facing the flight direction at 408 km (β = 0, 45, 80°) and at 300 and 1000 km (β = 0°), facing nadir at 408 km (β = 0°) | Exact albedo along the orbit, terminator included, against an industry tool (D-016, D-022) | ESATAN-TMS results of Meijering, TU Delft MSc thesis (2024), Table 4.1; time series from the thesis repository at commit 2658c76 | 3 % (RMSE in % of the case's mean albedo; one albedo coefficient fitted to all six cases) | a = 0.306; RMSE 1.4, 0.4, 1.6, 1.9, 0.7, 1.6 %; with a fitted to the other five cases 1.5, 1.6, 1.6, 1.9, 0.8, 1.7 % (simple model, own fit a = 0.304: 12.7, 0.6, 12.6, 16.6, 10.0, 23.4 %) | 1.9 % (worst of six cases) | pass |
 | R-02 | Conduction and radiation in a small box or plate | – | Open-source finite-element code (candidate: Elmer FEM) | – | – | – | planned |
 
 R-01a notes. Rickman's fluxes are 443.7 Btu/(hr ft²) solar, albedo 0.3 and
@@ -159,9 +159,16 @@ its own best coefficient, stays 10–23 % off on the flight-direction faces:
 its curve is symmetric about noon, while the real one is shifted earlier: a
 face looking ahead sees the ground the spacecraft is about to fly over, so
 its albedo rises and falls before the sub-satellite Sun angle says it should.
-At nadir the simple model is good (0.6 %). Its errors here follow the thesis's Table 4.1 (e.g. 23.4 % at 1000 km
-in both), which points to the simple model, not to the coefficient or the
-orbit, as the cause of the discrepancy reported there. Time is matched by
+At nadir the simple model is good (0.6 %). The thesis's Table 4.1 uses
+another definition of the percentage (its code divides by the mean of its
+own model on a fine angle grid and drops outliers), so it is not compared
+number by number; its pattern is the same (small at nadir, largest on the
+flight-direction faces and at 1000 km), which points to the simple model,
+not to the coefficient or the orbit, as the cause of the discrepancy
+reported there. The fitted coefficient is not tuned to each case: fitted to
+five cases and tested on the sixth, the exact model stays within 0.8–1.9 %.
+The samples are not equally spaced in time and the RMSE weights them
+equally. Time is matched by
 orbit angle from noon: ESATAN's period differs from ours by 0.03 %.
 
 R-01c plot: `docs/images/r01c_esatan.png`, made by

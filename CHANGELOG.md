@@ -48,6 +48,22 @@ change between minor versions; such changes are listed under **Changed**.
 
 ### Fixed
 
+- Theory notes, after an independent review: a steady state needs a path to
+  a boundary node from every connected group of diffusion nodes, and only
+  the block of the diffusion nodes is positive definite (notes 1, 2); Bi
+  through a panel's thickness says nothing about in-plane gradients (note 1);
+  Newton is quadratic only at a simple root (note 2, `solve_steady`); with
+  radiation the modes can be complex, the explicit-Euler stability limit is
+  not always twice the positivity bound, C/Δt does not always improve the
+  condition number, and transient sensitivities need their own equation
+  (note 3); the partial-eclipse band at 400 km is 69.95–70.49° (note 4,
+  `experiments/penumbra.py` prints it); the albedo grid error is the worst
+  of V-12's cases, short-time TM pairs are not harsher for every node, and
+  the cell efficiency is relative to the incident sunlight (note 5,
+  `examples/cubesat_3u.py`). D-026: the worst node of V-18 is next to the
+  fixed boundary in the fin only. R-01c: 51–55 samples, the error measure
+  is not the thesis's, and a leave-one-out test of the fitted coefficient
+  (0.8–1.9 %) is added (D-022 amendment).
 - `examples/cubesat_3u.py` (D-020 amendment): the β grid now contains the
   critical β (70.218° at 400 km), where most hot extremes are, and is
   refined around every node's extremes; the old grid (±69°, ±75°) missed

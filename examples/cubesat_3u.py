@@ -137,7 +137,9 @@ def internal_radiation() -> list[tuple[str, str, float]]:
 
 def outer_surfaces(cold: bool) -> list[Surface]:
     """Outer sides. Cold cases: the cells convert a fraction eta of the
-    absorbed sunlight into electricity, so alpha_eff = alpha - eta (D-020)."""
+    incident sunlight (direct and albedo) into electricity, so
+    alpha_eff = alpha - eta (D-020). Were eta a fraction of the absorbed
+    light, it would be alpha (1 - eta)."""
     eta = value("cell_efficiency") if cold else 0.0
     out = []
     for f, n in FACES.items():

@@ -170,9 +170,10 @@ shade-side face, while the simple model gives them the same: −19 % and
 **What the code does.** `orbital_loads` evaluates the integral above on a
 fixed 128 × 256 grid over the visible cap (Gauss–Legendre in the polar
 angle, midpoint rule in azimuth). The cap is fixed in the local frame for any
-attitude, so the geometry is computed once and only the sunlit weight
-$\max(0, \hat P\cdot\hat s)$ changes from row to row. The grid error is
-7·10⁻⁶ on $F_a$ (V-12). The simple model is kept as an option for hand checks
+attitude, so the integration points and weights are computed once; from row
+to row the sunlit weight $\max(0, \hat P\cdot\hat s)$ changes, and for an
+attitude fixed in inertial space also the surface's view of each point. The
+grid error is at most 7·10⁻⁶ on $F_a$ over the 64 cases of V-12. The simple model is kept as an option for hand checks
 and for comparison with older data.
 
 **Validation.** R-01a compares the orbit-average loads of a cube with NASA's
@@ -252,7 +253,13 @@ Further details (D-017):
 - **Constant extremes.** The chosen pair is held for the whole orbit. The TM
   itself applies short extremes only as pulses, centred on orbit noon in hot
   cases and on orbit midnight in cold cases, over a one-orbit base
-  environment, so our envelope is harsher than the TM's method.
+  environment, so our envelope is usually harsher than the TM's method.
+  Not for every node, though: a pair is an albedo and an OLR value, and a
+  short-time hot-albedo pair can have a lower OLR than the one-orbit pair
+  (51.6°: 0.47 and 180 W/m² for 128 s, 0.31 and 204 W/m² for 5400 s). A
+  surface with α = 0 and ε > 0 that sees the Earth gets less heat from the
+  first. How much this moves the envelope of all six cases together has not
+  been measured.
 - **Sun-synchronous orbits** ($i'$ = 82.6°) fall in the high band. For
   sun-synchronous orbits that stay in daylight (dawn–dusk orbits outside
   their eclipse season) the TM notes that the 6 h and 24 h
@@ -281,8 +288,11 @@ illustrative; the workflow is the point.
 3. **Loads are linear in the environment.** A load table for unit solar
    flux, unit albedo and unit OLR is computed once per β; each of the six
    cases is then a weighted sum. Solar cells: in hot cases all absorbed
-   sunlight becomes heat; in cold cases the electrical fraction η leaves, so
-   $\alpha_\text{eff} = \alpha - \eta$.
+   sunlight becomes heat; in cold cases the electrical power leaves. With
+   the cell efficiency η defined, as usual, relative to the incident
+   sunlight, $\alpha_\text{eff} = \alpha - \eta$; the same applies to albedo
+   light. (Were η a fraction of the absorbed light, it would be
+   $\alpha(1 - \eta)$: 0.645 instead of 0.61 in the example.)
 4. **Sweep β** over its full range (±75° here), with the critical β and
    points around it, then refine the steps next to each node's extremes: a
    fixed grid can step over the hottest orbit (in the example it is at the

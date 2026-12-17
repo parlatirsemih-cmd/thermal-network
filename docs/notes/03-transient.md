@@ -54,10 +54,17 @@ the solution is a sum of decaying **modes**:
 ```
 
 where $\lambda_k$ are the eigenvalues of $-\mathbf C^{-1}\mathbf K$ and
-$\mathbf v_k$ the corresponding mode shapes. Because $\mathbf K$ is symmetric
-positive definite (chapter 2), all $\lambda_k$ are real and negative: every
-mode decays, none oscillates. With radiation the same holds locally with
-$\mathbf J$ in place of $-\mathbf K$.
+$\mathbf v_k$ the corresponding mode shapes. For conduction only,
+$\mathbf C^{-1}\mathbf K$ is similar to the symmetric
+$\mathbf C^{-1/2}\mathbf K\,\mathbf C^{-1/2}$, and with boundary nodes as in
+chapter 2 it is positive definite: all $\lambda_k$ are real and negative,
+every mode decays, none oscillates. With radiation, $\mathbf J$ takes the
+place of $-\mathbf K$ locally, but it is no longer symmetric (its entries carry
+$T^3$ of the column's node), and the eigenvalues can come in complex pairs:
+three nodes linked by conduction and radiation, steady at 400, 200 and 300 K,
+give −0.138 and −0.231 ± 0.018i s⁻¹ (`tests/test_jacobian.py`). They still all
+decay; $-1/\mathrm{Re}\,\lambda$ is the decay time, and the small imaginary
+part shows no visible oscillation.
 
 Validation case V-05 is a two-node example with $\tau_1 \approx 2070$ s and
 $\tau_2 \approx 181$ s. The fast mode is the two nodes equalising with each
@@ -103,9 +110,15 @@ physically impossible. To keep all coefficients non-negative:
 \Delta t \;\le\; \min_i \frac{C_i}{\sum_j G_{ij}}.
 ```
 
-(With radiation, include $4\sigma R_{ij} T^3$ in the sum.) Strictly, the
-method stays stable up to about twice this value, but in that range the
-results oscillate unphysically, so the bound above is the practical limit.
+(With radiation, include $4\sigma R_{ij} T^3$ in the sum.) Stability, i.e.
+errors that do not grow, needs $\Delta t \lt 2/\lambda_\text{max}$ of
+$\mathbf C^{-1}\mathbf K$. For a single node that is exactly twice the bound
+above, but in a network it can be almost the same: two nodes of
+$C$ = 1 J/K, linked by 1 W/K to each other and by 0.01 W/K each to a
+boundary, give 1/1.01 = 0.990 s for the bound above and 2/2.01 = 0.995 s
+for stability. Between the two the solution stays bounded but its error
+changes sign from step to step (for one node at $\Delta t/\tau = 1.5$ it is
+multiplied by −0.5 each step), so the bound above is the practical limit.
 
 **Connection to the textbook criterion.** In Incropera's finite-difference chapter the
 explicit method requires $\mathrm{Fo} = \alpha \Delta t / \Delta x^2 \le 1/2$
@@ -136,8 +149,11 @@ Now $\mathbf T^{n+1}$ appears on both sides, so each step requires solving a
 ```
 
 The term $\mathbf C/\Delta t$ acts like an extra conductance tying each node to
-its own previous temperature. It makes the matrix better conditioned than the
-steady one, and a good initial guess is free: the previous step.
+its own previous temperature. It makes the matrix non-singular even without
+boundary nodes, and a good initial guess is free: the previous step. It does
+not always make it better conditioned: with $-\mathbf J = \mathbf I$,
+$\Delta t$ = 1 s and $\mathbf C$ = diag(1, 1000) J/K the condition number
+grows from 1 to 1001/2 = 500.5.
 
 **Why pay for that?** Backward Euler is **unconditionally stable** for decaying
 problems: no step size makes it blow up. A mode with time constant $\tau$ is
@@ -242,7 +258,7 @@ Modern tools also use sparse direct solvers.
 | Very small, unimportant capacity | Arithmetic node ($C = 0$) | Removes stiffness at the source |
 | Need high accuracy with large steps | BDF/Radau, or CN if no stiff modes | Higher order |
 | Very large model ($10^4$+ nodes) | Sparse matrices; CG if symmetric, otherwise sparse LU or GMRES | Memory and speed |
-| Sensitivities, test correlation | Reuse the Jacobian | $\partial\mathbf T/\partial p = -\mathbf J^{-1} \partial\mathbf F/\partial p$ |
+| Sensitivities, test correlation | Reuse the Jacobian | Steady: $\partial\mathbf T/\partial p = -\mathbf J^{-1} \partial\mathbf F/\partial p$. Transient: integrate $\mathbf C\,\dot{\mathbf S} = \mathbf J\mathbf S + \partial\mathbf F/\partial p - (\partial\mathbf C/\partial p)\,\dot{\mathbf T}$ for $\mathbf S = \partial\mathbf T/\partial p$, from the sensitivity of the initial state |
 
 ## 3.10 Exercises
 

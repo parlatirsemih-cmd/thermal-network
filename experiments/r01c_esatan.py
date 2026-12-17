@@ -18,8 +18,12 @@ exact cap integral and from the simple model F_E cos(theta_ss) (D-016).
 ESATAN's albedo coefficient a is not stated, so one a is fitted by least
 squares to all six cases together (and, for information, one per case);
 S = 1414 W/m^2 is inferred from the direct-solar peaks, which the script
-checks. Error: RMSE of the albedo series in % of the case's mean ESATAN
-albedo, as in the thesis.
+checks. Error: RMSE over the ESATAN samples of a case, in % of that case's
+mean ESATAN albedo. The thesis defines its % differently (its code divides
+by the mean of its own model on a fine angle grid and drops outliers), so
+its Table 4.1 is shown for the pattern, not compared number by number. The
+samples are not equally spaced in time; the RMSE weights them equally. A
+leave-one-out column fits a to the other five cases and tests the sixth.
 
 Run:  python experiments/r01c_esatan.py PATH_TO_ThermalAnalysis [--plot FILE.png]
 """
@@ -156,17 +160,21 @@ def report(series: list[Series]) -> tuple[float, float]:
     print()
     print(f"Albedo, one a for all six cases: exact a = {a_exact:.4f}, simple a = {a_simple:.4f}")
     print(
-        "| Case | Exact | Simple | Exact, own a | Simple, own a "
-        f"| Exact, a = {FIXED_A} | Simple, a = {FIXED_A} | Thesis code (Table 4.1) |"
+        "| Case | Samples | Exact | Simple | Exact, a from the other five | Exact, own a "
+        f"| Simple, own a | Exact, a = {FIXED_A} | Simple, a = {FIXED_A} "
+        "| Thesis code (Table 4.1, own definition) |"
     )
-    print("|---|---|---|---|---|---|---|---|")
+    print("|---|---|---|---|---|---|---|---|---|---|")
     worst = 0.0
-    for s in series:
+    for k, s in enumerate(series):
         e = rmse_pct(s, "exact", a_exact)
         worst = max(worst, e)
         own_e, own_s = fit_a([s], "exact"), fit_a([s], "simple")
+        held_out = fit_a(series[:k] + series[k + 1 :], "exact")
         print(
-            f"| {s.case.label} | {e:.1f} % | {rmse_pct(s, 'simple', a_simple):.1f} % "
+            f"| {s.case.label} | {len(s.albedo)} | {e:.1f} % "
+            f"| {rmse_pct(s, 'simple', a_simple):.1f} % "
+            f"| {rmse_pct(s, 'exact', held_out):.1f} % "
             f"| {rmse_pct(s, 'exact', own_e):.2f} % (a = {own_e:.3f}) "
             f"| {rmse_pct(s, 'simple', own_s):.1f} % (a = {own_s:.3f}) "
             f"| {rmse_pct(s, 'exact', FIXED_A):.1f} % | {rmse_pct(s, 'simple', FIXED_A):.1f} % "

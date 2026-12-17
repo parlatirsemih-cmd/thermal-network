@@ -41,6 +41,7 @@ from models import (
     observed_orders,
     v08_error_bound,
     v18b_error,
+    v18b_node_errors,
 )
 
 from thermal_network import solve_transient
@@ -107,3 +108,11 @@ def test_v18b_slab_nodal_order() -> None:
     the spatial error at N = 16 (VALIDATION.md, V-18 notes)."""
     orders = observed_orders([v18b_error(n) for n in V18B_NS])
     np.testing.assert_allclose(orders, 2.0, atol=V18_P_TOL)
+
+
+def test_v18b_worst_node_is_not_next_to_the_wall() -> None:
+    """Unlike the fin (V-18a), the slab's worst node is inside, and the node
+    next to the fixed-temperature wall has the smallest error."""
+    e = v18b_node_errors(8)
+    assert 0 < int(np.argmax(e)) < 7
+    assert int(np.argmin(e)) == 7 and e[-1] < 0.25 * e.max()

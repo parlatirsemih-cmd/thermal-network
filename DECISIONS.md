@@ -924,9 +924,12 @@ illustrative, so the margins it prints are not a design result.
   ±y −2.9 K, +z −1.6 K, −z −1.0 K, end faces +0.5 to +0.7 K, stack and
   battery +0.3 K, cold minima at most 0.3 K.
 - *Not yet compared:* the cylindrical shadow against a penumbra model right
-  at β*, where the peak sits. D-014 gives up to tens of seconds of misplaced
-  sunlight per orbit within about a degree of β*; the size of that effect on
-  the hot peak is open.
+  at β*, where the peak sits. At 400 km the eclipse is partial only from
+  69.95° to 70.49° (`experiments/penumbra.py`), and β* = 70.22° lies in the
+  middle of that band: with a penumbra, the orbit at β* still loses part of
+  its sunlight, and the first orbit without any shadow is at 70.49°. The
+  size of that effect on the hot peak is open (the package has no penumbra
+  load model).
 
 ---
 
@@ -1024,6 +1027,15 @@ here. He no longer has the ESATAN settings of these runs, so the albedo
 coefficient stays fitted and the solar constant inferred, as above. The
 licence situation of the files is unchanged: they are still not copied into
 this repository.
+
+**Amendment to D-022 (2026-12-17, independent review).** The error measure
+was described as the thesis's; it is not. Ours is the RMSE over a case's
+ESATAN samples divided by that case's mean ESATAN albedo; the thesis code
+divides by the mean of its own model on a fine angle grid and drops
+outliers. Table 4.1 is therefore shown for its pattern only. The β = 80°
+case has 51 samples, not 55. A leave-one-out test of the fitted coefficient
+(fitted to five cases, tested on the sixth) gives 0.8–1.9 %, so the single
+coefficient is not tuned to each case (`experiments/r01c_esatan.py`).
 
 ---
 
@@ -1222,6 +1234,13 @@ of the temperature step off at Fo = 0.2. It also shows where a nodal model
 is least accurate: the node next to a fixed-temperature boundary. The node
 count of the CubeSat itself is checked in its own study (face split into
 2 × 2 and 4 × 4 nodes) when its interior radiation is added.
+
+**Amendment (2026-12-17, independent review).** The sentence above on the
+least accurate node generalises V-18a. In V-18b the worst node is inside the
+slab and the node next to the fixed-temperature wall has the smallest error
+(`tests/test_analytic_transient.py`). Where the worst node sits depends on the
+case; second order was observed in these regular one-dimensional cases only,
+and the CubeSat's node count still needs its own study.
 
 ---
 

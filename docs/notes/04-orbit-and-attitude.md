@@ -199,9 +199,11 @@ and the two cancel. `experiments/penumbra.py` compares the sunlit time per
 orbit of a full penumbra model with the cylinder: below 0.35 s per orbit at
 400 km up to β = 68°. The penumbra *transit* itself grows with β (8 s at
 β = 0, 48 s at 68°), so the argument is energy cancellation, not a short
-penumbra. Within about a degree of $\beta^\ast$, where the eclipse is only
-partial, the cylinder misplaces up to tens of seconds of sunlight per orbit
-(D-014 gives the table and the limitations).
+penumbra. In a narrow band around $\beta^\ast$, where the eclipse is only
+partial (at 400 km from 69.95° to 70.49°, around $\beta^\ast$ = 70.22°;
+`experiments/penumbra.py`), the cylinder misplaces up to tens of seconds of
+sunlight per orbit (D-014 gives the table and the limitations). Below the
+band, at 69.5° for example, there is still a full umbra.
 
 ## 4.5 Attitude
 

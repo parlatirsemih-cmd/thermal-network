@@ -63,7 +63,11 @@ with $h$ the heat transfer coefficient at the surface, $L_c$ a characteristic
 length (volume divided by surface area) and $k$ the conductivity. If
 $\mathrm{Bi} \lesssim 0.1$, the temperature inside is nearly uniform and one
 node is a good approximation (Incropera, *lumped capacitance method*). If not,
-split the part into more nodes.
+split the part into more nodes. The number holds for the length and the
+boundary conditions it was computed with: for a thin panel, Bi based on its
+thickness says the temperature is uniform *through* the panel, not *along*
+it. A local heat source on the panel (a component, a heater) still makes
+in-plane gradients, which need their own check.
 
 Choosing nodes is an engineering decision, not a mathematical one. More nodes
 give more spatial detail but more input data to get right and more to check.
@@ -199,10 +203,14 @@ temperature-controlled test fixture or a large structure that barely changes
 temperature are others. Mathematically it is a node with infinite heat
 capacity.
 
-Every useful model needs at least one boundary node (or another way for heat
-to leave). Without one, energy has nowhere to go: with heat input the
-temperatures rise forever, and without it the steady temperatures are not
-unique. Chapter 2 shows how this appears in the mathematics.
+For a steady state, every connected group of diffusion nodes needs a path
+of links to a boundary node; one boundary node somewhere in the model is not
+enough if part of the network is not linked to it. Without such a path,
+energy has nowhere to go: with heat input the temperatures of that group
+rise forever, and without it its steady temperatures are not unique.
+Chapter 2 shows how this appears in the mathematics. A transient run needs
+no boundary node: it starts from the initial temperatures, and an insulated
+model simply keeps its energy.
 
 ## 1.7 The energy balance: one equation per node
 
@@ -284,8 +292,10 @@ B and C, and B connects to C), you need the solvers of chapter 2.
 How many nodes is "more"? Validation case V-18 in `VALIDATION.md` measures
 it on two analytic cases: the error falls as $1/N^2$ when a part is split into
 $N$ nodes, and for its fin ($mL = 1$) a single node draws 12.5 % less heat
-from the base than the exact solution. The node next to a fixed-temperature
-boundary is the least accurate one.
+from the base than the exact solution. Where the worst node sits depends on
+the case: in the fin it is the one next to the base, linked to its fixed
+temperature through half a cell; in the slab it is in the middle, and the
+node next to the wall has the smallest error.
 
 A model is only as good as its inputs. The most uncertain inputs are usually
 contact conductances, emissivities and the node breakdown itself. This is why

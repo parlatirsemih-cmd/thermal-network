@@ -147,9 +147,12 @@ and each iteration solves a linear system:
 \mathbf T^{(n+1)} = \mathbf T^{(n)} + \Delta\mathbf T.
 ```
 
-Near the solution Newton converges **quadratically**: the number of correct
-digits roughly doubles every iteration. A well-posed thermal model typically
-converges in a handful of iterations.
+Near a simple root (one where the Jacobian is not singular) Newton converges
+**quadratically**: the number of correct digits roughly doubles every
+iteration. A well-posed thermal model typically converges in a handful of
+iterations. At a multiple root it is only linear: a node that radiates to a
+0 K sink and has no load has $F = -\sigma R T^4$, the root $T = 0$ four times
+over, and each Newton step gives $T - F/F' = \tfrac34 T$.
 
 ## 2.4 What the Jacobian means physically
 
@@ -239,8 +242,11 @@ carries heat both ways. It is also **positive semi-definite**:
 ```
 
 This is the second law of thermodynamics in matrix form: heat only flows
-downhill. With at least one boundary node, $\mathbf K$ becomes positive
-definite and the solution is unique. This structure brings three benefits:
+downhill. The full $\mathbf K$ stays semi-definite (a uniform temperature
+change costs nothing). Remove the rows and columns of the boundary nodes: if
+every connected group of diffusion nodes has a path of links to a boundary
+node, the remaining block $\mathbf K_{ff}$ is positive definite and the
+solution is unique. `solve_steady` checks this path condition first. This structure brings three benefits:
 
 1. **Cholesky factorisation** can be used: about half the work of a general LU
    factorisation and stable without pivoting.

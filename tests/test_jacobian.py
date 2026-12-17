@@ -7,7 +7,7 @@ import pytest
 from models import make_complex_model, make_mixed_model
 from numpy.typing import NDArray
 
-from thermal_network import Model, jacobian, net_heat
+from thermal_network import SIGMA, Model, jacobian, net_heat, solve_steady
 
 MODELS: dict[str, Callable[[], Model]] = {
     "mixed": make_mixed_model,
@@ -84,3 +84,23 @@ def test_wrong_shape_rejected() -> None:
     m = make_mixed_model()
     with pytest.raises(ValueError, match="shape"):
         jacobian(m, np.array([300.0, 290.0]))
+
+
+def test_mixed_network_can_have_complex_modes() -> None:
+    """Theory note 3: with radiation J is not symmetric, and C^-1 J can have
+    complex eigenvalues. Three nodes of 1 J/K, steady at 400, 200 and 300 K
+    (loads chosen for that), linked by conduction and one radiative link."""
+    m = Model()
+    for name, T0, q in (("a", 400.0, 46.23), ("b", 200.0, 21.02), ("c", 300.0, 41.58)):
+        m.add_node(name, capacitance=1.0, T0=T0, q=q)
+    m.add_boundary("s", T=3.0)
+    for name, G in (("a", 0.09), ("b", 0.16), ("c", 0.14)):
+        m.add_conductor(name, "s", G)
+    m.add_conductor("a", "c", 0.03)
+    m.add_conductor("b", "c", 0.03)
+    m.add_radiative_link("a", "b", 0.01 / (4.0 * SIGMA * 200.0**3))
+    T = solve_steady(m)
+    np.testing.assert_allclose(T[:3], [400.0, 200.0, 300.0], atol=1e-6)
+    lam = np.sort_complex(np.linalg.eigvals(jacobian(m, T)[:3, :3]))
+    np.testing.assert_allclose(lam, [-0.231215 - 0.017975j, -0.231215 + 0.017975j, -0.137570],
+                               atol=1e-6)  # fmt: skip
