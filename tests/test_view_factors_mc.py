@@ -88,3 +88,22 @@ def test_rejects_bad_input() -> None:
         Rectangle((0.0, 0.0, np.nan), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
     with pytest.raises(ValueError, match="n_rays"):
         monte_carlo_view_factors(box_rectangles(1.0, 1.0, 1.0), 0)
+
+
+@pytest.mark.parametrize("offset", [0.0, 6.8e6])
+def test_result_does_not_depend_on_the_coordinate_origin(offset: float) -> None:
+    """Two 0.1 m squares 1 mm apart, moved far from the origin (an
+    Earth-centred frame) and turned: still within 4 standard errors of the
+    closed form. The hit threshold must follow the scene's size, not the
+    size of its coordinates."""
+    c, s = np.cos(0.7), np.sin(0.7)
+    x, y = np.array([0.1 * c, 0.1 * s, 0.0]), np.array([-0.1 * s, 0.1 * c, 0.0])
+    o = np.array([offset, -0.5 * offset, 0.25 * offset])
+    pair = [
+        Rectangle(tuple(o), tuple(x), tuple(y)),
+        Rectangle(tuple(o + [0.0, 0.0, 0.001]), tuple(y), tuple(x)),
+    ]
+    n = 100_000
+    F_mc = monte_carlo_view_factors(pair, n, seed=5)[0, 1]
+    F = parallel_rectangles(0.1, 0.1, 0.001)
+    assert abs(F_mc - F) < 4.0 * np.sqrt(F * (1.0 - F) / n)

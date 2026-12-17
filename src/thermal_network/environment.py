@@ -137,8 +137,16 @@ class Surface:
             raise ValueError(f"normal of {self.node!r} must be a non-zero 3-vector")
         object.__setattr__(self, "normal", tuple(float(c) for c in n / length))
 
-    def add_to(self, model: Model, space: str = "space") -> RadiativeLink:
-        """Add this surface's emission to deep space: R = eps * A to ``space``."""
+    def add_to(self, model: Model, space: str = "space") -> RadiativeLink | None:
+        """Add this surface's emission to deep space: R = eps * A to ``space``.
+
+        With eps = 0 the surface emits nothing and no link is added (None is
+        returned); its absorbed sunlight still comes through ``orbital_loads``.
+        """
+        if self.emissivity == 0.0:
+            model.index(self.node)  # same name checks as with a link
+            model.index(space)
+            return None
         return model.add_radiative_link(self.node, space, R=self.emissivity * self.area)
 
 
@@ -394,26 +402,42 @@ def _incidence_zero_crossings(
     grid: NDArray[np.float64],
 ) -> NDArray[np.float64]:
     """Times where n . s changes sign for any of the normals (a kink in a
-    load), by bisection. None for inertial attitudes: n . s is constant."""
+    load), plus samples of lit parts too short to contain a grid time.
+
+    For a normal fixed in the local frame, n . s = A cos(w t) + B sin(w t) + C
+    exactly (w = 2 pi / P; the frame turns uniformly about the orbit normal,
+    the Sun is fixed). A, B, C follow from three values, and the roots from
+    w t = phi +- arccos(-C / R), R = hypot(A, B), phi = atan2(B, A). Two roots
+    can fall inside one grid step (a surface that only just sees the Sun);
+    the lobe between them then gets seven extra samples, so that its energy
+    is not lost (piecewise-linear error about 1.6 % of that small lobe).
+    None for inertial attitudes: n . s is constant.
+    """
     if attitude.frame == "inertial":
         return np.empty(0)
     s = orbit.sun_direction()
     in_local = body_normals @ attitude.matrix.T
-    found = []
+    P = orbit.period
+    w = 2.0 * math.pi / P
+    t0, t1 = float(grid[0]), float(grid[-1])
+    found: list[NDArray[np.float64]] = []
     for n in in_local:
-
-        def cos_sun(t: NDArray[np.float64], n: NDArray[np.float64] = n) -> NDArray[np.float64]:
-            return np.asarray(local_frame(orbit, t) @ n @ s, dtype=np.float64)
-
-        values = cos_sun(grid)
-        idx = np.flatnonzero(np.sign(values[:-1]) * np.sign(values[1:]) < 0)
-        lo, hi = grid[idx].copy(), grid[idx + 1].copy()
-        v_lo = values[idx]
-        for _ in range(60):  # bisection to ~1e-18 of the step
-            mid = 0.5 * (lo + hi)
-            v_mid = cos_sun(mid)
-            same = np.sign(v_mid) == np.sign(v_lo)
-            lo, v_lo = np.where(same, mid, lo), np.where(same, v_mid, v_lo)
-            hi = np.where(same, hi, mid)
-        found.append(0.5 * (lo + hi))
+        f = local_frame(orbit, np.array([0.0, P / 4.0, P / 2.0])) @ n @ s
+        C = 0.5 * (f[0] + f[2])
+        A, B = f[0] - C, f[1] - C
+        R = math.hypot(A, B)
+        if R == 0.0 or abs(C) >= R:
+            continue  # never changes sign (or only touches zero)
+        phi, half = math.atan2(B, A), math.acos(-C / R)
+        base = np.array([phi - half, phi + half]) / w  # one root of each kind
+        k = np.arange(math.floor((t0 - base.max()) / P), math.ceil((t1 - base.min()) / P) + 1)
+        roots = np.sort((base[None, :] + P * k[:, None]).ravel())
+        roots = roots[(roots > t0) & (roots < t1)]
+        found.append(roots)
+        # Consecutive roots with no grid time between them: sample the lobe.
+        for a, b in zip(roots[:-1], roots[1:], strict=True):
+            if not np.any((grid > a) & (grid < b)):
+                found.append(a + (b - a) * np.arange(1, 8) / 8.0)
+    if not found:
+        return np.empty(0)
     return np.asarray(np.concatenate(found), dtype=np.float64)

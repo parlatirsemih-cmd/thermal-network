@@ -1181,3 +1181,57 @@ of the temperature step off at Fo = 0.2. It also shows where a nodal model
 is least accurate: the node next to a fixed-temperature boundary. The node
 count of the CubeSat itself is checked in its own study (face split into
 2 × 2 and 4 × 4 nodes) when its interior radiation is added.
+
+---
+
+## D-027 Library fixes after an independent review — accepted
+
+Date: 2026-12-17.
+
+**Context.** An independent review of 9a405ef reproduced every validation
+case and found library faults that no test covered. Each one was reproduced
+here before fixing, and each now has a test that fails on 9a405ef.
+
+**Decisions.**
+
+- *Perfect reflectors in the radiosity network (D-024).* R_ij = A_i ε_i B_ij,
+  so a surface with ε = 0 has no exchange of its own: its row, column and
+  R_space are set to exactly zero after the solve. Before, rounding left
+  ~1e-16 m², which `add_enclosure` turned into links; a loaded node joined
+  to the network only through them solved to an unphysical temperature
+  instead of an error. Small positive ε are kept. A group of
+  reflectors that see only each other (no view to an absorbing surface or
+  to space) makes the radiosity equations singular: it is rejected with an
+  error naming the surfaces (owner, 2026-12-17). *Alternative:* the
+  reformulation R_ij = A_i ε_i (F B)_ij with B = (I − diag(1 − ε) F)⁻¹ diag(ε),
+  which avoids the subtraction; more change for the same result here.
+- *`add_enclosure` is atomic:* all node names, including `space`, are checked
+  before the first link is added, so a failed call leaves the model as it was.
+- *Monte Carlo view factors (D-025) in the scene's own frame:* the origins are
+  shifted by their mean before tracing. The hit threshold t_min = 1e-9 × size
+  took its size from the absolute coordinates, so a scene 6.8e6 m from the
+  origin (an Earth-centred frame) lost every hit closer than 6.8 mm. Scenes
+  near the origin give the same numbers as before (V-17 unchanged).
+- *`LoadTable` (D-013)* copies its times and loads and makes its arrays
+  read-only: its integrals are computed once, so a later change made through
+  the caller's array or the table's own one gave a wrong mean silently.
+- *`grey_body_R` (D-020)* rejects A_a F_ab > A_b (F_ba > 1, an impossible
+  geometry); *`Surface.add_to`* adds no link for ε = 0 and returns None.
+- *Solar incidence kinks (D-015).* For a normal fixed in the local frame,
+  n·s = A cos ωt + B sin ωt + C exactly, so the crossings are found in
+  closed form (they agree with the former bisection to rounding). A sign test
+  on the grid missed two crossings inside one step: a surface that only just
+  sees the Sun lost its short lit part (0 J instead of 0.234 J per orbit at
+  30 s steps). Such a part now gets seven extra samples, which keeps 98.4 %
+  of its energy (owner: fix now rather than document).
+- *Solvers.* `solve_steady` returns the fixed temperatures of a model of
+  boundary nodes only, as `solve_transient` does. Both solvers raise an
+  error when the converged, unlimited Newton step leaves a diffusion node
+  below 0 K (e.g. a node at 0 K that loses heat): there is no physical state,
+  and setting it to 0 K would break the energy balance. The `tol` docstring
+  of `solve_steady` no longer claims quadratic convergence at a multiple
+  root (a node radiating to a 0 K sink with no load converges linearly).
+
+**Rationale.** All of these were silent: a wrong number without an error.
+The fixes either make the number right or turn it into a clear error, and
+none changes a validated result (VALIDATION.md is unchanged byte for byte).

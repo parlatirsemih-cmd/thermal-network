@@ -71,3 +71,10 @@ def test_cold_node_next_to_hot_node(T_cold: float, T_hot: float) -> None:
     T_hot_exact = 100.0 + 1.0 / 1.0  # all 1 W leaves through G = 1 W/K
     T_cold_exact = (T_hot_exact**4 + 1.0 / (SIGMA * 0.01)) ** 0.25
     np.testing.assert_allclose(T, [T_cold_exact, T_hot_exact, 100.0], rtol=0, atol=1e-6)
+
+
+def test_model_of_boundaries_only_returns_their_temperatures() -> None:
+    """Nothing to solve: the fixed temperatures, as solve_transient does."""
+    m = Model()
+    m.add_boundary("b", T=300.0)
+    np.testing.assert_array_equal(solve_steady(m), [300.0])

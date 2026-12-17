@@ -153,9 +153,12 @@ def solve_steady(
             model's initial temperatures. Boundary entries are ignored.
         tol: Convergence tolerance [K]. The iteration stops when the largest
             temperature change of a full (undamped) Newton step is below
-            ``tol``; that step is applied before returning. Close to the
-            solution Newton converges quadratically, so the remaining error is
-            far below ``tol``.
+            ``tol``; that step is applied before returning. Close to a simple
+            root Newton converges quadratically, so the remaining error is
+            then far below ``tol``. Not at a multiple root: a node that only
+            radiates to a 0 K sink with no load has the root T = 0 four times
+            over, and each step only multiplies T by 3/4 (more iterations
+            needed; the remaining error is up to 3 ``tol``).
         max_iter: Maximum number of iterations.
 
     Returns:
@@ -165,7 +168,10 @@ def solve_steady(
         ValueError: If the model has no boundary node, if a diffusion node has
             no path to any boundary node, or if ``T_guess`` is invalid.
         RuntimeError: If the iteration does not converge within ``max_iter``,
-            or if the Jacobian becomes singular.
+            if the Jacobian becomes singular, or if the converged step leaves
+            a diffusion node below 0 K (no physical solution).
+
+    A model of boundary nodes only returns their fixed temperatures.
     """
     boundary = model.boundary_mask()
     if not boundary.any():
@@ -178,6 +184,8 @@ def solve_steady(
 
     free = ~boundary
     T_fixed = model.initial_temperatures()
+    if not free.any():
+        return T_fixed  # nothing to solve, as in solve_transient
     if T_guess is None:
         T = T_fixed.copy()
     else:
@@ -213,6 +221,7 @@ def solve_steady(
 
         if step < tol:
             T[free] += dT
+            _check_not_below_zero(T[free], free_idx, model, f"iteration {iteration}")
             return T
 
         # Damping, per node and relative (D-009). Radiation scales with T^4, so
@@ -237,6 +246,20 @@ def solve_steady(
         f"  step sizes, last {min(5, len(steps))} iterations: {recent} K\n"
         "Try a better T_guess or a larger max_iter."
     )
+
+
+def _check_not_below_zero(
+    T_free: NDArray[np.float64], free_idx: NDArray[np.intp], model: Model, where: str
+) -> None:
+    """Raise RuntimeError if the last (unlimited) Newton step left a diffusion
+    node below 0 K. There is then no physical state (e.g. a node at 0 K that
+    still loses heat); setting it to 0 K would break the energy balance."""
+    if np.any(T_free < 0.0):
+        i = int(np.argmin(T_free))
+        raise RuntimeError(
+            f"node {model.nodes[free_idx[i]].name!r} would be at {T_free[i]:.3g} K, "
+            f"below 0 K, after {where}: no physical solution (check its loads)"
+        )
 
 
 def _limit_step(T: NDArray[np.float64], dT: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -321,7 +344,8 @@ def solve_transient(
             ``t_end`` is not an integer multiple of ``dt``, or ``loads`` names
             an unknown or boundary node or does not cover [0, t_end].
         RuntimeError: If Newton does not converge within ``TRANSIENT_MAX_ITER``
-            iterations in some time step.
+            iterations in some time step, or if a step leaves a diffusion node
+            below 0 K (no physical solution, e.g. a node at 0 K losing heat).
     """
     if not (math.isfinite(dt) and dt > 0.0):
         raise ValueError(f"dt must be finite and > 0, got {dt!r}")
@@ -364,6 +388,9 @@ def solve_transient(
             step = float(np.abs(dT).max())
             if step < TRANSIENT_TOL:
                 T[free] += dT
+                _check_not_below_zero(
+                    T[free], np.flatnonzero(free), model, f"time step {k} (t = {t[k]:g} s)"
+                )
                 break
             if not np.isfinite(step):
                 raise RuntimeError(f"non-finite Newton step in time step {k} (t = {t[k]:g} s)")

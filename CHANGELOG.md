@@ -48,6 +48,20 @@ change between minor versions; such changes are listed under **Changed**.
 
 ### Fixed
 
+- Library fixes after an independent review of 9a405ef (D-027):
+  `radiosity_R` gives a perfect reflector (ε = 0) exactly zero links (it
+  gave 1e-16 m² residues, which became links) and rejects a group of
+  reflectors that see only each other (singular) with a clear error;
+  `add_enclosure` checks every name before adding a link;
+  `monte_carlo_view_factors` traces in the scene's own frame (two plates
+  6.8e6 m from the origin gave F = 0.018 instead of 0.980); `LoadTable`
+  copies its inputs and keeps them read-only; `grey_body_R` rejects
+  A_a F_ab > A_b; `Surface.add_to` adds no link for ε = 0; the solar
+  incidence crossings are found in closed form, and a lit part shorter than
+  one grid step is sampled (it was missed: 0 J instead of 0.23 J per orbit
+  in the grazing case); `solve_steady` returns the fixed temperatures of a
+  model of boundary nodes only; both solvers refuse a converged step that
+  leaves a node below 0 K.
 - `add_enclosure`: closed enclosures whose view-factor rows sum to one only
   up to rounding no longer ask for a space node; surfaces on the same node
   are allowed, their mutual exchange is left out (exact) and links between

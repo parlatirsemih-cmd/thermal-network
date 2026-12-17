@@ -23,12 +23,15 @@ class LoadTable:
             in a row to describe a jump; never three times.
         loads: Node name -> loads [W] at ``times``, one value per time.
 
+    The table keeps copies of ``times`` and ``loads``; its own ``times`` and
+    ``values`` arrays are read-only.
+
     Raises:
         ValueError: If the times or loads are malformed or not finite.
     """
 
     def __init__(self, times: ArrayLike, loads: Mapping[str, ArrayLike]) -> None:
-        t = np.asarray(times, dtype=np.float64)
+        t = np.array(times, dtype=np.float64)  # own copy: see "read-only" below
         if t.ndim != 1 or t.size < 2:
             raise ValueError("times must be a 1-D array with at least two entries")
         if not np.all(np.isfinite(t)):
@@ -62,6 +65,11 @@ class LoadTable:
         self._cumulative: NDArray[np.float64] = np.concatenate(
             [np.zeros((len(names), 1)), np.cumsum(segments, axis=1)], axis=1
         )
+        # The integrals above are computed once; a later change of times or
+        # values would not reach them. Read-only arrays make such a change an
+        # error instead of a silently wrong mean.
+        for array in (self.times, self.values, self._cumulative):
+            array.flags.writeable = False
 
     @property
     def t_start(self) -> float:

@@ -46,3 +46,11 @@ def test_symmetric_under_reciprocity() -> None:
 def test_bad_input(args: tuple[float, float, float, float, float], match: str) -> None:
     with pytest.raises(ValueError, match=match):
         grey_body_R(*args)
+
+
+def test_impossible_view_factor_pair_is_rejected() -> None:
+    """A_a F_ab = A_b F_ba with F_ba <= 1: A_a = 1, A_b = 0.1 and F_ab = 0.5
+    would need F_ba = 5."""
+    with pytest.raises(ValueError, match="F_ba"):
+        grey_body_R(1.0, 1.0, 1.0, 0.1, 0.5)
+    assert grey_body_R(1.0, 1.0, 1.0, 0.1, 0.1) > 0.0  # F_ba = 1 is allowed

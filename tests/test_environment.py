@@ -301,3 +301,32 @@ def test_orbital_loads_bad_input() -> None:
         orbital_loads(orbit, [plate(ZENITH)], ENV, 100.0, max_dt=0.0)
     with pytest.raises(ValueError, match="albedo model"):
         orbital_loads(orbit, [plate(ZENITH)], ENV, 100.0, albedo="fancy")  # type: ignore[arg-type]
+
+
+def test_surface_without_emissivity_adds_no_link() -> None:
+    """eps = 0 emits nothing: no link (R = 0 is not a link), but the surface
+    still absorbs sunlight through its loads."""
+    m = Model()
+    m.add_node("p", capacitance=1.0, T0=300.0)
+    m.add_boundary("space", T=3.0)
+    assert Surface("p", 1.0, 0.5, 0.0, (0.0, 0.0, 1.0)).add_to(m) is None
+    assert m.radiative_links == []
+
+
+def test_two_sign_changes_inside_one_step_are_found() -> None:
+    """A surface that only just sees the Sun: its lit part of the orbit is a
+    few seconds long and lies inside one 30 s grid step. Both zero crossings
+    and the short lit part between them must be sampled. Closed form for the
+    absorbed energy of cos(angle) = a cos u - b over one orbit (alpha = 1,
+    1 m^2): S P / pi (a sin z - b z) with cos z = b / a."""
+    o = CircularOrbit(400e3, 45.0, phase_deg=-180 / 186)
+    angle = np.deg2rad(44.999)
+    surf = Surface("p", 1.0, 1.0, 1.0, (0.0, -np.sin(angle), np.cos(angle)))
+    env = Environment(1360.0, 0.0, 0.0, 0.0)
+    a = np.cos(angle) * np.cos(np.pi / 4)
+    b = np.sin(angle) * np.sin(np.pi / 4)
+    z = np.arccos(b / a)
+    exact = 1360.0 * o.period / np.pi * (a * np.sin(z) - b * z)
+    table = orbital_loads(o, [surf], env, o.period, max_dt=30.0, albedo="simple")
+    energy = table.mean(0.0, o.period)[0] * o.period
+    assert energy == pytest.approx(exact, rel=0.02)

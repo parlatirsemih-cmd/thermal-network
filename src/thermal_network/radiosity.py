@@ -51,7 +51,14 @@ def radiosity_R(
         R: (n, n), symmetric, zero diagonal, for the links between surfaces.
         R_space: (n,), for the links from each surface to a black space node;
             all zero for a closed enclosure. With all eps = 1, R = A F (off
-            the diagonal) and R_space = A (1 - sum_j F_ij).
+            the diagonal) and R_space = A (1 - sum_j F_ij). A perfect
+            reflector (eps = 0) takes part in the reflections but has no link
+            of its own: its row and column of R and its R_space are exactly 0.
+
+    Raises:
+        ValueError: If the inputs are malformed, or if some reflectors
+            (eps = 0) see only each other: radiation trapped between them can
+            be absorbed nowhere, and the radiosity equations are singular.
     """
     A = np.asarray(areas, dtype=np.float64)
     eps = np.asarray(emissivities, dtype=np.float64)
@@ -80,6 +87,7 @@ def radiosity_R(
 
     if not np.any(eps > 0.0):
         return np.zeros((n, n)), np.zeros(n)  # nothing emits or absorbs
+    _check_reflector_groups(Fm, eps)
     eye = np.eye(n)
     G = np.linalg.inv(eye - (1.0 - eps)[:, None] * Fm)
     out = A[:, None] * (eye - Fm)  # q = A (I - F) J - A f_space Eb_space
@@ -89,7 +97,40 @@ def radiosity_R(
     np.fill_diagonal(R, 0.0)
     R = 0.5 * (R + R.T)  # exact in theory; removes rounding
     R_space = -K_space
+    # R_ij = A_i eps_i B_ij is exactly zero for eps_i = 0 (and, by symmetry,
+    # eps_j = 0); the computed values are rounding residues (~1e-16 m^2) that
+    # would join a reflector to the network.
+    mirror = eps == 0.0
+    R[mirror, :] = 0.0
+    R[:, mirror] = 0.0
+    R_space[mirror] = 0.0
     return np.clip(R, 0.0, None), np.clip(R_space, 0.0, None)
+
+
+def _check_reflector_groups(F: NDArray[np.float64], eps: NDArray[np.float64]) -> None:
+    """Raise ValueError for a group of reflectors (eps = 0) whose views stay
+    inside the group: no part of them reaches an absorbing surface or space."""
+    mirror = np.flatnonzero(eps == 0.0)
+    if mirror.size == 0:
+        return
+    sub = F[np.ix_(mirror, mirror)]
+    leaks = 1.0 - sub.sum(axis=1) > ROW_SUM_TOL  # sees something that absorbs
+    unseen = set(range(mirror.size))
+    while unseen:  # connected groups of reflectors that see each other
+        group, stack = set(), [unseen.pop()]
+        while stack:
+            k = stack.pop()
+            group.add(k)
+            for j in np.flatnonzero((sub[k] > 0.0) | (sub[:, k] > 0.0)):
+                if int(j) in unseen:
+                    unseen.discard(int(j))
+                    stack.append(int(j))
+        if not any(leaks[k] for k in group):
+            names = ", ".join(str(int(mirror[k])) for k in sorted(group))
+            raise ValueError(
+                f"surfaces {names} have eps = 0 and see only each other: radiation "
+                "between them can be absorbed nowhere"
+            )
 
 
 def add_enclosure(
@@ -109,11 +150,15 @@ def add_enclosure(
     view factors leave part of a view open, ``space`` names the boundary node
     that receives it. A surface's emission to space through other links (for
     example ``Surface.add_to`` for its outer side) is not affected: this
-    covers only the side that faces the enclosure.
+    covers only the side that faces the enclosure. All names are checked
+    before the first link is added, so a failed call leaves the model as it
+    was.
     """
     R, R_space = radiosity_R(areas, emissivities, F)
     if len(nodes) != R.shape[0]:
         raise ValueError(f"{len(nodes)} nodes for {R.shape[0]} surfaces")
+    for name in [*nodes, *([space] if space is not None else [])]:
+        model.index(name)  # KeyError before any link is added
     if space is None and np.any(R_space > 0.0):
         raise ValueError("the view factors leave part of the view open: pass space=")
     # Sum the exchange of all surfaces on the same pair of nodes into one link.

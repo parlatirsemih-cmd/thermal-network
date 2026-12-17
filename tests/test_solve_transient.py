@@ -116,3 +116,13 @@ def test_constant_table_equals_constant_load() -> None:
 def test_bad_load_tables_rejected(loads: LoadTable, match: str) -> None:
     with pytest.raises(ValueError, match=match):
         solve_transient(make_mixed_model(), t_end=10.0, dt=1.0, loads=loads)
+
+
+def test_no_temperature_below_zero_kelvin() -> None:
+    """A node at 0 K that loses heat has no physical state: an error, not a
+    silently accepted -5e-7 K (setting it to 0 would break the energy
+    balance)."""
+    m = Model()
+    m.add_node("cold", capacitance=1.0, T0=0.0, q=-5e-7)
+    with pytest.raises(RuntimeError, match="below 0 K"):
+        solve_transient(m, t_end=1.0, dt=1.0)

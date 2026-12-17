@@ -197,3 +197,45 @@ def test_surface_on_the_space_node() -> None:
         Q = net_heat(m, T)
         expected = SIGMA * (R[0, 1] + R_space[0]) * (3.0**4 - 350.0**4)
         assert Q[m.index(plate)] == pytest.approx(expected, rel=1e-12)
+
+
+def test_perfect_reflector_has_no_links() -> None:
+    """eps = 0: the surface reflects everything and neither emits nor
+    absorbs, so every link of it is exactly zero (R_ij = A_i eps_i B_ij);
+    rounding residues of 1e-16 m^2 must not become links."""
+    A, eps, F = [1.0, 1.0], [0.0, 0.8], [[0.0, 0.1], [0.1, 0.0]]
+    R, R_space = radiosity_R(A, eps, F)
+    assert R[0, 1] == 0.0 and R[1, 0] == 0.0 and R_space[0] == 0.0
+    m = Model()
+    m.add_node("mirror", capacitance=1.0, T0=300.0, q=1.0)
+    m.add_boundary("body", T=300.0)
+    m.add_boundary("space", T=3.0)
+    links = add_enclosure(m, ["mirror", "body"], A, eps, F, space="space")
+    assert [(link.a, link.b) for link in links] == [("body", "space")]
+
+
+def test_small_emissivity_is_kept() -> None:
+    """Only eps = 0 is cut: a small real emissivity keeps its small links."""
+    R, R_space = radiosity_R([1.0, 1.0], [1e-6, 0.8], [[0.0, 0.1], [0.1, 0.0]])
+    assert R[0, 1] > 0.0 and R_space[0] > 0.0
+
+
+def test_closed_group_of_reflectors_is_rejected() -> None:
+    """Reflectors that see only each other trap radiation that nothing can
+    absorb: the system is singular. A clear error names them."""
+    F = [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+    with pytest.raises(ValueError, match="surfaces 0, 1"):
+        radiosity_R([1.0, 1.0, 1.0], [0.0, 0.0, 1.0], F)
+
+
+def test_failed_add_enclosure_leaves_the_model_unchanged() -> None:
+    """All names are checked before the first link is added."""
+    m = Model()
+    m.add_node("a", capacitance=1.0, T0=300.0)
+    m.add_node("b", capacitance=1.0, T0=300.0)
+    F = [[0.0, 0.4], [0.4, 0.0]]
+    with pytest.raises(KeyError, match="missing"):
+        add_enclosure(m, ["a", "b"], [1.0, 1.0], [1.0, 1.0], F, space="missing")
+    with pytest.raises(KeyError, match="nobody"):
+        add_enclosure(m, ["a", "nobody"], [1.0, 1.0], [1.0, 1.0], F, space=None)
+    assert m.radiative_links == []

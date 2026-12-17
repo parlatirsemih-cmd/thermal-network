@@ -156,6 +156,10 @@ def monte_carlo_view_factors(
         raise ValueError("n_rays and chunk must be >= 1")
     n = len(surfaces)
     origins = np.array([s.origin for s in surfaces], dtype=np.float64)
+    # Trace in a frame at the scene's own centre: the result must not depend
+    # on where the scene sits (an Earth-centred frame puts it 6.8e6 m away),
+    # and the hit threshold below must follow the scene's size.
+    origins -= origins.mean(axis=0)
     us = np.array([s.u for s in surfaces], dtype=np.float64)
     vs = np.array([s.v for s in surfaces], dtype=np.float64)
     normals = np.array([s.normal for s in surfaces])
@@ -165,7 +169,7 @@ def monte_carlo_view_factors(
     du = np.cross(vs, normals) / scale[:, None]
     dv = np.cross(normals, us) / scale[:, None]
     size = float(np.abs(np.concatenate([origins, us, vs])).max())
-    t_min = 1e-9 * size  # a ray must travel further than this to hit
+    t_min = 1e-9 * size  # a ray must travel further than this to hit (local size)
 
     rng = np.random.default_rng(seed)
     F = np.zeros((n, n))

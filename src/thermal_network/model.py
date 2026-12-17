@@ -198,6 +198,11 @@ def grey_body_R(
             raise ValueError(f"{name} must be finite and > 0, got {value!r}")
     if F_ab > 1.0:
         raise ValueError(f"F_ab must be <= 1, got {F_ab!r}")
+    F_ba = area_a * F_ab / area_b  # reciprocity
+    if F_ba > 1.0 + 1e-9:
+        raise ValueError(
+            f"A_a F_ab = {area_a * F_ab!r} m^2 needs F_ba = {F_ba!r} > 1: impossible geometry"
+        )
     resistance = (
         (1.0 - emissivity_a) / (emissivity_a * area_a)
         + 1.0 / (area_a * F_ab)

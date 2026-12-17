@@ -75,3 +75,19 @@ def test_bad_intervals_rejected(t0: float, t1: float) -> None:
     table = LoadTable([0.0, 10.0], {"a": [1.0, 1.0]})
     with pytest.raises(ValueError):
         table.mean(t0, t1)
+
+
+def test_table_is_not_changed_through_the_caller_s_arrays() -> None:
+    """The table keeps its own copy: changing the caller's array afterwards
+    does not move its times, and its own arrays are read-only (a change
+    would not reach the stored integrals)."""
+    times = np.array([0.0, 1.0, 2.0])
+    loads = np.array([0.0, 2.0, 0.0])
+    table = LoadTable(times, {"a": loads})
+    times[1], loads[1] = 0.5, 9.0
+    np.testing.assert_array_equal(table.times, [0.0, 1.0, 2.0])
+    np.testing.assert_array_equal(table.values, [[0.0, 2.0, 0.0]])
+    with pytest.raises(ValueError, match="read-only"):
+        table.values[:] = 0.0
+    with pytest.raises(ValueError, match="read-only"):
+        table.times[0] = -1.0
