@@ -77,3 +77,42 @@ def test_modes_are_stable_and_the_battery_is_slowest() -> None:
     # radiation makes J slightly non-symmetric (T_j^3 vs T_i^3), so this is a
     # check of this model, not a general theorem.
     assert modal[0] >= max(local.values())
+
+
+def test_beta_grid_has_the_critical_beta_and_the_range_ends() -> None:
+    """The hottest orbit of a node can be at the critical beta itself (no
+    eclipse, faces still well lit): it is in the grid, rounded up so that it
+    has no eclipse, together with the exact ends of the reachable range."""
+    grid = cubesat.betas(quick=False)
+    critical = CircularOrbit(ALTITUDE, 0.0).beta_critical_deg
+    b_star = min(b for b in grid if b >= critical)
+    assert b_star - critical < 1e-3
+    assert CircularOrbit(ALTITUDE, b_star).eclipse_intervals(1.0e4) == []
+    b_max = DATA["inclination"].value + DATA["obliquity"].value
+    assert max(grid) == pytest.approx(b_max, abs=1e-3) and min(grid) == -max(grid)
+
+
+def test_refinement_closes_in_on_a_peak_between_grid_points() -> None:
+    """Fake runs whose battery maximum peaks at beta = 31.3 deg: the beta
+    steps next to the extreme are halved down to BETA_STEP_MIN."""
+
+    def fake(key: tuple[float, str, float]) -> cubesat.Run:
+        T = np.full((3, len(cubesat.NODES)), 300.0)
+        T[:, cubesat.NODES.index("battery")] = 300.0 - abs(key[2] - 31.3)
+        return cubesat.Run(np.zeros(3), T, 1, 0.0)
+
+    t_of = {n: 1.0 for n in cubesat.NODES}
+    results = {(1.0, "hot_olr", float(b)): fake((1.0, "hot_olr", float(b))) for b in (0, 15, 45)}
+    cubesat.refine_betas(results, fake, [t_of])
+    best = max(results, key=lambda key: results[key].T[:, -1].max())
+    assert abs(best[2] - 31.3) <= cubesat.BETA_STEP_MIN
+
+
+def test_a_run_without_periodic_state_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No silent result after MAX_ORBITS."""
+    monkeypatch.setattr(cubesat, "MAX_ORBITS", 1)
+    orbit = CircularOrbit(ALTITUDE, 0.0)
+    env = design_environments(DATA["inclination"].value, 128.0)["hot_albedo"]
+    table = cubesat.case_table(cubesat.unit_tables(orbit), env, cold=False)
+    with pytest.raises(RuntimeError, match="no periodic state"):
+        cubesat.periodic_run(table, orbit.period, 180)

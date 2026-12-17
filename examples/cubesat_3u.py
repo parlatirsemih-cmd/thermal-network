@@ -10,16 +10,22 @@ What the script does:
    of C^-1 J, at the steady state of a mean environment; the estimate of the
    orbits needed to reach a periodic state from the slowest mode.
 2. Averaging time per node from tau_i (conservative rule, D-017; the STEM rule
-   for comparison). One set of runs per averaging time (6 cases x 13 beta);
+   for comparison). One set of runs per averaging time (6 cases x the beta
+   grid: 15 deg steps, the range ends, and points around the critical beta);
    a node's envelope comes only from the runs of its own averaging time.
    The extreme pair is held for the whole orbit: a harsher envelope than the
    TM's pulse method (D-017).
-3. Time-step check: the worst run with dt = P/n and P/(2n); n doubles until
-   the extremes change by less than 0.5 K (backward Euler is first order, so
-   the change estimates the error of the coarser step).
-4. Periodic state: start from the steady state of the orbit-average loads,
+3. Beta refinement: the beta steps next to each node's extremes are halved
+   down to 0.25 deg; the change of the envelope in the last halving is
+   reported (a note if it is 0.1 K or more).
+4. Time-step check on every run that sets an extreme, with P/(2n) and
+   P/(4n); if the extremes change by 0.5 K or more, all runs are repeated
+   with P/(2n) (backward Euler is first order, so the change estimates the
+   error of the coarser step). An error if P/1440 is not enough, or if a run
+   reaches no periodic state.
+5. Periodic state: start from the steady state of the orbit-average loads,
    then whole orbits until max |T(t + P) - T(t)| < 0.01 K.
-5. Envelope table with margins to illustrative limits, an energy consistency
+6. Envelope table with margins to illustrative limits, an energy consistency
    check of the last orbit, and timings.
 
 Run:  python examples/cubesat_3u.py [--quick] [--plot FILE.png]
@@ -32,6 +38,7 @@ import argparse
 import math
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -78,7 +85,11 @@ NODES = (*FACES, "stack", "battery")
 SPACE_T = 3.0  # K
 TOL_PERIODIC = 0.01  # K
 TOL_STEP = 0.5  # K, change of the extremes between dt and dt / 2
+MAX_STEPS = 1440  # time steps per orbit, upper limit of the time-step check
 MAX_ORBITS = 30
+TOL_BETA = 0.1  # K, largest change of the envelope in the last halving of the beta steps
+BETA_STEP_MIN = 0.25  # deg, the beta steps next to every extreme are halved down to this
+NEAR_CRITICAL = (-1.0, 0.0, 1.0)  # deg, beta added around the critical beta
 
 
 def area(face: str) -> float:
@@ -220,13 +231,18 @@ def periodic_run(table: LoadTable, period: float, n_steps: int) -> Run:
     T0 = steady_start(table, period)
     previous = None
     orbits = 0
-    while orbits < MAX_ORBITS:
+    while True:
         orbits += 1
         m = build(T0)
         t, T = solve_transient(m, period, dt=period / n_steps, loads=table)
         T0 = {name: float(T[-1, m.index(name)]) for name in NODES}
         if previous is not None and np.abs(T - previous).max() < TOL_PERIODIC:
             break
+        if orbits == MAX_ORBITS:
+            change = float(np.abs(T - previous).max()) if previous is not None else math.inf
+            raise RuntimeError(
+                f"no periodic state after {MAX_ORBITS} orbits (last change {change:.3g} K)"
+            )
         previous = T
     columns = [m.index(name) for name in NODES]
     return Run(t, T[:, columns], orbits, _energy_residual(m, t, T, table))
@@ -285,19 +301,87 @@ def time_constants(
 # --- main ---------------------------------------------------------------------
 
 
+Key = tuple[float, str, float]  # averaging time [s], case, beta [deg]
+
+
 def betas(quick: bool) -> list[float]:
-    """Beta grid: 15 deg steps up to the largest reachable beta, plus the
-    whole degree 1-2 deg below the critical beta, where the eclipse collapses
-    (chapter 4): 69 deg at 400 km, 1.2 deg below 70.2 deg."""
-    near_critical = math.floor(CircularOrbit(value("altitude"), 0.0).beta_critical_deg) - 1.0
+    """Starting beta grid [deg]: 15 deg steps, the ends of the reachable range,
+    and the critical beta with points 1 deg on either side. The eclipse
+    shrinks like sqrt(beta* - beta) and vanishes at beta*, while the faces stay
+    well turned to the Sun, so the hottest orbit of a node can be at beta*
+    itself (D-020 amendment). The grid is then refined around each node's
+    extremes (``refine_betas``)."""
+    # rounded up, so that the critical point itself has no eclipse
+    critical = math.ceil(1000.0 * CircularOrbit(value("altitude"), 0.0).beta_critical_deg) / 1000.0
+    near = [round(critical + d, 3) for d in NEAR_CRITICAL]
     if quick:
-        return [0.0, near_critical]  # 69 deg at 400 km
+        return [0.0, near[1]]
     i = value("inclination")
     i_folded = min(i, 180.0 - i)  # retrograde orbits fold back onto prograde ones
-    b_max = math.floor(min(90.0, i_folded + value("obliquity")))  # 75 deg for 51.6 deg
-    grid = [float(b) for b in range(-90, 91, 15) if abs(b) <= b_max]
-    extra = [b for b in (-near_critical, near_critical) if abs(b) <= b_max]
+    b_max = round(min(90.0, i_folded + value("obliquity")), 3)  # 75.04 deg for 51.6 deg
+    grid = [float(b) for b in range(-90, 91, 15) if abs(b) <= b_max] + [-b_max, b_max]
+    extra = [sign * b for b in near if b <= b_max for sign in (-1.0, 1.0)]
     return sorted(set(grid + extra))
+
+
+def extreme_keys(results: dict[Key, Run], t_of: dict[str, float]) -> dict[tuple[str, str], Key]:
+    """For each node and side ("min", "max"): the run that sets it, among the
+    runs of the node's own averaging time."""
+    out = {}
+    for k, n in enumerate(NODES):
+        keys = [key for key in results if key[0] == t_of[n]]
+        out[(n, "min")] = min(keys, key=lambda key: results[key].T[:, k].min())
+        out[(n, "max")] = max(keys, key=lambda key: results[key].T[:, k].max())
+    return out
+
+
+def _extreme(run: Run, node: str, side: str) -> float:
+    column = run.T[:, NODES.index(node)]
+    return float(column.min() if side == "min" else column.max())
+
+
+def extreme_values(results: dict[Key, Run], t_sets: list[dict[str, float]]) -> NDArray[np.float64]:
+    """All envelope values [K], for comparing two states of the sweep."""
+    return np.array(
+        [
+            _extreme(results[key], n, side)
+            for t_of in t_sets
+            for (n, side), key in extreme_keys(results, t_of).items()
+        ]
+    )
+
+
+def refine_betas(
+    results: dict[Key, Run],
+    run: Callable[[Key], Run],
+    t_sets: list[dict[str, float]],
+) -> tuple[int, float]:
+    """Halve the beta steps next to every extreme until they are no larger
+    than BETA_STEP_MIN. A tolerance on the change alone would stop too early:
+    when the extreme stays at the same beta after one halving, the change is
+    zero while the steps around it are still wide. Returns the number of
+    added runs and the change of the envelope in the last halving [K]."""
+    added, change = 0, math.inf
+    before = extreme_values(results, t_sets)
+    while True:
+        new: set[Key] = set()
+        for t_of in t_sets:
+            for t_avg, case, b in extreme_keys(results, t_of).values():
+                bs = sorted({key[2] for key in results if key[:2] == (t_avg, case)})
+                i = bs.index(b)
+                for j in (i - 1, i + 1):
+                    if 0 <= j < len(bs) and abs(bs[j] - b) >= 2.0 * BETA_STEP_MIN - 1e-9:
+                        new.add((t_avg, case, round(0.5 * (b + bs[j]), 3)))
+        new -= results.keys()
+        if not new:
+            break  # steps at BETA_STEP_MIN
+        for key in sorted(new):
+            results[key] = run(key)
+        added += len(new)
+        after = extreme_values(results, t_sets)
+        change = float(np.abs(after - before).max())
+        before = after
+    return added, change
 
 
 def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
@@ -307,11 +391,19 @@ def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
     orbit0 = CircularOrbit(value("altitude"), 0.0)
     P = orbit0.period
 
+    units: dict[float, UnitTables] = {}
+
+    def unit(b: float) -> UnitTables:
+        if b not in units:
+            units[b] = unit_tables(CircularOrbit(value("altitude"), b))
+        return units[b]
+
     t0 = time.perf_counter()
-    units = {b: unit_tables(CircularOrbit(value("altitude"), b)) for b in beta_list}
+    for b in beta_list:
+        unit(b)
     t_tables = (time.perf_counter() - t0) / len(beta_list)
 
-    local, modal = time_constants(orbit0, units[0.0])
+    local, modal = time_constants(orbit0, unit(0.0))
     tau_sys = float(modal[0])
     print("## Time constants\n")
     print("| Node | local τ_i [s] | averaging time, conservative [s] | STEM rule [s] |")
@@ -325,48 +417,77 @@ def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
     print(f"Slowest mode {tau_sys:.0f} s = {tau_sys / P:.2f} orbits; from a 10 K start error")
     print(f"about {estimate:.1f} orbits to reach {TOL_PERIODIC} K (limit {MAX_ORBITS}).\n")
 
-    # time-step check on the run with the shortest averaging time, hot albedo, beta = 0
-    t_short = min(t_cons.values())
-    env_check = design_environments(inc, t_short)["hot_albedo"]
-    table_check = case_table(units[0.0], env_check, cold=False)
-    n_steps, change = 180, math.inf
-    t0 = time.perf_counter()
-    coarse = periodic_run(table_check, P, n_steps)
-    t_orbit = (time.perf_counter() - t0) / coarse.orbits
-    while change >= TOL_STEP and n_steps < 1440:
-        fine = periodic_run(table_check, P, 2 * n_steps)
-        change = float(
-            max(
-                np.abs(coarse.T.max(0) - fine.T.max(0)).max(),
-                np.abs(coarse.T.min(0) - fine.T.min(0)).max(),
-            )
-        )
-        print(f"Time step P/{n_steps} vs P/{2 * n_steps}: extremes change by {change:.2f} K")
-        if change >= TOL_STEP:
-            n_steps, coarse = 2 * n_steps, fine
-    print(f"Using dt = P/{n_steps} = {P / n_steps:.1f} s.\n")
-
-    # run sets, one per averaging time needed
+    # one set of runs per averaging time needed; a node's envelope comes only
+    # from the runs of its own averaging time
+    t_sets = [t_cons, t_stem]
     needed = sorted(set(t_cons.values()) | set(t_stem.values()))
-    results: dict[tuple[float, str, float], Run] = {}
+    envs = {t_avg: design_environments(inc, t_avg) for t_avg in needed}
+
+    def run_at(key: Key, n: int) -> Run:
+        t_avg, case, b = key
+        table = case_table(unit(b), envs[t_avg][case], cold=case.startswith("cold"))
+        return periodic_run(table, P, n)
+
+    n_steps = 180
     t0 = time.perf_counter()
-    for t_avg in needed:
-        envs = design_environments(inc, t_avg)
-        for b in beta_list:
-            for case in CASES:
-                table = case_table(units[b], envs[case], cold=case.startswith("cold"))
-                results[(t_avg, case, b)] = periodic_run(table, P, n_steps)
+    while True:
+        results: dict[Key, Run] = {}
+        for t_avg in needed:
+            for b in beta_list:
+                for case in CASES:
+                    results[(t_avg, case, b)] = run_at((t_avg, case, b), n_steps)
+        n_base = len(results)  # before the refinement
+
+        def run_now(key: Key, n: int = n_steps) -> Run:
+            return run_at(key, n)
+
+        added, beta_change = refine_betas(results, run_now, t_sets)
+        # Time-step check on every run that sets an extreme, with dt / 2 and
+        # dt / 4: backward Euler is first order, so the first change estimates
+        # the error of dt and the second should be about half of it.
+        changes = []
+        for factor in (2, 4):
+            setting = {key for t_of in t_sets for key in extreme_keys(results, t_of).values()}
+            fine = {key: run_at(key, factor * n_steps) for key in setting}
+            changes.append(
+                max(
+                    abs(_extreme(fine[key], n, side) - _extreme(results[key], n, side))
+                    for t_of in t_sets
+                    for (n, side), key in extreme_keys(results, t_of).items()
+                )
+            )
+        print(
+            f"Time step P/{n_steps}: the extremes change by {changes[0]:.2f} K with "
+            f"P/{2 * n_steps} and by {changes[1]:.2f} K with P/{4 * n_steps} "
+            "(runs that set the envelope)."
+        )
+        if changes[0] < TOL_STEP:
+            break
+        if 2 * n_steps > MAX_STEPS:
+            raise RuntimeError(
+                f"time step not converged: {changes[0]:.2f} K >= {TOL_STEP} K at P/{n_steps}"
+            )
+        n_steps *= 2
     t_runs = time.perf_counter() - t0
+    t1 = time.perf_counter()
+    timed = run_at((needed[0], "hot_albedo", 0.0), 180)
+    t_orbit = (time.perf_counter() - t1) / timed.orbits
+    print(f"Using dt = P/{n_steps} = {P / n_steps:.1f} s.")
+    note = "" if beta_change < TOL_BETA else f" (more than {TOL_BETA} K: not converged in beta)"
+    print(
+        f"Beta: {len(beta_list)} starting values ({n_base} runs), {added} runs added around "
+        "the extremes; "
+        f"the last halving changed the envelope by {beta_change:.2f} K{note}.\n"
+    )
 
     def envelope(t_of: dict[str, float]) -> dict[str, tuple[float, str, float, float, str, float]]:
+        keys = extreme_keys(results, t_of)
         out = {}
-        for k, n in enumerate(NODES):
-            keys = [key for key in results if key[0] == t_of[n]]
-            lo = min(keys, key=lambda key: results[key].T[:, k].min())
-            hi = max(keys, key=lambda key: results[key].T[:, k].max())
+        for n in NODES:
+            lo, hi = keys[(n, "min")], keys[(n, "max")]
             out[n] = (
-                float(results[lo].T[:, k].min()) - 273.15, lo[1], lo[2],
-                float(results[hi].T[:, k].max()) - 273.15, hi[1], hi[2],
+                _extreme(results[lo], n, "min") - 273.15, lo[1], lo[2],
+                _extreme(results[hi], n, "max") - 273.15, hi[1], hi[2],
             )  # fmt: skip
         return out
 
@@ -383,8 +504,8 @@ def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
         lo, lo_case, lo_b, hi, hi_case, hi_b = cons[n]
         lim_lo, lim_hi = limits[n]
         print(
-            f"| {n} | {lo:.1f} [{stem[n][0]:.1f}] | {lo_case}, {lo_b:.0f}° | {lo - lim_lo:+.1f} "
-            f"| {hi:.1f} [{stem[n][3]:.1f}] | {hi_case}, {hi_b:.0f}° | {lim_hi - hi:+.1f} |"
+            f"| {n} | {lo:.1f} [{stem[n][0]:.1f}] | {lo_case}, {lo_b:g}° | {lo - lim_lo:+.1f} "
+            f"| {hi:.1f} [{stem[n][3]:.1f}] | {hi_case}, {hi_b:g}° | {lim_hi - hi:+.1f} |"
         )
     orbits = [r.orbits for r in results.values()]
     residual = max(abs(r.energy_residual) for r in results.values())
@@ -397,13 +518,17 @@ def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
         f"{time.perf_counter() - t_start:.0f} s."
     )
     if plot:
-        _plot(results, t_cons, plot)
-    return {"envelope": cons, "orbits": orbits, "residual": residual, "n_steps": n_steps}
+        _plot(results, t_cons, plot, n_steps)
+    return {
+        "envelope": cons,
+        "orbits": orbits,
+        "residual": residual,
+        "n_steps": n_steps,
+        "betas": sorted({key[2] for key in results}),
+    }
 
 
-def _plot(
-    results: dict[tuple[float, str, float], Run], t_cons: dict[str, float], path: str
-) -> None:
+def _plot(results: dict[Key, Run], t_cons: dict[str, float], path: str, n_steps: int) -> None:
     """Two panels: for each shown node, its hottest and its coldest periodic
     orbit (from the runs of its own averaging time); eclipse shaded when all
     curves of a panel share one beta."""
@@ -429,7 +554,7 @@ def _plot(
             betas.add(abs(key[2]))  # the shadow depends on |beta| only
             r = results[key]
             y = r.T[:, k] - 273.15
-            label = f"{n} ({key[1]}, β = {key[2]:.0f}°)"
+            label = f"{n} ({key[1]}, β = {key[2]:g}°)"
             ax.plot(r.t / 60, y, color=color, lw=2.0, label=label)
             ends.append((float(y[-1]), n))
         ends.sort()  # direct labels at the line ends, at least 5 K apart
@@ -458,8 +583,8 @@ def _plot(
     axes[0].set_ylabel("temperature [°C]", color=text)
     fig.suptitle(
         "3U CubeSat, 400 km, 51.6°, nadir pointing: NASA/TM-2001-211221 hot and cold "
-        "environments, 13 β angles\nperiodic orbits, backward Euler, dt = P/180 "
-        "(illustrative inputs, not a design result)",
+        f"environments, {len({key[2] for key in results})} β angles\nperiodic orbits, "
+        f"backward Euler, dt = P/{n_steps} (illustrative inputs, not a design result)",
         fontsize=10, color=text, x=0.01, ha="left",
     )  # fmt: skip
     fig.tight_layout()

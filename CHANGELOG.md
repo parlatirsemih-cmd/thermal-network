@@ -48,6 +48,12 @@ change between minor versions; such changes are listed under **Changed**.
 
 ### Fixed
 
+- `examples/cubesat_3u.py` (D-020 amendment): the β grid now contains the
+  critical β (70.218° at 400 km), where most hot extremes are, and is
+  refined around every node's extremes; the old grid (±69°, ±75°) missed
+  the battery's peak by 2.3 K. The time-step check covers every run that
+  sets the envelope; a run without a periodic state or a step finer than
+  P/1440 being needed is an error. 668 runs, about three minutes.
 - Library fixes after an independent review of 9a405ef (D-027):
   `radiosity_R` gives a perfect reflector (ε = 0) exactly zero links (it
   gave 1e-16 m² residues, which became links) and rejects a group of

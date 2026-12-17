@@ -183,8 +183,12 @@ which is also the angular radius of the Earth seen from the orbit (70.2° at
 *Table 4.3. Eclipse duration at 400 km.*
 
 The eclipse shrinks slowly at first and then collapses within a few degrees of
-$\beta^\ast$. This is why the example model adds β = ±69° to its 15° grid:
-the step from a 10 min eclipse to none happens between 69° and 71°.
+$\beta^\ast$: near it the duration falls like $\sqrt{\beta^\ast - \beta}$, from
+10 min at 69° to none at 70.2°. The hottest orbit of a well-lit node is
+therefore often at $\beta^\ast$ itself, where the eclipse has just vanished
+while the faces are still turned to the Sun about as well as before. The
+example model puts $\beta^\ast$ and points 1° on either side into its 15°
+grid and then refines the grid around every node's extremes (D-020).
 
 **Why a sharp shadow is good enough.** The real shadow has a penumbra, where
 the Sun is partly hidden. The edge of the cylinder is where the line to the

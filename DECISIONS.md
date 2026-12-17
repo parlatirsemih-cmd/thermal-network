@@ -887,6 +887,47 @@ illustrative, so the margins it prints are not a design result.
   stated 5 % error, so capacitances and time constants in the example are
   about 5 % high. Noted in `examples/cubesat_3u_data.py`; values unchanged.
 
+**Amendment (2026-12-17), after an independent review.**
+
+- *The β grid missed the hottest orbit.* The grid of 15° steps plus ±69°
+  ("just below the critical β") stepped over the critical β itself,
+  β* = 70.218° at 400 km. Near β* the eclipse falls like √(β* − β) and
+  vanishes at β*, while the faces stay about as well lit, so the hottest
+  orbit of most nodes is at β* itself (battery: 44.5 °C there, against
+  42.2 °C at the best point of the old grid). The reasoning for ±69° looked
+  only at where the eclipse changes fastest, not at where the hot extreme
+  is. *Decision (owner):*
+  the starting grid has 15° steps, the exact ends of the reachable range
+  (±75.039°), β* rounded up to 0.001° (so that it has no eclipse) and
+  β* ± 1°, both signs; then the β steps next to every node's extremes are
+  halved down to 0.25°. A tolerance on the change alone (0.1 K, first
+  version) stopped too early: when the extreme stays at the same β after a
+  halving, the change is zero while the steps next to it are still wide; it
+  had stopped at β* + 0.25°, below the peak. The change in the last
+  halving is printed instead (0.00 K), with a note if it reaches 0.1 K.
+- *The time-step check used one convenient run.* It checked β = 0°,
+  hot_albedo, 16 s (0.11 K) and applied P/180 to all runs; another run of the
+  same sweep changes by 0.74 K from P/180 to P/360 (+y face minimum of
+  `periodic_run` at β = 69°, hot_olr, 128 s), above the 0.5 K criterion. The check now reruns every run
+  that sets an extreme with P/360 and P/720 and repeats the whole sweep at
+  half the step if a change reaches 0.5 K: 0.06 K and 0.09 K (ratio 1.5, as
+  expected for a first-order method), so P/180 stays. A run without a
+  periodic state after 30 orbits, or a step finer than P/1440 being needed,
+  is now an error instead of a silent result.
+- *New envelope* (`python examples/cubesat_3u.py`, 668 runs, about 165 s):
+  the cold minima are unchanged (all at β = 0°); the hot maxima rise, all
+  but +z now at ±70.218°: battery 42.2 → 44.5 °C (margin −2.2 → −4.5 K),
+  stack 40.6 → 43.2 °C, ±y 65.5 → 67.3 °C, −z 45.6 → 48.2 °C, end faces
+  36.4/39.2 → 39.0/41.5 °C; +z stays at 52.7 °C (hot_albedo, −27.657°).
+  With the approximate face-to-face links of the amendment above the
+  envelope still changes by at most 2.9 K (`experiments/cubesat_face_radiation.py`):
+  ±y −2.9 K, +z −1.6 K, −z −1.0 K, end faces +0.5 to +0.7 K, stack and
+  battery +0.3 K, cold minima at most 0.3 K.
+- *Not yet compared:* the cylindrical shadow against a penumbra model right
+  at β*, where the peak sits. D-014 gives up to tens of seconds of misplaced
+  sunlight per orbit within about a degree of β*; the size of that effect on
+  the hot peak is open.
+
 ---
 
 ## D-021 Notes site: Zensical with MathJax, published to GitHub Pages — accepted

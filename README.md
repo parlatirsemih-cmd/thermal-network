@@ -111,7 +111,7 @@ loads = orbital_loads(orbit, [plate], env, t_end)  # W per node vs time, eclipse
 t, T = solve_transient(m, t_end, dt=orbit.period / 180, loads=loads)
 ```
 
-A complete model with six hot and cold cases over 13 β angles:
+A complete model with six hot and cold cases over the whole β range:
 `examples/cubesat_3u.py`.
 
 ## Development

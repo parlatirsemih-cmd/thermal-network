@@ -283,29 +283,34 @@ illustrative; the workflow is the point.
    cases is then a weighted sum. Solar cells: in hot cases all absorbed
    sunlight becomes heat; in cold cases the electrical fraction η leaves, so
    $\alpha_\text{eff} = \alpha - \eta$.
-4. **Sweep β** over its full range (±75° here), with extra points just below
-   the critical β.
+4. **Sweep β** over its full range (±75° here), with the critical β and
+   points around it, then refine the steps next to each node's extremes: a
+   fixed grid can step over the hottest orbit (in the example it is at the
+   critical β, 70.2°, and a grid with ±69° and ±75° missed it by 2.3 K for
+   the battery).
 5. **Periodic state.** Start from the steady state under orbit-average
    loads; repeat whole orbits until $\max|T(t+P) - T(t)|$ < 0.01 K.
-6. **Check the time step.** Backward Euler is first order: rerun one case
-   with $\Delta t/2$; the change of the extremes estimates the error of
-   $\Delta t$ (0.11 K for $P/180$).
+6. **Check the time step.** Backward Euler is first order: rerun the runs
+   that set the envelope with $\Delta t/2$; the change of the extremes
+   estimates the error of $\Delta t$ (0.06 K for $P/180$ in the example).
+   Checking one convenient run is not enough: another run of the same model
+   can change by much more (0.74 K for the minimum of one face at β = 69°).
 7. **Envelope.** For each node, the minimum and maximum over all its runs,
-   compared with its limits. In the example most hot extremes occur at high
-   β (±69° to ±75°: little or no eclipse) and all cold ones at β = 0° (the
-   longest eclipse).
+   compared with its limits. In the example all hot extremes but one occur
+   at the critical β (±70.2°: no eclipse yet the faces well lit) and all
+   cold ones at β = 0° (the longest eclipse).
 
 The example links the inner faces only to the stack, not to each other.
 Adding approximate face-to-face links changes the envelope by at most
 2.9 K, in both directions: leaving them out overestimates the hot maxima of
 the ±y and +z faces (conservative), but underestimates the hot maxima of the
-end faces, the stack and the battery by up to 0.6 K and some cold minima by
+end faces, the stack and the battery by up to 0.7 K and some cold minima by
 up to 0.3 K (non-conservative). See D-020 and
 `experiments/cubesat_face_radiation.py`; proper interior view factors come
 with Phase 2.
 
-The 390 runs take one to two minutes; one orbit takes a few hundredths of a
-second.
+The 668 runs take about three minutes; one orbit takes a few hundredths of
+a second.
 
 ## 5.8 Assumptions and their limits
 
