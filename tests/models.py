@@ -11,15 +11,17 @@ from __future__ import annotations
 
 import numpy as np
 from analytic_solutions import (
+    fin_adiabatic_tip,
     linear_network_transient,
     radiative_equilibrium,
     single_node_conductive_cooling,
     single_node_radiative_cooling,
     single_node_sinusoidal_load,
+    slab_sudden_wall_temperature,
 )
 from numpy.typing import NDArray
 
-from thermal_network import SIGMA, LoadTable, Model
+from thermal_network import SIGMA, LoadTable, Model, net_heat, solve_steady, solve_transient
 from thermal_network.view_factors import Rectangle
 
 T_SPACE = 3.0  # K, deep-space sink used by the radiative cases
@@ -650,3 +652,91 @@ def make_complex_model() -> Model:
     m.add_radiative_link("heater", "space", R=0.005)
     m.add_conductor("heater", "radiator", G=0.7)  # parallel link, adds up
     return m
+
+
+# --- V-18: nodal (spatial) convergence --------------------------------------
+#
+# A part split into N equal cells with one node at the centre of each
+# (cell-centred nodes): capacitance rho c A dx per node, kA / dx between
+# neighbours, and kA / (dx / 2) from the end node to a boundary held at a
+# fixed temperature. The observed order p = log2(e_N / e_2N) of the largest
+# nodal error should tend to 2. Round, abstract values, not material data.
+
+V18_P_TOL = 0.1  # allowed deviation of the observed order from 2
+
+# V-18a: fin, base at T_b, adiabatic tip, linear exchange with T_inf along it
+V18A_KA, V18A_HP, V18A_L = 0.02, 2.0, 0.1  # W m/K, W/(m K), m; m L = 1
+V18A_T_B, V18A_T_INF = 350.0, 250.0  # K
+V18A_NS = (8, 16, 32)
+V18A_SMALL_NS = (1, 2, 4)  # reported only
+
+# V-18b: slab insulated at x = 0, face x = L set to T_w at t = 0
+V18B_L, V18B_K, V18B_RHO_C, V18B_AREA = 0.1, 1.0, 1.0e4, 1.0  # m, W/(m K), J/(m3 K), m2
+V18B_T0, V18B_T_W = 300.0, 400.0  # K
+V18B_FO = 0.2  # Fourier number of the comparison; L^2 / alpha = 100 s
+V18B_TIME = V18B_FO * V18B_L**2 * V18B_RHO_C / V18B_K  # 20 s
+V18B_DT = 1.0e-3  # s; time error about 1 % of the spatial error at N = 16
+V18B_NS = (4, 8, 16)
+
+
+def _cell_chain(m: Model, n: int, length: float, kA: float, C: float, T0: float, end: str) -> None:
+    """Nodes c0..c{n-1}, each of capacitance C, at the cell centres of a bar
+    of the given length; c{n-1} is linked through half a cell to ``end``."""
+    dx = length / n
+    names = [f"c{i}" for i in range(n)]
+    for name in names:
+        m.add_node(name, capacitance=C, T0=T0)
+    for a, b in zip(names[:-1], names[1:], strict=True):
+        m.add_conductor(a, b, G=kA / dx)
+    m.add_conductor(names[-1], end, G=kA / (dx / 2.0))
+
+
+def make_v18a_model(n: int) -> Model:
+    """V-18a. Fin of n cell-centred nodes; c{n-1} next to the base, c0 at the
+    tip (no link beyond it: adiabatic). Each node exchanges hP dx with T_inf."""
+    m = Model()
+    m.add_boundary("base", T=V18A_T_B)
+    m.add_boundary("ambient", T=V18A_T_INF)
+    _cell_chain(m, n, V18A_L, V18A_KA, C=1.0, T0=300.0, end="base")
+    for i in range(n):
+        m.add_conductor(f"c{i}", "ambient", G=V18A_HP * V18A_L / n)
+    return m
+
+
+def v18a_errors(n: int) -> tuple[float, float]:
+    """V-18a with n nodes, steady state: the largest nodal error of
+    theta / theta_b, and the relative error of the heat rate from the base."""
+    m = make_v18a_model(n)
+    T = solve_steady(m)
+    x = (n - np.arange(n) - 0.5) * V18A_L / n  # distance of c_i from the base
+    exact, q_per_hp_theta = fin_adiabatic_tip(x, V18A_L, np.sqrt(V18A_HP / V18A_KA))
+    theta_b = V18A_T_B - V18A_T_INF
+    theta = (T[[m.index(f"c{i}") for i in range(n)]] - V18A_T_INF) / theta_b
+    q = -net_heat(m, T)[m.index("base")]  # heat the base gives to the fin
+    return float(np.abs(theta - exact).max()), float(q / (V18A_HP * theta_b * q_per_hp_theta) - 1)
+
+
+def make_v18b_model(n: int) -> Model:
+    """V-18b. Slab of n cell-centred nodes; c0 next to the insulated face,
+    c{n-1} next to the wall held at T_w. Starts uniform at T0."""
+    m = Model()
+    m.add_boundary("wall", T=V18B_T_W)
+    C = V18B_RHO_C * V18B_AREA * V18B_L / n
+    _cell_chain(m, n, V18B_L, V18B_K * V18B_AREA, C=C, T0=V18B_T0, end="wall")
+    return m
+
+
+def v18b_error(n: int, dt: float = V18B_DT) -> float:
+    """V-18b with n nodes: the largest nodal error of theta* at Fo = V18B_FO."""
+    m = make_v18b_model(n)
+    _, T = solve_transient(m, t_end=V18B_TIME, dt=dt)
+    x = (np.arange(n) + 0.5) * V18B_L / n
+    exact = slab_sudden_wall_temperature(x, V18B_FO, V18B_L)
+    theta = (T[-1, [m.index(f"c{i}") for i in range(n)]] - V18B_T_W) / (V18B_T0 - V18B_T_W)
+    return float(np.abs(theta - exact).max())
+
+
+def observed_orders(errors: list[float]) -> NDArray[np.float64]:
+    """p = log2(e_N / e_2N) for errors at successively doubled N."""
+    e = np.abs(np.array(errors))
+    return np.asarray(np.log2(e[:-1] / e[1:]))

@@ -281,6 +281,12 @@ B and C, and B connects to C), you need the solvers of chapter 2.
 | $R$ is supplied by the user | Complex geometry, shadowing | Compute view factors, e.g. by Monte Carlo ray tracing |
 | No convection | Ground tests in air | Add convective conductances $hA$ for test cases |
 
+How many nodes is "more"? Validation case V-18 in `VALIDATION.md` measures
+it on two analytic cases: the error falls as $1/N^2$ when a part is split into
+$N$ nodes, and for its fin ($mL = 1$) a single node draws 12.5 % less heat
+from the base than the exact solution. The node next to a fixed-temperature
+boundary is the least accurate one.
+
 A model is only as good as its inputs. The most uncertain inputs are usually
 contact conductances, emissivities and the node breakdown itself. This is why
 validation against analytic cases and against measurements is part of any

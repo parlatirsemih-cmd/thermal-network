@@ -1,4 +1,4 @@
-"""Analytic validation cases for the steady-state solver (VALIDATION.md V-01..V-03).
+"""Analytic validation cases for the steady-state solver (VALIDATION.md V-01..V-03, V-18a).
 
 The cases themselves (models and expected solutions) are defined in models.py,
 shared with scripts/update_validation.py.
@@ -8,12 +8,16 @@ import numpy as np
 import pytest
 from models import (
     T_SPACE,
+    V18_P_TOL,
+    V18A_NS,
     expected_mixed,
     expected_v01,
     expected_v02,
     make_mixed_model,
     make_v01_model,
     make_v02_model,
+    observed_orders,
+    v18a_errors,
 )
 
 from thermal_network import Model, net_heat, solve_steady
@@ -61,3 +65,19 @@ def test_no_boundary_is_rejected() -> None:
     m.add_conductor("a", "b", G=1.0)
     with pytest.raises(ValueError):
         solve_steady(m)
+
+
+def test_v18a_fin_nodal_order() -> None:
+    """Halving the cell size should quarter the largest nodal error (p = 2).
+    The worst node is the one next to the base; it enters the asymptotic
+    range late, hence N = 8, 16, 32 (from N = 4 to 8, p is 1.89)."""
+    orders = observed_orders([v18a_errors(n)[0] for n in V18A_NS])
+    np.testing.assert_allclose(orders, 2.0, atol=V18_P_TOL)
+
+
+def test_v18a_heat_rate_converges_from_below() -> None:
+    """The node chain draws less heat from the base than the exact fin
+    (as one node per fin does, by 12.5 %), and the gap closes as N grows."""
+    gaps = [v18a_errors(n)[1] for n in (1, 2, 4, 8)]
+    assert all(g < 0.0 for g in gaps)
+    assert all(abs(a) > abs(b) for a, b in zip(gaps[:-1], gaps[1:], strict=True))

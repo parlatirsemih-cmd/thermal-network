@@ -25,7 +25,7 @@ Goals:
 > (`examples/cubesat_3u.py`). Since then, on `main`: view factors between
 > rectangles in closed form and by Monte Carlo ray tracing, exact radiative
 > exchange in enclosures of grey, diffuse surfaces (radiosity), and a
-> comparison with ESATAN-TMS results. Validated against seventeen analytic
+> comparison with ESATAN-TMS results. Validated against eighteen analytic
 > cases and three published references (`VALIDATION.md`); changes in
 > `CHANGELOG.md`. Planned next: closure and reciprocity of Monte Carlo view
 > factors, internal radiation in the CubeSat example, uncertainty analysis and

@@ -85,3 +85,45 @@ def single_node_sinusoidal_load(
     periodic = q1 / G / (1.0 + wt**2) * (np.sin(omega * t) - wt * np.cos(omega * t))
     K = T0 - T_b - q0 / G + q1 / G * wt / (1.0 + wt**2)
     return T_b + q0 / G + periodic + K * np.exp(-t / tau)
+
+
+def fin_adiabatic_tip(
+    x: NDArray[np.float64], L: float, m: float
+) -> tuple[NDArray[np.float64], float]:
+    """V-18a. Straight fin, base held at T_b, adiabatic tip, steady state
+    (Incropera, Fundamentals of Heat and Mass Transfer, section 3.6.2).
+
+    kA T'' = hP (T - T_inf)  with  T(0) = T_b,  T'(L) = 0  gives
+
+        theta(x) / theta_b = cosh(m (L - x)) / cosh(m L),  m^2 = hP / (kA),
+        q_f = sqrt(hP kA) theta_b tanh(m L),
+
+    with theta = T - T_inf. Exact for constant kA and hP: one-dimensional
+    conduction along the fin and a linear exchange with T_inf along its length.
+
+    Returns:
+        theta / theta_b at the positions x, and tanh(m L) / m, the fin's heat
+        rate divided by hP theta_b (so q_f = hP theta_b times this value).
+    """
+    return np.cosh(m * (L - x)) / np.cosh(m * L), float(np.tanh(m * L) / m)
+
+
+def slab_sudden_wall_temperature(
+    x: NDArray[np.float64], Fo: float, L: float, n_terms: int = 400
+) -> NDArray[np.float64]:
+    """V-18b. Slab of thickness L, insulated at x = 0, uniform initial
+    temperature T0; at t = 0 the face x = L is set to T_w and held there
+    (Incropera, section 5.5, the limit Bi -> infinity). Dimensionless
+
+        theta* = (T - T_w) / (T0 - T_w)
+               = sum_n 4 (-1)^(n+1) / ((2n - 1) pi) exp(-lambda_n^2 Fo) cos(lambda_n x / L),
+
+    lambda_n = (2n - 1) pi / 2, Fo = alpha t / L^2. Exact for constant
+    properties. With 400 terms the truncation error is below 1e-12 for
+    Fo >= 0.01.
+    """
+    n = np.arange(1, n_terms + 1)
+    lam = (2 * n - 1) * np.pi / 2.0
+    c = 4.0 * (-1.0) ** (n + 1) / ((2 * n - 1) * np.pi)
+    terms = c * np.exp(-(lam**2) * Fo) * np.cos(np.outer(x / L, lam))
+    return np.asarray(terms.sum(axis=1))

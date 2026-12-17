@@ -39,6 +39,9 @@ change between minor versions; such changes are listed under **Changed**.
   D-022).
 - `experiments/r01b_plot.py --social`: the R-01b figure laid out for phone
   screens (1080 × 1350 px).
+- Validation case V-18 (D-026): nodal (spatial) convergence of cell-centred
+  nodes, a steady fin (V-18a) and a transient slab (V-18b) against their
+  analytic solutions; observed order of the largest nodal error 1.95–2.00.
 - `experiments/albedo_models.py --social FILE`: the orbit-average errors of the
   simple albedo model on five faces at β = 60° (D-016) as a 4:5 bar chart for
   phone screens; the printed tables are unchanged.

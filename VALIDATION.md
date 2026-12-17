@@ -17,6 +17,8 @@ temperature would make every error look small:
 
 For V-04b, "Obtained" lists the observed orders of accuracy from successive
 halvings of the time step, and "Error" is their largest deviation from 1.
+V-18a and V-18b do the same for the cell size (nodal convergence), and
+"Error" is the largest deviation of p from 2.
 V-09 compares eclipse fractions, so its error is a fraction of an orbit. V-10,
 V-12 and V-15 compare view and albedo factors (absolute error), V-11
 orbit-average loads and V-16 exchange factors and net heats (relative error).
@@ -45,6 +47,8 @@ error of a cosine sampled every 30 s, $(\omega \Delta t)^2/12 \approx 1\times10^
 | V-15 | View factors between rectangles: aligned parallel (5 shapes, sides 0.05–6.7 times the gap) and perpendicular with a common edge (7 shapes, sides 0.2–5 times the common edge); 6 × 6 matrices of 4 closed boxes | Closed forms of Incropera Table 13.2 / Howell's catalog, made stable for distant plates (D-023) | Lambert's contour formula from each point of the emitting rectangle, integrated by 64 × 64 Gauss–Legendre (tests/view_factor_reference.py); box rows sum to 1 and A_i F_ij = A_j F_ji | 1e-7 (absolute) | cube: 0.199825 (opposite), 0.200044 (adjacent); 4 boxes: rows sum to 1 within 7e-16, reciprocity within 4e-17 | 2.3e-08 (absolute, worst of 12 pairs and 4 boxes) | pass |
 | V-16 | Radiosity exchange factors of grey, diffuse enclosures: (a) concentric spheres, the outer one seeing itself; (b) two plates in a box whose four walls reradiate (ε = 0); (c) the 3U box with one end open to space, ε = 0.05, 0.86 and 1 on its five faces, at fixed temperatures | Radiosity network as radiative links, openings to space (D-024) | (a) two-surface closed form (Incropera); (b) Incropera's three-surface network with a reradiating surface; (c) the radiosity equations solved directly at the given temperatures | 1e-12 (relative) | R = 171.3596 cm² (spheres), 0.044599 m² (plates); open box: largest net heat 3.018 W | 1.4e-15 (relative; a 2e-16, b 2e-16, c 1e-15) | pass |
 | V-17 | Monte Carlo view factors: two aligned parallel 1 m squares 1 m apart, two perpendicular rectangles with a common edge (0.34 × 0.1 m and 0.34 × 0.1 m), the closed 3U box (0.1 × 0.1 × 0.34 m); 200 000 rays per surface, fixed seed | Ray tracing from uniformly sampled points in cosine-weighted directions, nearest front-side hit (D-025) | Closed forms of V-15; each element compared in units of its binomial standard error sqrt(F (1 − F) / N) | 4 (standard errors) | worst abs(F_mc − F) = 2.1e-03 at N = 200,000 rays per surface | 2.8 standard errors (worst; parallel squares 0.4, perpendicular rectangles 0.8, 3U box 2.8) | pass |
+| V-18a | Straight fin, base at T_b, adiabatic tip, linear exchange hP with T_inf along it, m L = 1, steady; N = 8, 16, 32 cell-centred nodes | Nodal (spatial) convergence: one node per cell, kA/Δx between neighbours, half a cell to the boundary (D-026) | Fin solution cosh(m (L − x)) / cosh(m L) (Incropera 3.6.2); observed order p = 2 | ±0.1 | p = 1.946, 1.973 (worst node, N = 8, 16, 32; from N = 4 to 8: 1.887); heat rate p = 1.987, 1.997 (N = 4, 8, 16); one node: heat rate -12.5 %, worst node 6.4 % of θ_b; N = 32: 0.012 % | 5.4e-02 (largest deviation of p from 2) | pass |
+| V-18b | Slab insulated on one face, the other set to T_w at t = 0, compared at Fo = 0.2; N = 4, 8, 16 cell-centred nodes, dt = 1 ms (L²/α = 100 s) | Nodal (spatial) convergence of a transient: capacitance ρcAΔx per node (D-026) | Series solution, Bi → ∞ (Incropera 5.5); observed order p = 2 | ±0.1 | p = 2.002, 1.995 (worst node, N = 4, 8, 16); N = 2: 4.3 %, N = 16: 0.057 % of T0 − T_w; time error 0.9 % of the spatial error at N = 16 | 5.5e-03 (largest deviation of p from 2) | pass |
 
 V-17 convergence (`python experiments/mc_view_factors.py`): for the 3U box
 with N = 10³ … 10⁶ rays per face and ten seeds each, the RMS error over the 30
@@ -53,6 +57,18 @@ $\sqrt{F(1-F)/N}$, and log(RMS) falls with log(N) at a slope of −0.508
 (expected −1/2): 1.2·10⁻² at 10³ rays, 4.0·10⁻⁴ at 10⁶. The raw estimates do
 not satisfy reciprocity exactly; `radiosity_R` rejects them until a
 correction of closure and reciprocity is added (D-025).
+
+V-18 (nodal convergence): the error is the largest difference between a
+node's temperature and the exact solution at that node's position (cell
+centre), as a fraction of θ_b (V-18a) or of T0 − T_w (V-18b). Halving the
+cell size should quarter it: p = log2(e_N / e_2N) → 2. In the fin the worst
+node is always the one next to the base, linked to the fixed temperature
+through half a cell; it reaches p = 2 later than the base heat rate (from
+N = 4 to 8: 1.89 against 1.99, both printed in the row), so V-18a is judged
+on N = 8, 16, 32. In V-18b the time step is set so
+that the backward-Euler error stays near 1 % of the spatial error at N = 16
+(estimated from a run at 2 dt, printed in the row); a coarser step would
+mix the two and lower p.
 
 Pre-check of the expected backward-Euler error for V-04 from
 $\frac{\Delta t}{2e\tau}\Delta T$: 0.018 K, well inside the 0.05 K tolerance.

@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-17, R-01a and R-01b. "Error" is
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-18b, R-01a and R-01b. "Error" is
 the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -10,6 +10,8 @@ brackets a relative error:
   the exact solution during the run.
 
 V-04b reports the observed orders of accuracy; its error is max |p - 1|.
+V-18a and V-18b report observed orders of the nodal (spatial) error; their
+error is max |p - 2|.
 V-09 compares eclipse fractions (dimensionless), V-10, V-12 and V-15 view and
 albedo factors (absolute), V-11 orbit-average loads and V-16 exchange factors
 and net heats (relative); V-17 gives Monte Carlo errors in standard errors.
@@ -77,6 +79,10 @@ from models import (  # noqa: E402
     V16C_T_SPACE,
     V17_N,
     V17_SEED,
+    V18A_NS,
+    V18A_SMALL_NS,
+    V18B_DT,
+    V18B_NS,
     backward_euler_v08,
     box_areas,
     expected_mixed,
@@ -99,6 +105,7 @@ from models import (  # noqa: E402
     make_v08_loads,
     make_v08_model,
     make_v14_model,
+    observed_orders,
     orbit_average_sza_correction,
     r01a_box_heating,
     r01b_albedo_factor,
@@ -108,6 +115,8 @@ from models import (  # noqa: E402
     v16b_inputs,
     v16c_inputs,
     v17_cases,
+    v18a_errors,
+    v18b_error,
     worst_z,
 )
 from view_factor_reference import parallel_reference, perpendicular_reference  # noqa: E402
@@ -185,6 +194,36 @@ def v04b() -> Result:
     obtained = "p = " + ", ".join(f"{p:.3f}" for p in orders)
     # No "|" in the text: it is the Markdown table separator.
     return obtained, deviation, f"{deviation:.1e} (largest deviation of p from 1)"
+
+
+def v18a() -> Result:
+    worst = [v18a_errors(n)[0] for n in V18A_NS]
+    orders = observed_orders(worst)
+    rate_orders = observed_orders([v18a_errors(n)[1] for n in (4, 8, 16)])
+    one_node, _, four = (v18a_errors(n) for n in V18A_SMALL_NS)
+    early = float(observed_orders([four[0], worst[0]])[0])
+    deviation = float(np.abs(orders - 2.0).max())
+    obtained = (
+        "p = " + ", ".join(f"{p:.3f}" for p in orders) + " (worst node, N = 8, 16, 32; "
+        f"from N = 4 to 8: {early:.3f}); "
+        "heat rate p = " + ", ".join(f"{p:.3f}" for p in rate_orders) + " (N = 4, 8, 16); "
+        f"one node: heat rate {100 * one_node[1]:+.1f} %, worst node {100 * one_node[0]:.1f} % "
+        f"of θ_b; N = 32: {100 * worst[-1]:.3f} %"
+    )
+    return obtained, deviation, f"{deviation:.1e} (largest deviation of p from 2)"
+
+
+def v18b() -> Result:
+    errors = [v18b_error(n) for n in V18B_NS]
+    orders = observed_orders(errors)
+    time_error = v18b_error(V18B_NS[-1], dt=2 * V18B_DT) - errors[-1]  # first order in dt
+    deviation = float(np.abs(orders - 2.0).max())
+    obtained = (
+        "p = " + ", ".join(f"{p:.3f}" for p in orders) + " (worst node, N = 4, 8, 16); "
+        f"N = 2: {100 * v18b_error(2):.1f} %, N = 16: {100 * errors[-1]:.3f} % of T0 − T_w; "
+        f"time error {100 * time_error / errors[-1]:.1f} % of the spatial error at N = 16"
+    )
+    return obtained, deviation, f"{deviation:.1e} (largest deviation of p from 2)"
 
 
 def v05() -> Result:
@@ -460,6 +499,8 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-15": v15,
     "V-16": v16,
     "V-17": v17,
+    "V-18a": v18a,
+    "V-18b": v18b,
     "R-01a": r01a,
     "R-01b": r01b,
 }

@@ -1,4 +1,4 @@
-"""Analytic validation cases for the transient solver (VALIDATION.md V-04..V-08).
+"""Analytic validation cases for the transient solver (VALIDATION.md V-04..V-08, V-18b).
 
 The cases (models, run parameters, expected solutions) are defined in
 models.py, shared with scripts/update_validation.py. Tolerances assume
@@ -24,6 +24,8 @@ from models import (
     V07_T_END,
     V08_DT,
     V08_T_END,
+    V18_P_TOL,
+    V18B_NS,
     backward_euler_v08,
     expected_mixed,
     expected_v04,
@@ -36,7 +38,9 @@ from models import (
     make_v07_model,
     make_v08_loads,
     make_v08_model,
+    observed_orders,
     v08_error_bound,
+    v18b_error,
 )
 
 from thermal_network import solve_transient
@@ -95,3 +99,11 @@ def test_v08_sinusoidal_load() -> None:
     # Evaluating the load at t_n+1 instead would shift the phase by w h / 2
     # and move the result by ~0.04 K, far above this tolerance.
     np.testing.assert_allclose(T[:, 0], backward_euler_v08(t), rtol=0, atol=1e-6)
+
+
+def test_v18b_slab_nodal_order() -> None:
+    """Halving the cell size should quarter the largest nodal error at
+    Fo = 0.2 (p = 2). dt is small enough that the time error is about 1 % of
+    the spatial error at N = 16 (VALIDATION.md, V-18 notes)."""
+    orders = observed_orders([v18b_error(n) for n in V18B_NS])
+    np.testing.assert_allclose(orders, 2.0, atol=V18_P_TOL)

@@ -1127,3 +1127,57 @@ forms of D-023 cannot. V-17 compares it with those closed forms element by
 element (within 2.8 standard errors at 200 000 rays per surface), and the
 convergence study shows the RMS error at 0.88–1.11 times the binomial
 prediction with a slope of −0.508 against N.
+
+---
+
+## D-026 Nodal convergence as a validation case (V-18) — accepted
+
+Date: 2026-12-17.
+
+**Context.** The cases V-01 to V-17 check each physical feature and the
+time step (V-04b), but none checks the node breakdown itself: how the result
+changes when a part is split into more nodes. In a lumped model this is
+usually the largest modelling error; the example CubeSat uses one node per
+face, and theory note 1 advises "more nodes" without a number.
+
+**Decision.** V-18 splits a part into N equal cells with one node at the
+centre of each (cell-centred nodes, as the CubeSat's nodes sit at the face
+centres): capacitance ρcAΔx per node, kA/Δx between neighbours, kA/(Δx/2)
+from the end node to a boundary at a fixed temperature. Two analytic cases
+(owner, 2026-12-17):
+
+- V-18a, steady: a straight fin with an adiabatic tip and a linear exchange
+  hP with T_inf along it, m L = 1 (Incropera 3.6.2);
+- V-18b, transient: a slab insulated on one face, the other set to T_w at
+  t = 0, compared at Fo = 0.2 (Incropera 5.5, Bi → ∞).
+
+The measure is the largest nodal error against the exact solution at the
+node positions, and the criterion the observed order p = log2(e_N / e_2N)
+within 2 ± 0.1. V-18b uses N = 4, 8, 16 and dt = 1 ms (L²/α = 100 s), which
+keeps the backward-Euler error near 1 % of the spatial error at N = 16
+(checked against a run at 2 dt). V-18a uses N = 8, 16, 32 (owner): its worst
+node, next to the base, gives p = 1.89 from N = 4 to 8 and approaches 2 from
+below, while the base heat rate already gives 1.99 there.
+
+**Alternatives.**
+
+- *Vertex-centred nodes* (nodes on the boundaries, half capacitance at the
+  ends): also second order in a quick check, but not how the CubeSat is
+  built.
+- *N = 4, 8, 16 for the fin with the RMS nodal error or the base heat rate as
+  the measure:* these pass from N = 4, but choosing the measure after seeing
+  the worst one fail would hide the slow boundary node; the strict measure is
+  kept and the range moved instead.
+- *A log–log plot of error against N:* not needed for the check; the row
+  gives the orders and the one-node errors (owner).
+- *Only the finite-element reference R-02 (D-012):* a two- or
+  three-dimensional reference is still useful, but a one-dimensional
+  analytic case isolates the nodal error with nothing else in it.
+
+**Rationale.** The case shows the error falling as 1/N² and gives its size
+where it matters for practice: one node for the whole fin draws 12.5 % less
+heat from the base than the exact fin, and two nodes in the slab are 4.3 %
+of the temperature step off at Fo = 0.2. It also shows where a nodal model
+is least accurate: the node next to a fixed-temperature boundary. The node
+count of the CubeSat itself is checked in its own study (face split into
+2 × 2 and 4 × 4 nodes) when its interior radiation is added.
