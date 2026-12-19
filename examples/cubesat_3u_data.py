@@ -70,13 +70,11 @@ DATA: dict[str, Datum] = {
     "battery_mass": Datum(0.25, ILLUSTRATIVE),  # kg
     "battery_specific_heat": Datum(1000.0, ILLUSTRATIVE),  # J/(kg K)
     "battery_power": Datum(0.3, ILLUSTRATIVE),  # W
-    # --- conductances [W/K] and view factors
+    # --- conductances [W/K]
     "G_contact_long_edge": Datum(0.5, ILLUSTRATIVE),  # joint along a 0.34 m edge
     "G_contact_short_edge": Datum(0.15, ILLUSTRATIVE),  # joint along a 0.10 m edge
     "G_stack_end_face": Datum(0.3, ILLUSTRATIVE),  # stack to each end face (mounting)
     "G_battery_stack": Datum(0.05, ILLUSTRATIVE),  # weak on purpose: a slow mode
-    "F_long_face_stack": Datum(0.45, ILLUSTRATIVE),  # inner side of a long face to the stack
-    "F_end_face_stack": Datum(0.30, ILLUSTRATIVE),  # inner side of an end face to the stack
     # --- operating limits [degC]
     "limit_face": Datum(-40.0, ILLUSTRATIVE),
     "limit_face_max": Datum(85.0, ILLUSTRATIVE),

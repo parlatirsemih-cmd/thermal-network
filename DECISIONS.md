@@ -797,7 +797,7 @@ the critical β of 70.2° at 400 km; β_max = i + 23.44° = 75°). Its choices:
   heat. Cold cases: α_eff = α − η, the electrical power leaves the face. The
   stack dissipation is held fixed, so the power taken from the cells is not
   returned to the stack; both choices push towards the extreme.
-- **Internal radiation** uses the two-surface grey-body exchange factor,
+- **Original internal radiation** (superseded on 2026-12-19) uses the two-surface grey-body exchange factor,
   `grey_body_R` (V-14), at the same cost as εAF. εAF assumes the second
   surface is black and overestimates the exchange: 20 % for two large
   parallel plates with ε = 0.8. Reflections via third surfaces are still
@@ -943,6 +943,91 @@ so the estimate is a diagnostic. Using the unrounded changes gives a
 maximum estimate of 0.13 K and the reported step remains P/180.
 The sweep now has 570 initial runs and 112 added runs. The envelope
 is unchanged to 0.1 °C.
+
+**Amendment to D-020 (2026-12-19) — closed 3U interior.**
+
+This replaces the original six links and the deferred face-to-face estimate.
+Keep nine thermal nodes including space. Treat the shell as a zero-thickness
+0.34 × 0.10 × 0.10 m cavity for ray tracing, with the original thicknesses
+retained for conduction and capacitance. Centre an opaque 0.25 × 0.08 × 0.08 m
+stack inside it (45 mm axial gaps, 10 mm transverse gaps). Treat the battery
+as shielded, coupled only through its existing stack conductor. No separate
+battery surface, ports, brackets, harnesses or internal partitions are
+modelled. Geometry and contacts are illustrative.
+
+Trace 200,000 cosine-weighted rays per rectangle (seed 2026), with six
+inward shell normals and six outward stack normals. Apply the closed fit
+(D-028). Average the fitted matrix over the 16 equivalent labellings from
+independent axis reflections and y/z interchange. Each permutation
+preserves area, row sums and reciprocity. This removes spurious sampling
+asymmetry without averaging the exterior loads. A split +y panel permits
+only x and z reflections.
+
+The original long and end panel views to the stack were 0.45 and 0.30.
+The computed totals are 0.633703 and 0.330820. By reciprocity the sum of
+panel area times direct view to the stack changes from 0.0672 to 0.0928 m²,
+or 72.4 % to 100 % of its surface. The convex stack cannot see itself.
+V-20 checks the two distinct views from a stack face to its facing panel
+against closed forms (worst absolute difference 0.000399 or less).
+Closure alone would not demonstrate correct shadowing.
+
+Solve all twelve diffuse-grey radiosities (ε = 0.86, D-024). Let B map node
+temperatures to their surfaces, with one 1 per surface row. The off-diagonal
+entries of Bᵀ R B give 15 panel-to-panel and 6 panel-to-stack links. Exchange
+within an isothermal node cancels. No interior link goes to space. Cache
+the result by geometry, emittance, subdivision, ray count and seed.
+The stack's local time constant falls from 843 to 780 s and the slowest
+mode from 6844 to 6697 s. The selected averaging times are unchanged.
+
+**Envelope comparison.** Run `python experiments/cubesat_face_radiation.py`.
+Both sweeps use the same external loads and convergence tests (570 initial
+runs and 112 added per sweep). Conservative averaging rule, °C, with
+differences in K calculated before rounding. Use `--approx` only to
+reproduce the old empty-box estimate.
+
+| Node | Min old | Min new | Δ min | Max old | Max new | Δ max |
+|---|---:|---:|---:|---:|---:|---:|
+| +x | -36.92 | -37.35 | -0.43 | 38.95 | 39.59 | +0.63 |
+| -x | -37.68 | -38.11 | -0.43 | 41.46 | 41.91 | +0.45 |
+| +y | -45.72 | -45.01 | +0.71 | 67.35 | 65.10 | -2.24 |
+| -y | -45.72 | -45.01 | +0.71 | 67.35 | 65.10 | -2.24 |
+| +z | -47.78 | -46.98 | +0.81 | 52.74 | 50.34 | -2.40 |
+| -z | -43.00 | -42.41 | +0.59 | 48.22 | 47.58 | -0.64 |
+| stack | -29.69 | -30.77 | -1.08 | 43.22 | 43.71 | +0.49 |
+| battery | -17.42 | -18.07 | -0.66 | 44.53 | 44.81 | +0.29 |
+
+All minima occur at cold_olr, β = 0°. The +z maximum moves from
+|β| = 27.657° to 28.593° (hot_albedo). Other maxima remain at
+|β| = 70.218° (hot_olr). The battery still exceeds both illustrative
+limits (0 and 40 °C). The P/180 time-step estimate for the new extremes
+is 0.12 K. The runs reach periodicity in 4–7 orbits. The last-orbit
+energy residual checks the discrete equations only.
+
+**Spatial sensitivity.** Run `python experiments/cubesat_node_count.py`.
+Split just +y, the hottest panel, into equal cells. Keep the two nominal
+extreme cases, 128 s environment and P/360 fixed. Divide its capacitance,
+outer emitting area and absorbed power by n². Use centre-to-centre plate
+conductances within the panel. Each boundary segment has 1/n of the joint
+conductance in series with the half-cell and neighbouring half-plate paths.
+Recompute the interior for each mesh. Compare extrema of the instantaneous
+area mean with extrema over all cells and times in the last orbit.
+
+| Grid | Cold mean min °C | Cold cell min °C | Hot mean max °C | Hot cell max °C | Largest simultaneous spread, cold / hot K |
+|---|---:|---:|---:|---:|---:|
+| 1×1 | −45.072 | −45.072 | 65.117 | 65.117 | 0 / 0 |
+| 2×2 | −44.767 | −45.102 | 63.725 | 63.793 | 1.741 / 1.776 |
+| 4×4 | −44.644 | −45.470 | 63.287 | 65.095 | 3.078 / 5.214 |
+
+At 4×4 the panel mean shifts by +0.428 K cold and −1.830 K hot relative
+to 1×1. The local extremes shift by −0.398 K and −0.022 K. Repeating at
+P/720 or changing the seed to 2027 at P/360 changes these four **shifts**
+by less than 0.01 K. This is a sensitivity check on two cases. It does
+not cover input uncertainty or other panels. The hot cell maximum rises
+by 1.30 K from 2×2 to 4×4. Its proximity to 1×1 does not establish mesh
+convergence. Keep one node per panel for the example's system sweep.
+Refine locally before interpreting component temperatures or small margins.
+See [temperature maps](docs/images/cubesat_panel.png). No hardware
+measurements enter these checks.
 
 ---
 

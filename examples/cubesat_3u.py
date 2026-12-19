@@ -46,6 +46,7 @@ from numpy.typing import NDArray
 
 sys.path.insert(0, str(Path(__file__).parent))
 from cubesat_3u_data import value  # noqa: E402
+from cubesat_interior import interior  # noqa: E402
 
 from thermal_network import (  # noqa: E402
     SIGMA,
@@ -56,7 +57,6 @@ from thermal_network import (  # noqa: E402
     Surface,
     averaging_time,
     design_environments,
-    grey_body_R,
     jacobian,
     orbital_loads,
     solve_steady,
@@ -124,14 +124,8 @@ def conductors() -> list[tuple[str, str, float]]:
 
 
 def internal_radiation() -> list[tuple[str, str, float]]:
-    """Inner side of each face to the stack: grey-body exchange (D-020)."""
-    eps, s, ls = value("inner_eps"), value("stack_size"), value("stack_length")
-    out = []
-    for f in FACES:
-        A_stack = s * ls if f in LONG else s * s
-        F = value("F_long_face_stack") if f in LONG else value("F_end_face_stack")
-        out.append((f, "stack", grey_body_R(eps, area(f), eps, A_stack, F)))
-    return out
+    """Closed panel/stack enclosure, including panel-to-panel exchange (D-020)."""
+    return list(interior().links)
 
 
 def outer_surfaces(cold: bool) -> list[Surface]:
@@ -216,27 +210,40 @@ def case_table(u: UnitTables, env: Environment, cold: bool) -> LoadTable:
 @dataclass
 class Run:
     t: NDArray[np.float64]
-    T: NDArray[np.float64]  # (steps, len(NODES)), columns in NODES order, last orbit
+    T: NDArray[np.float64]  # last orbit, columns in requested node order
     orbits: int
     energy_residual: float  # (E_in - E_out - sum C dT) / E_in over the last orbit
 
 
-def steady_start(table: LoadTable, period: float) -> dict[str, float]:
+Builder = Callable[[dict[str, float], dict[str, float] | None], Model]
+
+
+def steady_start(
+    table: LoadTable, period: float, *, nodes: tuple[str, ...] = NODES, builder: Builder = build
+) -> dict[str, float]:
     mean = {name: float(v) for name, v in zip(table.names, table.mean(0.0, period), strict=True)}
-    m = build({n: 280.0 for n in NODES}, extra_q=mean)
+    m = builder({n: 280.0 for n in nodes}, mean)
     T = solve_steady(m)
-    return {n: float(T[m.index(n)]) for n in NODES}
+    return {n: float(T[m.index(n)]) for n in nodes}
 
 
-def periodic_run(table: LoadTable, period: float, n_steps: int) -> Run:
-    T0 = steady_start(table, period)
+def periodic_run(
+    table: LoadTable,
+    period: float,
+    n_steps: int,
+    *,
+    nodes: tuple[str, ...] = NODES,
+    builder: Builder = build,
+) -> Run:
+    """The panel refinement study uses the same start, integrator and stop test."""
+    T0 = steady_start(table, period, nodes=nodes, builder=builder)
     previous = None
     orbits = 0
     while True:
         orbits += 1
-        m = build(T0)
+        m = builder(T0, None)
         t, T = solve_transient(m, period, dt=period / n_steps, loads=table)
-        T0 = {name: float(T[-1, m.index(name)]) for name in NODES}
+        T0 = {name: float(T[-1, m.index(name)]) for name in nodes}
         if previous is not None and np.abs(T - previous).max() < TOL_PERIODIC:
             break
         if orbits == MAX_ORBITS:
@@ -245,7 +252,7 @@ def periodic_run(table: LoadTable, period: float, n_steps: int) -> Run:
                 f"no periodic state after {MAX_ORBITS} orbits (last change {change:.3g} K)"
             )
         previous = T
-    columns = [m.index(name) for name in NODES]
+    columns = [m.index(name) for name in nodes]
     return Run(t, T[:, columns], orbits, _energy_residual(m, t, T, table))
 
 
@@ -260,7 +267,7 @@ def _energy_residual(
     does. Internal links cancel in the sum.
     """
     h = np.diff(t)
-    free = [m.index(n) for n in NODES]
+    free = np.flatnonzero(~m.boundary_mask())
     C = np.array([m.nodes[i].capacitance for i in free])
     q_internal = sum(m.nodes[i].q for i in free)
     q_env = np.array([table.mean(a, b).sum() for a, b in zip(t[:-1], t[1:], strict=True)])
@@ -608,7 +615,9 @@ def _plot(results: dict[Key, Run], t_cons: dict[str, float], path: str, n_steps:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--quick", action="store_true", help="two beta values only")
+    parser.add_argument(
+        "--quick", action="store_true", help="two starting beta values, then local refinement"
+    )
     parser.add_argument("--plot", help="write a temperature plot to this file (needs matplotlib)")
     args = parser.parse_args()
     main(quick=args.quick, plot=args.plot)

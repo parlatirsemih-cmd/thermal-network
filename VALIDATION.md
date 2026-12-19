@@ -50,6 +50,7 @@ error of a cosine sampled every 30 s, $(\omega \Delta t)^2/12 \approx 1\times10^
 | V-18a | Straight fin, base at T_b, adiabatic tip, linear exchange hP with T_inf along it, m L = 1, steady; N = 8, 16, 32 cell-centred nodes | Nodal (spatial) convergence: one node per cell, kA/Δx between neighbours, half a cell to the boundary (D-026) | Fin solution cosh(m (L − x)) / cosh(m L) (Incropera 3.6.2); observed order p = 2 | ±0.1 | p = 1.946, 1.973 (worst node, N = 8, 16, 32; from N = 4 to 8: 1.887); heat rate p = 1.987, 1.997 (N = 4, 8, 16); one node: heat rate -12.5 %, worst node 6.4 % of θ_b; N = 32: 0.012 % | 5.4e-02 (largest deviation of p from 2) | pass |
 | V-18b | Slab insulated on one face, the other set to T_w at t = 0, compared at Fo = 0.2; N = 4, 8, 16 cell-centred nodes, dt = 1 ms (L²/α = 100 s) | Nodal (spatial) convergence of a transient: capacitance ρcAΔx per node (D-026) | Series solution, Bi → ∞ (Incropera 5.5); observed order p = 2 | ±0.1 | p = 2.002, 1.995 (worst node, N = 4, 8, 16); N = 2: 4.3 %, N = 16: 0.057 % of T0 − T_w; time error 0.9 % of the spatial error at N = 16 | 5.5e-03 (largest deviation of p from 2) | pass |
 | V-19 | V-17 scenes plus the 3U box with +z removed, 200 000 rays per surface, seed 2026 | Non-negative least squares for closure and reciprocity (D-028) | V-15 closed forms including the missing face as escape, corrected matrices accepted by radiosity_R | 0.005 (absolute) | worst absolute error, raw 2.081e-03, corrected 1.969e-03 | 1.969e-03 (including escape) | pass |
+| V-20 | Six faces of the centred 3U stack to their facing walls, 200 000 rays per surface, seed 2026 | Direct views with the stack present, after closure, reciprocity and symmetry (D-020) | Superposition of four aligned parallel-rectangle exchange areas per pair (V-15) | 0.005 (absolute) | end 0.504462 (exact 0.504064), long 0.953368 (exact 0.953585) | 3.984e-04 (absolute) | pass |
 
 V-17 convergence (`python experiments/mc_view_factors.py`): for the 3U box
 with N = 10³ … 10⁶ rays per face and ten seeds each, the RMS error over the 30
@@ -78,6 +79,17 @@ for these fixed scenes and sample size. After fitting, errors are correlated
 and the raw binomial standard errors no longer apply. Tests check closure
 and reciprocity separately to numerical precision. See D-028 for the
 20-seed comparison, including the escape error.
+
+V-20 checks the two distinct facing pairs (end gap 45 mm, side gap 10 mm).
+For centred intervals of widths A and a with A > a, the overlap at offset
+x is the difference of two triangular functions, of half-widths (A+a)/2
+and (A−a)/2. Multiply by the corresponding overlap along the other axis.
+The four terms integrate to four equal-rectangle exchange areas with
+signs +, −, −, +. Divide the sum by the emitting stack face area.
+These rays travel entirely outside the convex stack. The comparison tests
+direct views, with the same absolute tolerance as V-19. Separate tests
+compare the grouped heat flows to the twelve radiosity equations at
+unequal temperatures. Neither check measures spacecraft temperature accuracy.
 
 Pre-check of the expected backward-Euler error for V-04 from
 $\frac{\Delta t}{2e\tau}\Delta T$: 0.018 K, well inside the 0.05 K tolerance.

@@ -272,19 +272,19 @@ Further details (D-017):
 CubeSat at 400 km, 51.6°, nadir pointing (D-020). Many inputs there are
 illustrative; the workflow is the point.
 
-1. **Build the network.** Faces, an electronics stack and a battery;
-   conduction through plates and joints; internal radiation with the
-   two-surface grey-body exchange factor of chapter 1 (`grey_body_R`). The
-   simpler $\varepsilon A F$ assumes the second surface is black and gives
-   20 % too much exchange for two parallel plates with ε = 0.8. The
-   two-surface formula is itself an approximation inside a box of several
-   surfaces: in the empty 3U box (ε = 0.86) it gives 10–12 % more exchange
-   than the full radiosity solution (D-020).
+1. **Build the network.** Six panels, one electronics stack, one battery
+   and a space boundary. Plates and joints conduct heat. For internal
+   radiation, trace rays between the six inward panel faces and the six
+   outward stack faces. The opaque stack blocks some panel-to-panel paths.
+   Enforce closure and reciprocity, then solve the diffuse-grey radiosity
+   equations. Each stack face receives different irradiation, even though
+   all six have the same temperature. Sum the six heat flows **after**
+   solving for reflections. Only exterior surfaces radiate to space.
 2. **Time constants.** For each node the local $\tau_i = C_i/|J_{ii}|$
    (chapter 3) picks its averaging time. The slowest *mode* of
    $\mathbf C^{-1}\mathbf J$ says how many orbits the run needs before it
-   becomes periodic. They can differ a lot: the stack alone looks like 843 s,
-   but through the battery the slowest mode is 6844 s.
+   becomes periodic. They can differ a lot: the stack alone looks like 780 s,
+   but through the battery the slowest mode is 6697 s.
 3. **Loads are linear in the environment.** A load table for unit solar
    flux, unit albedo and unit OLR is computed once per β; each of the six
    cases is then a weighted sum. Solar cells: in hot cases all absorbed
@@ -296,34 +296,53 @@ illustrative; the workflow is the point.
 4. **Sweep β** over its full range (±75° here), with the critical β and
    points around it, then refine the steps next to each node's extremes: a
    fixed grid can step over the hottest orbit (in the example it is at the
-   critical β, 70.2°, and a grid with ±69° and ±75° missed it by 2.3 K for
-   the battery).
+   critical β, 70.2°, and the original coarse grid missed that point).
 5. **Periodic state.** Start from the steady state under orbit-average
    loads; repeat whole orbits until $\max|T(t+P) - T(t)|$ < 0.01 K.
 6. **Check the time step.** For each extreme, keep the same node, case
    and β and compare $h = P/180$ with $h/2$ and $h/4$. The largest changes
    relative to $h$ are 0.06 K and 0.09 K. Scaling by 2 and 4/3 respectively
    gives two first-order estimates of the error at $h$ (section 3.5).
-   Using the unrounded changes gives a larger estimate of 0.13 K.
+   The larger of the two estimates is 0.12 K.
    If either estimate reaches 0.5 K, repeat the entire sweep at half
    the step. This checks the selected extremes.
-   Other runs can change by more (0.74 K for one face minimum at β = 69°).
+   It does not bound the time error for every orbit.
 7. **Envelope.** For each node, the minimum and maximum over all its runs,
    compared with its limits. In the example all hot extremes but one occur
    at the critical β (±70.2°: no eclipse yet the faces well lit) and all
    cold ones at β = 0° (the longest eclipse).
 
-The example links the inner faces only to the stack, not to each other.
-Adding approximate face-to-face links changes the envelope by at most
-2.9 K, in both directions: leaving them out overestimates the hot maxima of
-the ±y and +z faces (conservative), but underestimates the hot maxima of the
-end faces, the stack and the battery by up to 0.7 K and some cold minima by
-up to 0.3 K (non-conservative). See D-020 and
-`experiments/cubesat_face_radiation.py`; proper interior view factors come
-with Phase 2.
+The original six pairwise links accounted for only 72.4 % of the stack's
+outgoing view. The closed enclosure accounts for the full area by
+reciprocity. This is a geometric balance. Its effect on the temperature
+envelope depends on the node (D-020, `experiments/cubesat_face_radiation.py`).
+
+### How much variation can a single panel node hide?
+
+Hold the hot and cold orbits of +y fixed and subdivide just this panel.
+Give each of its $n^2$ equal cells the corresponding share of heat capacity,
+external loads and emitting area. For cell sizes $\Delta x$ and $\Delta z$
+and thickness $t$, use $G_x = kt\Delta z/\Delta x$ between adjacent centres.
+Exchange $x$ and $z$ for the other direction. At each joint, put half a cell,
+one segment of the joint and half the neighbouring plate in series.
+
+On a 4×4 grid the peak of the area mean drops by 1.83 K relative to the
+single-node result. The hottest cell is just 0.02 K cooler than that
+single node, yet the instantaneous spread reaches 5.21 K. The coldest cell
+is 0.40 K colder. Compare a component limit with the temperature where
+the component sits. The 2×2 and 4×4 peaks still differ, so this study
+does not establish spatial convergence.
+
+![Simultaneous +y cell temperatures at the cold and hot local extremes](../images/cubesat_panel.png)
+
+Each map shows the instant of the local extreme, with its own colour scale.
+The largest simultaneous spread can occur at a different time.
+The experiment uses P/360, the same 128 s design environment at each
+resolution and a separate radiosity surface for each cell.
+See `experiments/cubesat_node_count.py` and D-020 for the numerical checks.
 
 The full sweep (682 runs) takes a few minutes. A single orbit with
-precomputed loads takes a few hundredths of a second.
+precomputed loads and cached links took about 0.1 s in this run.
 
 ## 5.8 Assumptions and their limits
 

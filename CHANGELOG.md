@@ -23,9 +23,9 @@ change between minor versions; such changes are listed under **Changed**.
   `examples/`.
 - Theory notes 4 (orbit, eclipse, attitude) and 5 (environmental loads and
   the hot/cold workflow), with `experiments/orbit_notes.py` for their numbers.
-- `experiments/cubesat_face_radiation.py`: size of the face-to-face internal
-  radiation left out of the CubeSat example, and the two-surface formula
-  against the radiosity solution of the empty box (D-020).
+- V-20 checks six direct stack-to-panel views against closed forms.
+- `experiments/cubesat_node_count.py` compares mean and local extremes on
+  the +y panel at three resolutions, with optional temperature maps.
 - Notes website (https://parlatirsemih-cmd.github.io/thermal-network/):
   Zensical with MathJax, built in strict mode on every push and pull request
   and published from `main` (`mkdocs.yml`, `.github/workflows/docs.yml`,
@@ -123,8 +123,12 @@ change between minor versions; such changes are listed under **Changed**.
 
 ### Changed
 
-- `experiments/cubesat_face_radiation.py` uses the view factors and the
-  radiosity solution of the package; its output is unchanged.
+- The 3U example replaces the six assumed grey-body links with a closed
+  twelve-surface radiosity model including stack shadowing and reflections.
+  The two illustrative stack view factors now live only in the comparison
+  experiment. D-020 records the new envelope and panel refinement results.
+- `experiments/cubesat_face_radiation.py` now compares the original six links
+  to the closed interior. Pass `--approx` for the older empty-box estimate.
 - README: the theory notes come right after the validation figure, with one
   line per chapter saying what it answers.
 - `examples/cubesat_3u.py --plot`: two panels (hottest and coldest orbit per

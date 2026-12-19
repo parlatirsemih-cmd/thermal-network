@@ -772,3 +772,29 @@ def v19_errors(F: NDArray[np.float64], exact: NDArray[np.float64]) -> NDArray[np
     """Signed errors of the direct views and the view to space (last column)."""
     diff = F - exact
     return np.column_stack((diff, -diff.sum(axis=1)))
+
+
+# --- V-20: stack-to-facing-wall direct views in the 3U example (D-020) -------
+
+V20_TOL = 0.005  # absolute factor, as in V-19
+
+
+def v20_expected() -> NDArray[np.float64]:
+    """Centred unequal parallel rectangles. Dimensions fixed independently
+    of the scene builder. In one dimension the overlap at offset x is
+    (s - abs(x))_+ minus (d - abs(x))_+, where s and d are half the sum
+    and difference of the lengths. Expand the product for the two axes.
+    """
+    from thermal_network import parallel_rectangles
+
+    def facing(a: float, b: float, A: float, B: float, gap: float) -> float:
+        exchange = 0.0
+        for i in (1, -1):
+            for j in (1, -1):
+                u, v = (A + i * a) / 2, (B + j * b) / 2
+                exchange += i * j * u * v * parallel_rectangles(u, v, gap)
+        return exchange / (a * b)
+
+    end = facing(0.08, 0.08, 0.10, 0.10, 0.045)
+    side = facing(0.25, 0.08, 0.34, 0.10, 0.010)
+    return np.array([end, end, side, side, side, side])

@@ -25,10 +25,11 @@ Goals:
 > (`examples/cubesat_3u.py`). Since then, on `main`: view factors between
 > rectangles in closed form and by Monte Carlo ray tracing with optional
 > closure and reciprocity enforcement, exact radiative exchange in grey
-> diffuse enclosures (radiosity), and a comparison with ESATAN-TMS results.
-> See `VALIDATION.md` for V-01 through V-19 and three published references,
-> and `CHANGELOG.md` for changes. Next steps include internal radiation in
-> the CubeSat example, uncertainty analysis and correlation with test data.
+> diffuse enclosures (radiosity), a closed CubeSat interior and a
+> comparison with ESATAN-TMS results.
+> See `VALIDATION.md` for V-01 through V-20 and three published references,
+> and `CHANGELOG.md` for changes. Next steps include uncertainty analysis
+> and correlation with test data.
 
 ## Validation at a glance
 
@@ -133,6 +134,26 @@ For an opening use `enforce="open"`. The corrected view to space is
 back-to-back faces. Omitting `enforce` returns the original raw data.
 Check small views and escape fractions at higher ray counts. See
 [V-19](VALIDATION.md) and D-028 in [the decision log](DECISIONS.md).
+
+### How much does one node per panel hide?
+
+The 3U example traces rays between six panels and six faces of a centred
+electronics stack. It solves the twelve surface radiosities before summing
+the stack powers onto one thermal node. See [V-20](VALIDATION.md) for the
+analytic check of facing views.
+
+In the hot case of the +y panel, a 4×4 grid gives a peak panel mean
+1.83 K below the single-node peak. Its hottest cell comes within 0.03 K
+of that peak while temperatures on the panel can differ by 5.21 K.
+The study covers two selected orbits of an illustrative model.
+See [D-020](DECISIONS.md) for assumptions and the full envelope comparison.
+
+- `python examples/cubesat_3u.py` runs the full sweep.
+- `python experiments/cubesat_node_count.py` compares the 1×1, 2×2 and
+  4×4 grids. Add `--plot panel.png` with the plot extra for the
+  [cell temperatures](docs/images/cubesat_panel.png).
+- `python experiments/cubesat_face_radiation.py` compares the previous
+  and current models. Use `--quick` for a reduced beta range.
 
 ## Development
 
