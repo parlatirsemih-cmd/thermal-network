@@ -8,6 +8,9 @@ Two kinds of content:
 
   | Script | Decision | What it prints |
   |---|---|---|
+  | `r02_plate.py` | D-033 | Compare four area means with the frozen FEM reference. Use `--refine` for the mesh, time and energy study. |
+  | `r02_fem.py` | D-033 | Generate a new synthetic reference with `--out PATH.csv` (fem extra) |
+  | `r02_plot.py` | D-033 | Reproduce the figure with `--out docs/images/r02_plate.png` (plot extra) |
   | `penumbra.py` | D-014 | Penumbra transit times; sunlit-time error of the cylindrical shadow |
   | `albedo_models.py` | D-016 | Simple vs exact albedo factor: θ_ss sweep, orbit averages |
   | `rickman_r01.py` | VALIDATION R-01a | Rickman's box: our simple and exact models vs his closed form and TSS, per β |

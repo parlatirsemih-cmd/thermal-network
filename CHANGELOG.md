@@ -7,6 +7,14 @@ change between minor versions; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+### Step 8b — separate finite-element comparison
+
+- R-02 compares a transient plate network with an independently assembled
+  scikit-fem solution (D-033). Add a frozen synthetic CSV, a regeneration
+  script, a plot, energy checks and separate space and time studies.
+- The optional `fem` extra enables FEM regeneration. Standard tests and
+  the validation table use the stored reference. The solver is unchanged.
+
 ### Step 8 — uncertainty and sensitivity
 
 - Add `UniformInput`, `linearized_uncertainty` and `monte_carlo` for independent

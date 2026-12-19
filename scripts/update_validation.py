@@ -1,7 +1,7 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-23, R-01a and R-01b. "Error" is
-the largest absolute temperature error over the diffusion nodes, and in
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-23, R-01a, R-01b and R-02.
+"Error" is the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
 - steady cases and V-07 (end state): relative to the node's expected rise
@@ -23,7 +23,8 @@ and sampled standard uncertainties to their separate analytic references.
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
-The cases are taken from tests/models.py, the same definitions the tests use.
+R-02 compares four patch histories to a frozen FEM result. Regeneration
+is a separate step. The other cases use the definitions in tests/models.py.
 
 Run:  python scripts/update_validation.py
 """
@@ -41,6 +42,7 @@ from numpy.typing import NDArray
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "examples"))
+sys.path.insert(0, str(ROOT / "experiments"))
 
 from cap_integral import cap_integral, cap_integrals, tilted_normal  # noqa: E402
 from cubesat_interior import interior  # noqa: E402
@@ -132,6 +134,7 @@ from models import (  # noqa: E402
     v23_uncertainty,
     worst_z,
 )
+from r02_plate import compare, nodal, reference  # noqa: E402
 from view_factor_reference import parallel_reference, perpendicular_reference  # noqa: E402
 
 from thermal_network import (  # noqa: E402
@@ -544,6 +547,17 @@ def _energy_balance_error(m: Model, T: NDArray[np.float64]) -> float:
     return float(abs(Q_b.sum() - q.sum()) / scale)
 
 
+def r02() -> Result:
+    metrics = compare(nodal().temperature, reference())
+    error = metrics["max_abs_K"]
+    return (
+        f"RMS {metrics['rms_K']:.5f} K, largest difference at "
+        f"{metrics['patch']} ({metrics['time_s']} s)",
+        error,
+        f"{error:.5f} K",
+    )
+
+
 CASES: dict[str, Callable[[], Result]] = {
     "V-01": v01,
     "V-02": v02,
@@ -572,6 +586,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-23": v23,
     "R-01a": r01a,
     "R-01b": r01b,
+    "R-02": r02,
 }
 
 

@@ -308,6 +308,13 @@ Date: 2026-11-27.
    parameter error (e.g. a contact conductance) and added sensor noise,
    always labelled as synthetic (S-01).
 
+**Amendment (2026-12-20, D-033).** Use scikit-fem for R-02. Elmer was a
+candidate and was unavailable in the study environment. The separate
+script assembles its own finite-element equations and time integration.
+It shares the physical specification with the network. The reference
+data are synthetic. Cross-discretisation bias may affect parameter
+recovery in S-01 even before adding noise.
+
 The planned bench experiment (heated plate with 4–6 sensors) and the
 comparison with an earlier undergraduate FORTRAN model are dropped for now.
 
@@ -1665,3 +1672,101 @@ Reducing the central difference step from 10% to 5% of each half-width
 changed the signed shifts for these two outputs by under 0.0004 K.
 The study covers two cases only. The mission envelope, other operating
 modes, component limits and model discrepancy require separate evidence.
+
+---
+
+## D-033 Transient plate reference
+
+Date: 2026-12-20.
+
+**Purpose.** Check the public nodal model, load table and transient solver
+against a separately implemented finite-element solution. Use a two-dimensional
+temperature field with local heat input, a nonuniform edge flux and nonlinear
+radiation. D-012 permits an open-source FEM tool. We chose the Python package
+[scikit-fem](https://scikit-fem.readthedocs.io/en/latest/gettingstarted.html)
+for reproducible assembly on the project's supported platforms. The
+[heat equation example](https://scikit-fem.readthedocs.io/en/latest/listofexamples.html#example-19-heat-equation)
+illustrates the time integration pattern. The nonlinear radiation and contact
+treatment here are specific to this benchmark.
+
+**Shared physical specification.** All parameters are illustrative. A
+120 × 80 × 2 mm plate has constant k = 120 W/(m K), density 2700 kg/m³,
+specific heat 900 J/(kg K) and total heat capacity 46.656 J/K. Initially
+the entire plate is at 280 K. One broad face radiates to a large black
+enclosure at 280 K with ε = 0.8 and view factor 1. Treat the heat source
+as a distributed input that leaves this radiating area unchanged. The back
+and three edges are insulated. No convection or through-thickness gradient.
+The x = 0 edge has a uniform contact to a 280 K mount with total G = 0.25 W/K.
+For thickness d, edge length W and bath temperature B the area equation is
+
+    ρ c_p d ∂T/∂t = k d ∇²T + q″ − ε σ (T⁴ − B⁴)
+    −k d ∂T/∂n = (G/W)(T − B)    at x = 0, outward normal n.
+
+With origin at lower left, the rectangle x = 60–100 mm, y = 20–40 mm
+receives 7500 W/m² from t = 0 until 60 s (360 J), then zero until 180 s.
+Report area means in K at 1 Hz including the initial and final states.
+The rectangles coincide with element and cell edges on every grid.
+
+| CSV column | x range (mm) | y range (mm) |
+|---|---:|---:|
+| mount_K | 0–20 | 20–40 |
+| heater_K | 60–80 | 20–40 |
+| upper_K | 60–80 | 60–80 |
+| far_K | 100–120 | 0–20 |
+
+**Separate implementations.** Both scripts read `experiments/r02_case.py`
+for parameters, rectangles and result checks. No computed loads, matrices
+or stepping code pass between them. The FEM path imports no thermal-network
+modules. Both use Python, NumPy and SciPy. This is cross-verification by
+the same project, with shared assumptions and potential common errors.
+
+- FEM uses linear triangles, a consistent mass matrix and a boundary mass
+  integral scaled by G/W. Integrate the nonlinear emission term against
+  the test functions with degree-five quadrature. Solve in temperature
+  rise over B, using absolute K inside the fourth power. Use the trapezoidal
+  rule for losses and conduction, with a constant heat source inside each
+  step. Iterate radiation to a change below 1e-10 W in the vector 1-norm.
+  Integrate the linear temperature field over each patch and divide by area.
+- The network has square cells of side h and capacity ρ c_p d h². A link
+  to the next centre has conductance k d. Use the series resistance
+  W/(G h) + 1/(2 k d) from the first cell centre to the mount. Radiation
+  uses exchange area ε h² per cell. Backward Euler takes step-averaged
+  loads including the switch. Average all equal-area cells in each patch.
+
+**Criteria and results.** Use 0.15 K maximum absolute difference across
+the 724 patch-time pairs as a regression budget for this model. Require
+each final FEM refinement change below or equal to 0.03 K (one fifth of
+the budget) and diminishing changes. These are engineering choices for
+this benchmark. They do not give a rigorous error bound or flight margin.
+The initial 48 × 32 FEM grid failed the mesh-change check (0.04886 K).
+Double both counts to 96 × 64 rectangles, 12,288 triangles, 6,305 vertices.
+
+| Study | Successive grids or time steps | First change (K) | Last change (K) |
+|---|---|---:|---:|
+| FEM mesh, 0.25 s | 24 × 16, 48 × 32, 96 × 64 rectangles | 0.04886 | 0.01250 |
+| FEM time, finest mesh | 1, 0.5, 0.25 s | 0.03653 | 0.00183 |
+| Nodal mesh, 0.25 s | 6 × 4, 12 × 8, 24 × 16 cells | 1.17465 | 0.31303 |
+| Nodal time, 24 × 16 | 1, 0.5, 0.25 s | 0.06420 | 0.03539 |
+
+The change is the largest absolute difference at identical times and patches.
+The 384-cell comparison gives 0.10767 K maximum and 0.03073 K RMS. Because
+the nodal mesh change remained large, also check 36 × 24 cells at 0.25 s.
+The 384-to-864 cell change is 0.05952 K and the 864-cell maximum difference
+from FEM is 0.06265 K. Keep 384 cells for the routine check.
+
+For each solver check the cumulative energy imbalance at every integration
+step against 1e-7 of the pulse energy. Use each method's own time quadrature.
+At 180 s the rise in stored energy, heat to the mount and heat to the
+enclosure are respectively 206.592, 117.352 and 36.057 J (FEM), versus
+206.586, 117.348 and 36.067 J (network), rounded independently.
+Both also have an isolated uniformly heated test with an exact solution.
+
+**Reproduction and scope.** The stored CSV uses scikit-fem 12.0.2,
+Python 3.12, NumPy 2.3.5 and SciPy 1.17.0, rounded to nine decimal places.
+Run the README commands to compare or regenerate in memory. Regeneration
+must match within 1e-7 K. To inspect an independent file, run
+`python experiments/r02_fem.py --out new.csv`. The table updater never
+regenerates the reference. For S-01 retain the noiseless baseline, distinguish
+discretisation bias from sensor noise and reserve a separate excitation
+for prediction. A patch average does not model a specific sensor, and this
+plate comparison does not establish accuracy on an orbiting spacecraft.

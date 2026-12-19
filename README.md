@@ -12,9 +12,9 @@ Goals:
 
 - build a first thermal model in a day,
 - solve a one-orbit transient in seconds,
-- check the physics against analytic cases and published reference data
-  (see `VALIDATION.md`). The independent open-source finite-element
-  comparison (R-02) is planned.
+- check the physics against analytic cases, published reference data and
+  a separate finite-element model of a heated plate
+  (see [R-02](VALIDATION.md#r-02-heated-plate)).
 
 > Status: **v0.1.0** (December 2026), the first release. Steady-state (Newton)
 > and transient (backward Euler) solvers, time-dependent load tables,
@@ -28,8 +28,8 @@ Goals:
 > diffuse enclosures (radiosity), a closed CubeSat interior and a
 > comparison with ESATAN-TMS results. You can also load a network from
 > YAML and specify a sun-synchronous orbit by mean LTAN and season.
-> See `VALIDATION.md` for V-01 through V-23 and three published references,
-> and `CHANGELOG.md` for changes. The independent-input uncertainty study
+> See `VALIDATION.md` for V-01 through V-23, three published comparisons
+> and R-02. See `CHANGELOG.md` for changes. The independent-input uncertainty study
 > is available on main. Test-data correlation is planned.
 
 ## Validation at a glance
@@ -216,6 +216,23 @@ See [D-020](DECISIONS.md) for assumptions and the full envelope comparison.
   [cell temperatures](docs/images/cubesat_panel.png).
 - `python experiments/cubesat_face_radiation.py` compares the previous
   and current models. Use `--quick` for a reduced beta range.
+
+### Reproduce the plate comparison
+
+Run `python experiments/r02_plate.py` against the stored FEM solution.
+The default check uses only the package dependencies. For fresh FEM
+assembly, spatial and temporal refinement, use a new output directory.
+
+```bash
+python -m pip install -e ".[fem]"
+python experiments/r02_plate.py --refine --out experiments/r02/raw/check01
+```
+
+The two methods use the same physical inputs. The largest difference
+across the four area means at one-second intervals is 0.108 K.
+[See the assumptions and figure](VALIDATION.md#r-02-heated-plate).
+This checks a numerical plate benchmark. Spacecraft temperatures and
+hardware performance still require evidence for the specific model.
 
 ### Uncertainty and sensitivity
 

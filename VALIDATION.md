@@ -2,7 +2,7 @@
 
 Every physical feature has at least one case here. "Expected" is the
 closed-form value; "Obtained", "Error" and "Status" are computed by
-`python scripts/update_validation.py`. The cases are defined once in
+`python scripts/update_validation.py`. The V cases are defined in
 `tests/models.py`, shared by the tests and the script; reference formulas are
 in `tests/analytic_solutions.py`.
 
@@ -139,7 +139,7 @@ No physical experiment is planned at present; see DECISIONS.md D-012.
 | R-01a | Orbit-average absorbed heat of a 1 ft unit box (α = ε = 1 on all faces), nadir pointing, 220 nmi, β = 0–90° (8 values) | Direct solar, Earth IR, exact albedo and cylindrical shadow together (D-014 to D-016), against an independent tool | TSS Monte Carlo ("detailed solution"), Rickman (NASA JSC), TFAWS paper, Table 1 | 1 % (relative; TSS uses 10 000 rays per surface and component) | 608.0 Btu/hr at beta = 90 (TSS 607.4); simple model vs Rickman's closed form within 0.09 Btu/hr at all 8 beta | 0.22 % (worst of 8 beta, at beta = 70) | pass |
 | R-01b | Albedo factor of one side of a flat plate tilted 30° from nadir, θ_s = 0, 60, 90°, φ_c = 0, 90, 180°, 720–3510 km | Exact albedo face by face: azimuth effect and sunlit ground beyond the terminator (D-016) | Numerical integration by Convair (Ballinger and Christensen 1961), reproduced in Bannister, NASA TN D-2750, Figure 18, read from the page scan | 0.015 (absolute; source uncertainty: the figure's dashed F_E curve lies 0.007–0.013 above its closed form) | 46 readings; azimuth spread at theta_s = 60, 1766 km: 0.049 (figure 0.049); the figure's dashed F_E curve is 0.013 off its closed form | 0.010 (absolute, worst of 46 readings) | pass |
 | R-01c | Absorbed albedo flux on one plate (α = 1) over one orbit, 51–55 samples (51 at β = 80°): facing the flight direction at 408 km (β = 0, 45, 80°) and at 300 and 1000 km (β = 0°), facing nadir at 408 km (β = 0°) | Exact albedo along the orbit, terminator included, against an industry tool (D-016, D-022) | ESATAN-TMS results of Meijering, TU Delft MSc thesis (2024), Table 4.1; time series from the thesis repository at commit 2658c76 | 3 % (RMSE in % of the case's mean albedo; one albedo coefficient fitted to all six cases) | a = 0.306; RMSE 1.4, 0.4, 1.6, 1.9, 0.7, 1.6 %; with a fitted to the other five cases 1.5, 1.6, 1.6, 1.9, 0.8, 1.7 % (simple model, own fit a = 0.304: 12.7, 0.6, 12.6, 16.6, 10.0, 23.4 %) | 1.9 % (worst of six cases) | pass |
-| R-02 | Conduction and radiation in a small box or plate | – | Open-source finite-element code (candidate: Elmer FEM) | – | – | – | planned |
+| R-02 | Heated plate with edge contact and one emitting face | 384 thermal cells, four area means, 181 times per region | Separate scikit-fem transient calculation (D-033) | 0.15 K maximum absolute | RMS 0.03073 K, largest difference at heater (58 s) | 0.10767 K | pass |
 
 R-01a notes. Rickman's fluxes are 443.7 Btu/(hr ft²) solar, albedo 0.3 and
 77.0 Btu/(hr ft²) IR; with faces of 1 ft² the totals come out in Btu/hr. The
@@ -235,6 +235,36 @@ direction at 408 km and 1000 km (β = 0°): the ESATAN points lie on our exact
 model in both panels, while the grey simple-model curve, symmetric about
 noon, lags behind them: it falls later after noon and rises later before
 noon, most visibly at 1000 km.
+
+### R-02 Heated plate
+
+![Plate histories and signed differences for four area averages](docs/images/r02_plate.png)
+
+Compare one 6 W heating pulse and subsequent cooling on a thin plate.
+At each integer second from 0 to 180, compare the same four 20 × 20 mm
+area means. The pass criterion is the largest absolute difference across
+all 724 pairs. RMS is descriptive. Sampling includes the switch at 60 s.
+This criterion says nothing about peaks between samples or within a patch.
+
+| Region | FEM peak (K) | Nodal peak (K) | Largest absolute difference (K) |
+|---|---:|---:|---:|
+| Mount | 284.266 | 284.258 | 0.0130 |
+| Heater | 291.145 | 291.253 | 0.1077 |
+| Upper | 287.339 | 287.328 | 0.0185 |
+| Far | 290.542 | 290.516 | 0.0325 |
+
+The largest difference occurs 58 s into the heating pulse. Around the
+heater the nodal temperature is higher. The mount peaks 29 s after
+switch-off in both calculations. A separate 864-cell check lowers the
+largest difference to 0.06265 K. See [D-033](DECISIONS.md#d-033-transient-plate-reference)
+for convergence, inputs, energy and limitations.
+
+The [reference CSV](experiments/reference/r02_fem.csv) was produced by
+[the standalone FEM script](experiments/r02_fem.py). The validation
+updater reruns the network against this file without altering it.
+Recompute the FEM data and compare in memory with
+`python experiments/r02_plate.py --refine` after installing the `fem` extra.
+The data are noiseless synthetic temperatures. S-01 remains separate.
 
 ## Synthetic test data
 
