@@ -26,8 +26,9 @@ Goals:
 > rectangles in closed form and by Monte Carlo ray tracing with optional
 > closure and reciprocity enforcement, exact radiative exchange in grey
 > diffuse enclosures (radiosity), a closed CubeSat interior and a
-> comparison with ESATAN-TMS results.
-> See `VALIDATION.md` for V-01 through V-20 and three published references,
+> comparison with ESATAN-TMS results. You can also load a network from
+> YAML and specify a sun-synchronous orbit by mean LTAN and season.
+> See `VALIDATION.md` for V-01 through V-22 and three published references,
 > and `CHANGELOG.md` for changes. Next steps include uncertainty analysis
 > and correlation with test data.
 
@@ -118,6 +119,62 @@ t, T = solve_transient(m, t_end, dt=orbit.period / 180, loads=loads)
 
 A complete model with six hot and cold cases over the whole β range:
 `examples/cubesat_3u.py`.
+
+### A sun-synchronous orbit from LTAN
+
+Use the **mean local solar time at the ascending node** in decimal hours.
+For 10:30 enter `10.5`. The Sun's ecliptic longitude specifies the season.
+A 500 km orbit with LTAN 06:00 has no eclipse at the March equinox and
+about 22.66 minutes of eclipse at the December solstice in this model.
+
+```python
+from thermal_network import CircularOrbit
+
+for longitude in (0, 90, 180, 270):
+    orbit = CircularOrbit.from_ltan(500e3, ltan_h=6.0, solar_longitude_deg=longitude)
+    print(longitude, orbit.beta_deg, orbit.eclipse_fraction * orbit.period / 60)
+```
+
+Each call returns an ordinary fixed-β orbit. See [note 04](docs/notes/04-orbit-and-attitude.md)
+for the circular-year approximation. Run `python examples/sso_panel.py` to
+compare four first orbits of one isothermal panel. Its two external faces
+share a node name. Pass both to `orbital_loads` and call `face.add_to(model)`
+once per face for emission. Adding a separate link for the same emission
+would double count it.
+
+Compare `python examples/sso_panel.py --steps 720` and `--steps 1440`
+with the 360-step default. At solar longitude 270°, the first-orbit
+minimum moves from 222.84 to 222.58 to 222.45 K. Both the load sampling
+and integration grids are refined. The printed decimals help compare
+runs. They do not establish temperature accuracy for real hardware.
+
+### Model input from YAML
+
+Install the optional reader from this checkout with `python -m pip install -e ".[yaml]"`.
+From the repository root, try the [three-node network](examples/three_node_mixed.yaml).
+
+```python
+from thermal_network import load_model_yaml, solve_steady
+
+model = load_model_yaml("examples/three_node_mixed.yaml")
+temperatures = solve_steady(model)
+print(temperatures)  # heater, radiator, space, in kelvin
+```
+
+Use one UTF-8 document with `version: 1`. Every list item is a mapping.
+
+| List | Required fields per row | Optional |
+|---|---|---|
+| `nodes` (diffusion) | `name`, `capacitance_J_per_K`, `T0_K` | `q_W` defaults to 0 |
+| `nodes` (fixed) | `name`, `boundary_K` | — |
+| `conductors` | `a`, `b`, `G_W_per_K` | entire list |
+| `radiative_links` | `a`, `b`, `R_m2` | entire list |
+
+List each node once in the desired result order. Link endpoints are node
+names. Each link row adds a path, including parallel paths. Use finite
+decimal numbers, e.g. `1e-2`. Unknown fields, duplicate keys, explicit tags,
+anchors and aliases raise errors. Define external surfaces, orbits, time
+histories and solver settings in Python. See D-031 in [DECISIONS.md](DECISIONS.md).
 
 ### From Monte Carlo rays to a radiosity network
 

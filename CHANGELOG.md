@@ -7,6 +7,16 @@ change between minor versions; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+### Step 7 — orbit and model inputs
+
+- `CircularOrbit.from_ltan` builds a fixed-β sun-synchronous snapshot from
+  altitude, mean LTAN and solar longitude. The helpers `sso_inclination`
+  and `sso_beta_deg` also drive the note 04 sweep (V-21, D-030).
+- `examples/sso_panel.py` compares four seasons for a two-sided panel.
+  V-22 verifies the heat absorbed and emitted by both faces on one node.
+- `load_model_yaml` reads version 1 networks with the optional `yaml` extra
+  (D-031). The `dev` extra includes the reader and its type stubs.
+
 ### Step 6b — review of 81e81ba
 
 - **Changed** — `CircularOrbit` requires at least 100 000 m. Use `400e3` for 400 km.

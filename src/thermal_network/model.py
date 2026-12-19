@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
@@ -167,6 +168,26 @@ class Model:
         self.index(b)
         if a == b:
             raise ValueError(f"a link must join two different nodes, got {a!r} twice")
+
+
+def load_model_yaml(path: str | Path) -> Model:
+    """Load a version 1 thermal network from a UTF-8 YAML file (D-031).
+
+    Node order sets the temperature array order. See examples/three_node_mixed.yaml
+    for units and fields. Specify time histories and orbital loads in Python.
+
+    Raises:
+        ImportError: If the optional yaml extra is missing.
+        ValueError: If the document or thermal model is invalid.
+        OSError: If the file cannot be read.
+    """
+    try:
+        from thermal_network._yaml import read_network
+    except ModuleNotFoundError as exc:
+        if exc.name != "yaml":
+            raise
+        raise ImportError("YAML input requires PyYAML. Install 'thermal-network[yaml]'.") from exc
+    return read_network(path)
 
 
 def grey_body_R(

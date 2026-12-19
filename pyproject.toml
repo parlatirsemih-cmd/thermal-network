@@ -37,7 +37,10 @@ dev = [
     "pytest>=8",
     "ruff>=0.6",
     "mypy>=1.10",
+    "PyYAML>=6.0",
+    "types-PyYAML>=6.0",
 ]
+yaml = ["PyYAML>=6.0"]
 plot = [
     "matplotlib>=3.8",
 ]

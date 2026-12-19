@@ -10,8 +10,15 @@ from thermal_network.environment import (
     orbital_loads,
 )
 from thermal_network.loads import LoadTable
-from thermal_network.model import Conductor, Model, Node, RadiativeLink, grey_body_R
-from thermal_network.orbit import CircularOrbit
+from thermal_network.model import (
+    Conductor,
+    Model,
+    Node,
+    RadiativeLink,
+    grey_body_R,
+    load_model_yaml,
+)
+from thermal_network.orbit import CircularOrbit, sso_beta_deg, sso_inclination
 from thermal_network.radiosity import add_enclosure, radiosity_R
 from thermal_network.solvers import SIGMA, jacobian, net_heat, solve_steady, solve_transient
 from thermal_network.view_factors import (
@@ -44,6 +51,7 @@ __all__ = [
     "earth_view_factor",
     "grey_body_R",
     "jacobian",
+    "load_model_yaml",
     "monte_carlo_view_factors",
     "net_heat",
     "orbital_loads",
@@ -52,6 +60,8 @@ __all__ = [
     "radiosity_R",
     "solve_steady",
     "solve_transient",
+    "sso_beta_deg",
+    "sso_inclination",
 ]
 
 __version__ = "0.1.0"

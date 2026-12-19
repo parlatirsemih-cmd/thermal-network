@@ -798,3 +798,76 @@ def v20_expected() -> NDArray[np.float64]:
     end = facing(0.08, 0.08, 0.10, 0.10, 0.045)
     side = facing(0.25, 0.08, 0.34, 0.10, 0.010)
     return np.array([end, end, side, side, side, side])
+
+
+# --- V-21: LTAN and signed solar beta ---------------------------------------
+
+V21_TOL = 1e-10  # deg, arithmetic agreement in the same idealised geometry
+
+
+def v21_betas() -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Compare the orbit API to the dot product of inertial Sun and orbit normal.
+
+    Derive the inclination independently from the J2 advance per revolution
+    (3 pi J2 (R/a)^2 times -cos i) and the target advance 2 pi P / year.
+    """
+    from thermal_network import CircularOrbit
+
+    actual, expected = [], []
+    eps = np.deg2rad(23.44)
+    for h in (400e3, 500e3, 800e3):
+        a = 6378137.0 + h
+        period = 2 * np.pi * np.sqrt(a**3 / 3.986004418e14)
+        ci = -2 * period * (a / 6378137.0) ** 2 / (3 * 1.08262668e-3 * 365.2422 * 86400)
+        si = np.sqrt(1 - ci**2)
+        for hour in (0.0, 6.0, 10.5, 12.0, 13.5, 18.0):
+            for season in (0.0, 37.0, 90.0, 180.0, 270.0, 315.0):
+                orbit = CircularOrbit.from_ltan(h, ltan_h=hour, solar_longitude_deg=season)
+                lam = np.deg2rad(season)
+                omega = lam + 2 * np.pi * (hour / 24 - 0.5)
+                sun = [np.cos(lam), np.sin(lam) * np.cos(eps), np.sin(lam) * np.sin(eps)]
+                normal = [si * np.sin(omega), -si * np.cos(omega), ci]
+                expected.append(np.rad2deg(np.arcsin(np.dot(sun, normal))))
+                actual.append(orbit.beta_deg)
+    return np.array(actual), np.array(expected)
+
+
+# --- V-22: two sides of one isothermal panel ---------------------------------
+
+V22_TOL = 1e-12  # relative
+
+
+def v22_powers() -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Mean absorbed power at +/-30 deg and outgoing power at 300 K [W].
+
+    The two faces point along +/- angular momentum. Only one sees direct
+    sunlight at a time. Both see half of the apparent Earth disk.
+    """
+    from thermal_network import CircularOrbit, Environment, Surface, orbital_loads
+
+    area = 0.03
+    faces = [
+        Surface("panel", area, 0.85, 0.8, (0.0, 1.0, 0.0)),
+        Surface("panel", area, 0.2, 0.6, (0.0, -1.0, 0.0)),
+    ]
+    m = Model()
+    m.add_node("panel", capacitance=100.0, T0=300.0)
+    m.add_boundary("space", T=3.0)
+    for face in faces:
+        face.add_to(m)
+    emitted = -net_heat(m, m.initial_temperatures())[0]
+    env = Environment(V11_SOLAR, V11_IR, 0.0, source_altitude=0.0)
+    actual = []
+    for beta in (30.0, -30.0):
+        orbit = CircularOrbit(400e3, beta)
+        table = orbital_loads(orbit, faces, env, orbit.period)
+        if table.names != ("panel",):
+            raise ValueError("V-22 needs a single heat history for the shared node")
+        actual.append(table.mean(0.0, orbit.period)[0])
+
+    rho = np.arcsin(6378137.0 / 6778137.0)
+    lit = 1.0 - np.arccos(np.cos(rho) / np.cos(np.pi / 6)) / np.pi
+    ir = V11_IR * (rho - np.sin(2 * rho) / 2) / np.pi
+    expected = [area * (alpha * V11_SOLAR * 0.5 * lit + 1.4 * ir) for alpha in (0.85, 0.2)]
+    loss = SIGMA * area * 1.4 * (300.0**4 - 3.0**4)
+    return np.array([*actual, emitted]), np.array([*expected, loss])

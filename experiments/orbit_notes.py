@@ -19,6 +19,8 @@ from thermal_network import (
     albedo_view_factor,
     design_environments,
     earth_view_factor,
+    sso_beta_deg,
+    sso_inclination,
 )
 from thermal_network.design_environments import (
     CASES,
@@ -30,7 +32,7 @@ from thermal_network.design_environments import (
     inclination_band,
 )
 from thermal_network.environment import sza_albedo_correction
-from thermal_network.orbit import EARTH_MU, EARTH_RADIUS
+from thermal_network.orbit import EARTH_RADIUS
 
 
 def eclipse_minutes(altitude: float, beta: float) -> float:
@@ -38,29 +40,9 @@ def eclipse_minutes(altitude: float, beta: float) -> float:
     return o.eclipse_fraction * o.period / 60.0
 
 
-J2 = 1.0826e-3  # Earth's oblateness (WGS 84 / EGM96 value, rounded)
-SUN_RATE = 2.0 * math.pi / (365.2422 * 86400.0)  # mean motion of the Sun [rad/s]
-
-
-def sso_inclination(altitude: float) -> float:
-    """Sun-synchronous inclination [deg] of a circular orbit: the J2 node
-    precession -3/2 n J2 (R_E/a)^2 cos i equals the Sun's mean motion."""
-    a = EARTH_RADIUS + altitude
-    n = math.sqrt(EARTH_MU / a**3)
-    return math.degrees(math.acos(-SUN_RATE / (1.5 * n * J2 * (EARTH_RADIUS / a) ** 2)))
-
-
 def sso_beta_over_year(inclination_deg: float, ltan_h: float) -> np.ndarray:
-    """β [deg] over one year for an orbit whose node stays at a fixed local
-    time: the right ascension of the node follows the mean Sun."""
-    eps, i = math.radians(23.44), math.radians(inclination_deg)
-    lam = np.linspace(0.0, 2.0 * math.pi, 3600, endpoint=False)  # Sun's ecliptic longitude
-    sun = np.stack([np.cos(lam), np.sin(lam) * math.cos(eps), np.sin(lam) * math.sin(eps)])
-    raan = lam + math.radians(15.0 * (ltan_h - 12.0))  # mean Sun: right ascension = mean longitude
-    normal = np.stack(
-        [math.sin(i) * np.sin(raan), -math.sin(i) * np.cos(raan), np.full_like(lam, math.cos(i))]
-    )
-    return np.degrees(np.arcsin(np.sum(sun * normal, axis=0)))
+    """Sample a circular year every 0.1 degree of solar longitude."""
+    return np.array([sso_beta_deg(inclination_deg, ltan_h, k / 10) for k in range(3600)])
 
 
 def main() -> None:

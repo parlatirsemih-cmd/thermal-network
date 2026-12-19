@@ -1529,3 +1529,60 @@ within four floating-point spacings per axis (using at least the local
 scale), capped at 1e-7 of the narrowest face width. Preserve the edge
 vectors. Real gaps at this tolerance are ambiguous. Open and raw traces
 keep their original geometry. A sampled escape still fails a closed trace.
+
+---
+
+## D-030 Sun-synchronous snapshots and a two-sided panel
+
+Date: 2026-12-20.
+
+**Inputs.** Keep `CircularOrbit(altitude, beta_deg, phase_deg)` unchanged.
+Use `CircularOrbit.from_ltan` when the mean ascending-node time and the
+season are known. Require both as keywords to avoid mixing hours and
+angles. The season is the Sun's ecliptic longitude from the March equinox.
+LTAN alone cannot determine eclipse duration.
+
+**Approximation.** Use the mean Sun for node tracking. The direction used
+for heating includes obliquity. The circular J2 node rate uses the package
+Earth radius and gravitational parameter, J2 = 1.08262668e-3 and a tropical
+year of 365.2422 days. Reject rates requiring an equatorial or impossible
+plane. This refines the rounded J2 used in `experiments/orbit_notes.py`
+and preserves its printed tables. See
+[ISSFD 2015, equations 4 and 5](https://issfd.org/2015/files/downloads/papers/054_Joffre.pdf#page=10)
+and [note 04](docs/notes/04-orbit-and-attitude.md).
+
+**Verification.** The API rotates the Sun into the orbit plane and uses
+atan2 for a well-conditioned angle near ±90°. V-21 uses the inertial dot
+product and the J2 advance per revolution. V-22 checks both faces of one
+isothermal panel. Their separate optical properties and normals determine
+absorbed heat. Their emitted powers add at the common node temperature.
+Use separate thermal nodes if there is appreciable through-thickness
+temperature variation. The example uses fixed environmental parameters
+to isolate geometry and restarts each season at the same temperature.
+
+---
+
+## D-031 Versioned YAML input for thermal networks
+
+Date: 2026-12-20.
+
+**Scope.** Read one explicit network into the existing Model. Version 1
+supports diffusion nodes, prescribed boundaries, constant power, linear
+conductors and radiative exchange areas. Node order is significant.
+Each link entry represents one physical path. Surfaces, orbital cases,
+time tables and solver options remain in Python. The file format and
+package release have independent versions.
+
+**Parsing.** PyYAML is optional (D-005). Compose a single document with
+BaseLoader and inspect its nodes before building the network. Keep names
+such as `on` and `off` literal. Parse numeric fields as finite decimals
+with optional exponents. Reject ambiguous leading zeros, unknown and
+duplicate keys, aliases, anchors and explicit tags. Include the group and
+zero-based row index in model errors. Use the existing Model methods for
+physical checks and node references. See [the field list](README.md#model-input-from-yaml)
+and [the V-03 file](examples/three_node_mixed.yaml).
+
+**Checks.** Compare all nodes and links with the Python model, the steady
+state with the analytic solution and a transient with the Python result.
+Test the missing dependency in a fresh interpreter. The dev extra includes
+PyYAML and its type stubs, so the existing CI matrix exercises this path.

@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-20, R-01a and R-01b. "Error" is
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-22, R-01a and R-01b. "Error" is
 the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -17,6 +17,8 @@ albedo factors (absolute), V-11 orbit-average loads and V-16 exchange factors
 and net heats (relative); V-17 gives Monte Carlo errors in standard errors.
 V-19 reports the largest absolute corrected view error including escape.
 V-20 reports the largest absolute stack-to-facing-wall view error.
+V-21 reports the worst absolute beta error in degrees and V-22 the worst
+relative error in absorbed or emitted panel power.
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
@@ -124,6 +126,8 @@ from models import (  # noqa: E402
     v19_cases,
     v19_errors,
     v20_expected,
+    v21_betas,
+    v22_powers,
     worst_z,
 )
 from view_factor_reference import parallel_reference, perpendicular_reference  # noqa: E402
@@ -441,6 +445,22 @@ def v20() -> Result:
     )
 
 
+def v21() -> Result:
+    beta, expected = v21_betas()
+    err = float(np.max(np.abs(beta - expected)))
+    return f"{len(beta)} cases, {beta.min():.3f} to {beta.max():.3f} deg", err, f"{err:.3e} deg"
+
+
+def v22() -> Result:
+    powers, expected = v22_powers()
+    err = float(np.max(np.abs(powers / expected - 1)))
+    return (
+        f"absorbed {powers[0]:.6f} / {powers[1]:.6f} W, emitted {powers[2]:.6f} W",
+        err,
+        f"{err:.3e} (relative)",
+    )
+
+
 def r01a() -> Result:
     worst, worst_beta, closed_worst = 0.0, 0.0, 0.0
     for beta, (closed, tss) in R01A_TABLE.items():
@@ -539,6 +559,8 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-18b": v18b,
     "V-19": v19,
     "V-20": v20,
+    "V-21": v21,
+    "V-22": v22,
     "R-01a": r01a,
     "R-01b": r01b,
 }

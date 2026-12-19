@@ -26,6 +26,63 @@ EARTH_MU: float = 3.986004418e14
 """Gravitational parameter of the Earth [m^3 s^-2] (WGS 84 / IERS)."""
 
 
+EARTH_J2 = 1.08262668e-3
+SUN_RATE = 2.0 * math.pi / (365.2422 * 86400.0)  # mean solar motion [rad/s]
+OBLIQUITY = math.radians(23.44)
+
+
+def _check_altitude(altitude: float) -> None:
+    if not (math.isfinite(altitude) and altitude >= 100_000.0):
+        raise ValueError(
+            f"altitude is in metres and must be finite and >= 100_000 m, "
+            f"got {altitude!r}. Use 400e3 for 400 km."
+        )
+
+
+def sso_inclination(altitude: float) -> float:
+    """Inclination [deg] for circular sun synchronism at altitude [m] (D-030).
+
+    Equate the first-order secular J2 node rate to the mean solar rate.
+    Raise ValueError where this requires an impossible inclination.
+    """
+    _check_altitude(altitude)
+    radius = EARTH_RADIUS + altitude
+    n = math.sqrt(EARTH_MU / radius) / radius
+    max_rate = 1.5 * n * EARTH_J2 * (EARTH_RADIUS / radius) ** 2
+    if max_rate <= SUN_RATE:
+        raise ValueError("no inclined sun-synchronous orbit at this altitude in the J2 model")
+    return math.degrees(math.acos(-SUN_RATE / max_rate))
+
+
+def sso_beta_deg(inclination_deg: float, ltan_h: float, solar_longitude_deg: float) -> float:
+    """Signed beta [deg] for a plane tracking the mean Sun (D-030).
+
+    Supply the mean local solar time of the *ascending* node in decimal
+    hours [0, 24) and the Sun's ecliptic longitude in degrees from the
+    March equinox. The latter is a season angle, periodic in 360 degrees.
+    The Earth follows a circular orbit with fixed obliquity. This function
+    accepts a prescribed inclination, e.g. for a sweep at a rounded value.
+    """
+    if not 0.0 < inclination_deg < 180.0:
+        raise ValueError("inclination_deg must be between 0 and 180, exclusive")
+    if not 0.0 <= ltan_h < 24.0:
+        raise ValueError("ltan_h must be decimal hours in [0, 24), e.g. 10.5 for 10:30")
+    if not math.isfinite(solar_longitude_deg):
+        raise ValueError("solar_longitude_deg must be finite")
+    i = math.radians(inclination_deg)
+    lam = math.radians(solar_longitude_deg % 360.0)
+    raan = lam + math.radians(15.0 * (ltan_h - 12.0))
+    # Sun in equatorial axes, then rotate about z to the ascending node.
+    sx, sy = math.cos(lam), math.sin(lam) * math.cos(OBLIQUITY)
+    z = math.sin(lam) * math.sin(OBLIQUITY)
+    x = sx * math.cos(raan) + sy * math.sin(raan)
+    y = sy * math.cos(raan) - sx * math.sin(raan)
+    # Rotate about the node line. atan2 remains accurate near +/-90 deg.
+    along = y * math.cos(i) + z * math.sin(i)
+    normal = z * math.cos(i) - y * math.sin(i)
+    return math.degrees(math.atan2(normal, math.hypot(x, along)))
+
+
 @dataclass(frozen=True)
 class CircularOrbit:
     """A circular orbit with a fixed beta angle.
@@ -42,15 +99,26 @@ class CircularOrbit:
     phase_deg: float = 0.0
 
     def __post_init__(self) -> None:
-        if not (math.isfinite(self.altitude) and self.altitude >= 100_000.0):
-            raise ValueError(
-                f"altitude is in metres and must be finite and >= 100_000 m, "
-                f"got {self.altitude!r}. Use 400e3 for 400 km."
-            )
+        _check_altitude(self.altitude)
         if not (math.isfinite(self.beta_deg) and -90.0 <= self.beta_deg <= 90.0):
             raise ValueError(f"beta_deg must be within [-90, 90], got {self.beta_deg!r}")
         if not math.isfinite(self.phase_deg):
             raise ValueError(f"phase_deg must be finite, got {self.phase_deg!r}")
+
+    @classmethod
+    def from_ltan(
+        cls, altitude: float, *, ltan_h: float, solar_longitude_deg: float, phase_deg: float = 0.0
+    ) -> CircularOrbit:
+        """One fixed-beta snapshot of a circular sun-synchronous orbit.
+
+        Altitude is in metres. LTAN is the ascending node's mean local solar
+        time in decimal hours. Solar longitude selects the season (0 deg at
+        the March equinox, 90 at the June solstice). Phase is measured from
+        orbit noon as in the direct constructor. No calendar or propagation
+        of the Sun or node is implied. See D-030 and note 04.
+        """
+        beta = sso_beta_deg(sso_inclination(altitude), ltan_h, solar_longitude_deg)
+        return cls(altitude=altitude, beta_deg=beta, phase_deg=phase_deg)
 
     @property
     def radius(self) -> float:

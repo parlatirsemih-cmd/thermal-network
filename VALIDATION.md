@@ -51,6 +51,8 @@ error of a cosine sampled every 30 s, $(\omega \Delta t)^2/12 \approx 1\times10^
 | V-18b | Slab insulated on one face, the other set to T_w at t = 0, compared at Fo = 0.2; N = 4, 8, 16 cell-centred nodes, dt = 1 ms (L²/α = 100 s) | Nodal (spatial) convergence of a transient: capacitance ρcAΔx per node (D-026) | Series solution, Bi → ∞ (Incropera 5.5); observed order p = 2 | ±0.1 | p = 2.002, 1.995 (worst node, N = 4, 8, 16); N = 2: 4.3 %, N = 16: 0.057 % of T0 − T_w; time error 0.9 % of the spatial error at N = 16 | 5.5e-03 (largest deviation of p from 2) | pass |
 | V-19 | V-17 scenes plus the 3U box with +z removed, 200 000 rays per surface, seed 2026 | Non-negative least squares for closure and reciprocity (D-028) | V-15 closed forms including the missing face as escape, corrected matrices accepted by radiosity_R | 0.005 (absolute) | worst absolute error, raw 2.081e-03, corrected 1.969e-03 | 1.969e-03 (including escape) | pass |
 | V-20 | Six faces of the centred 3U stack to their facing walls, 200 000 rays per surface, seed 2026 | Direct views with the stack present, after closure, reciprocity and symmetry (D-020) | Superposition of four aligned parallel-rectangle exchange areas per pair (V-15) | 0.005 (absolute) | end 0.504462 (exact 0.504064), long 0.953368 (exact 0.953585) | 3.984e-04 (absolute) | pass |
+| V-21 | Circular SSO at 400, 500 and 800 km, six LTANs and six solar longitudes | Inclination and signed β from mean LTAN | J2 advance per revolution and inertial Sun dot orbit normal | 1e-10 deg | 108 cases, -84.272 to 82.970 deg | 4.263e-14 deg | pass |
+| V-22 | Two differently coated faces at ±y on one node, 400 km, β = ±30° | Mean absorbed solar + IR power and emission to space | Illuminated fraction, half-disk Earth view and sum of εA | 1e-12 relative | absorbed 10.429783 / 4.308714 W, emitted 19.290614 W | 2.220e-15 (relative) | pass |
 
 V-17 convergence (`python experiments/mc_view_factors.py`): for the 3U box
 with N = 10³ … 10⁶ rays per face and ten seeds each, the RMS error over the 30
@@ -90,6 +92,27 @@ These rays travel entirely outside the convex stack. The comparison tests
 direct views, with the same absolute tolerance as V-19. Separate tests
 compare the grouped heat flows to the twelve radiosity equations at
 unequal temperatures. Neither check measures spacecraft temperature accuracy.
+
+V-21 compares the signed angle to the inertial vector calculation for
+108 combinations of altitude, mean LTAN and season. The two calculations
+share a circular Earth orbit, first-order J2 and 23.44° obliquity.
+Their difference measures arithmetic agreement within this approximation.
+A separate regression checks the 7000 km geocentric radius example from
+the [FreeFlyer University Guide](https://ai-solutions.com/wp-content/uploads/2023/04/FreeFlyerUniversityGuide.pdf#page=198)
+to 0.0003° in inclination, allowing for the different constants.
+
+V-22 uses a 0.03 m² panel with solar absorptivities 0.85 and 0.20 and
+emissivities 0.8 and 0.6 on its +y and −y faces. Test fluxes are
+1000 W/m² solar, 200 W/m² Earth IR and zero albedo. With ρ the angular
+Earth radius, each side sees a factor (ρ − sin(2ρ)/2)/π. Multiply the
+illuminated side's solar power by the sunlit fraction and add both IR terms.
+The net power emitted to 3 K space at 300 K uses R = (0.8 + 0.6) × 0.03 m².
+The reported error is the largest relative error across both mean inputs
+and the emitted power. Separate tests include reflected sunlight and compare
+one combined history with the sum of two separately recorded histories.
+
+The optional YAML example reproduces the V-03 solution and the transient
+history of the equivalent network built in Python.
 
 Pre-check of the expected backward-Euler error for V-04 from
 $\frac{\Delta t}{2e\tau}\Delta T$: 0.018 K, well inside the 0.05 K tolerance.

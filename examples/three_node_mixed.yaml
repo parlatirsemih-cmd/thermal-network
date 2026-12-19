@@ -1,0 +1,16 @@
+# V-03, identical to three_node_mixed.py. The list order sets the T array order.
+version: 1
+nodes:
+  - name: heater
+    capacitance_J_per_K: 50
+    T0_K: 293.15
+    q_W: 10
+  - name: radiator
+    capacitance_J_per_K: 50
+    T0_K: 293.15
+  - name: space
+    boundary_K: 3
+conductors:
+  - {a: heater, b: radiator, G_W_per_K: 1}
+radiative_links:
+  - {a: radiator, b: space, R_m2: 0.01}

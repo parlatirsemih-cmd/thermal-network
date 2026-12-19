@@ -95,6 +95,55 @@ Thermal analyses therefore sweep β over its whole range rather than picking
 one value: the hot case of one surface and the cold case of another usually
 occur at different β (chapter 5 and `examples/cubesat_3u.py`).
 
+### Calculating β from mean LTAN
+
+An LTAN of 10:30 means 10.5 hours of **mean solar time** at the south-to-north
+equator crossing. For a descending-node time, add 12 hours modulo 24.
+In a circular year, let $\lambda$ be the Sun's ecliptic longitude from
+the March equinox. The mean Sun advances uniformly with this angle.
+The right ascension of the ascending node is
+
+```math
+\Omega = \lambda + 15^\circ(\mathrm{LTAN}_{\mathrm{h}}-12).
+```
+
+For a circular orbit of radius $a$ and mean motion $n$, solve for the
+retrograde inclination $i$ by matching the average nodal rate to the Sun.
+
+```math
+-\frac{3}{2}n J_2 (R_E/a)^2\cos i =
+\frac{2\pi}{365.2422\times 86400\ \mathrm{s}}.
+```
+
+Tilt the ecliptic by $\varepsilon=23.44^\circ$ to express the Sun in
+equatorial coordinates. The orbit normal points along angular momentum.
+
+```math
+\hat s=(\cos\lambda,\ \sin\lambda\cos\varepsilon,\ \sin\lambda\sin\varepsilon),
+\qquad
+\hat h=(\sin i\sin\Omega,\ -\sin i\cos\Omega,\ \cos i),
+\qquad
+\sin\beta=\hat s\cdot\hat h.
+```
+
+At the March equinox, 06:00 gives negative β and 18:00 gives positive β.
+This swaps the sunlit side of a panel normal to the orbital plane.
+At 500 km and 06:00, β is −82.60° at the March equinox and −59.16° at the
+December solstice. Only the second of these snapshots crosses the shadow.
+
+```python
+from thermal_network import CircularOrbit
+
+orbit = CircularOrbit.from_ltan(500e3, ltan_h=6.0, solar_longitude_deg=270.0)
+print(orbit.beta_deg, orbit.eclipse_fraction * orbit.period / 60)
+```
+
+Use 0°, 90°, 180° and 270° for the March equinox, June solstice, September
+equinox and December solstice. Each snapshot holds β fixed. The phase
+still starts at orbit noon by default. For date-specific work, obtain β
+from an ephemeris and use the direct constructor. The first-order node rate
+and circular year omit higher gravity terms and Earth's orbital eccentricity.
+
 ## 4.3 Coordinate frames
 
 Two frames are used (D-014, D-015).
@@ -290,10 +339,13 @@ $\max|T(t+P) - T(t)|$.
 
 ## References
 
+- [ISSFD 2015, paper 054, p. 10, equations 4 and 5](https://issfd.org/2015/files/downloads/papers/054_Joffre.pdf#page=10)
+  for the mean local time convention and secular nodal rate.
+
 - D. G. Gilmore (ed.), *Spacecraft Thermal Control Handbook, Vol. I*:
   orbits, β angle, eclipse fraction.
 - NASA/TM-2001-211221, B. J. Anderson, C. G. Justus, G. W. Batts,
   *Guidelines for the Selection of Near-Earth Thermal Environment Parameters
   for Spacecraft Design* (2001).
 - D-013 (load tables), D-014 (orbit and shadow), D-015 (frames and load
-  table rows), D-018 (time step), D-019 (attitudes) in `DECISIONS.md`.
+  table rows), D-018 (time step), D-019 (attitudes), D-030 (mean LTAN) in `DECISIONS.md`.
