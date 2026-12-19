@@ -141,6 +141,38 @@ def box_rectangles(lx: float, ly: float, lz: float) -> list[Rectangle]:
     ]
 
 
+def _align_closed_edges(
+    origins: NDArray[np.float64],
+    us: NDArray[np.float64],
+    vs: NDArray[np.float64],
+    tolerance: NDArray[np.float64],
+) -> None:
+    """Align full shared edges lost to rounding in distant world coordinates.
+
+    Compare both endpoints in the original centred geometry. Propagate a
+    common corner from one face to the next without changing edge vectors,
+    areas, normals or the ray hit test.
+    """
+    offsets = np.stack([np.zeros_like(us), us, us + vs, vs], axis=1)
+    vertices = origins[:, None, :] + offsets
+    unseen = set(range(len(origins)))
+    while unseen:
+        stack = [unseen.pop()]
+        while stack:
+            i = stack.pop()
+            for j in sorted(unseen):
+                delta = vertices[i, :, None, :] - vertices[j, None, :, :]
+                same = np.all(np.abs(delta) <= tolerance, axis=2)
+                # The next corner on i must match an adjacent corner on j.
+                following = np.roll(same, -1, axis=0)
+                shared = same & (np.roll(following, 1, axis=1) | np.roll(following, -1, axis=1))
+                if shared.any():
+                    a, b = np.argwhere(shared)[0]
+                    origins[j] = origins[i] + offsets[i, a] - offsets[j, b]
+                    unseen.remove(j)
+                    stack.append(j)
+
+
 def monte_carlo_view_factors(
     surfaces: Sequence[Rectangle],
     n_rays: int,
@@ -174,6 +206,11 @@ def monte_carlo_view_factors(
     be blocked on its reverse path. Both modes reject such a trace. Use two
     back-to-back rectangles for an opaque screen. A closed scene also rejects
     any escape. The default None returns the unmodified one-sided trace.
+
+    Prefer local body coordinates in metres. In distant frames closed mode
+    aligns full shared edges within four coordinate spacings per axis,
+    capped at 1e-7 of the narrowest face width. Gaps near this scale are
+    ambiguous. Use local coordinates to resolve them.
     """
     if enforce not in (None, "open", "closed"):
         raise ValueError("enforce must be 'open', 'closed' or None")
@@ -187,6 +224,7 @@ def monte_carlo_view_factors(
     # Trace in a frame at the scene's own centre: the result must not depend
     # on where the scene sits (an Earth-centred frame puts it 6.8e6 m away),
     # and the hit threshold below must follow the scene's size.
+    extent = np.max(np.abs(origins), axis=0)
     origins -= origins.mean(axis=0)
     us = np.array([s.u for s in surfaces], dtype=np.float64)
     vs = np.array([s.v for s in surfaces], dtype=np.float64)
@@ -197,6 +235,11 @@ def monte_carlo_view_factors(
     du = np.cross(vs, normals) / scale[:, None]
     dv = np.cross(normals, us) / scale[:, None]
     size = float(np.abs(np.concatenate([origins, us, vs])).max())
+    if enforce == "closed" and extent.max() > 16 * size:
+        # The dual vector lengths are the reciprocals of the face widths.
+        width = 1.0 / max(np.linalg.norm(du, axis=1).max(), np.linalg.norm(dv, axis=1).max())
+        spacing = np.spacing(np.maximum(extent, size))
+        _align_closed_edges(origins, us, vs, np.minimum(4 * spacing, 1e-7 * width))
     t_min = 1e-9 * size  # a ray must travel further than this to hit (local size)
 
     rng = np.random.default_rng(seed)

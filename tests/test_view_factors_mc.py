@@ -107,3 +107,36 @@ def test_result_does_not_depend_on_the_coordinate_origin(offset: float) -> None:
     F_mc = monte_carlo_view_factors(pair, n, seed=5)[0, 1]
     F = parallel_rectangles(0.1, 0.1, 0.001)
     assert abs(F_mc - F) < 4.0 * np.sqrt(F * (1.0 - F) / n)
+
+
+def rotated_cube(shift: float) -> list[Rectangle]:
+    rotation = np.array(
+        [
+            [0.6348210172520499, -0.6061175001512874, -0.4791908305314559],
+            [-0.6558718609803583, -0.09486830663590712, -0.7488872454316449],
+            [0.40845364244823906, 0.7896971447373919, -0.45775980772057345],
+        ]
+    )
+    return [
+        Rectangle(tuple(rotation @ r.origin + shift), tuple(rotation @ r.u), tuple(rotation @ r.v))
+        for r in box_rectangles(0.1, 0.1, 0.1)
+    ]
+
+
+def test_rotated_closed_cube_at_earth_scale() -> None:
+    # Formerly one ray from face 5 escaped through a rounded shared edge.
+    local = monte_carlo_view_factors(rotated_cube(0.0), 200_000, seed=188, enforce="closed")
+    far = monte_carlo_view_factors(rotated_cube(1e7), 200_000, seed=188, enforce="closed")
+    np.testing.assert_allclose(far, local, rtol=0, atol=1e-12)
+
+
+def test_real_slit_still_leaks_at_earth_scale() -> None:
+    faces = rotated_cube(1e7)
+    lid = faces[4]
+    # A 0.1 mm slit along the lid is well above input roundoff.
+    faces[4] = Rectangle(lid.origin, tuple(0.999 * np.array(lid.u)), lid.v)
+    with pytest.raises(ValueError, match="escaped"):
+        monte_carlo_view_factors(faces, 20_000, seed=188, enforce="closed")
+    for mode in (None, "open"):
+        F = monte_carlo_view_factors(faces, 20_000, seed=188, enforce=mode)
+        assert np.any(F.sum(axis=1) < 1.0 - 1e-6)

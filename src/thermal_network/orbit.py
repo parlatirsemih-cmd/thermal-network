@@ -31,7 +31,8 @@ class CircularOrbit:
     """A circular orbit with a fixed beta angle.
 
     Attributes:
-        altitude: Height above the equatorial radius [m], > 0.
+        altitude: Height above the equatorial radius [m], at least 100_000.
+            Use 400e3 for 400 km. The floor guards against km/m mix-ups.
         beta_deg: Beta angle [deg], between -90 and 90.
         phase_deg: Angle from orbit noon at t = 0 [deg].
     """
@@ -41,8 +42,11 @@ class CircularOrbit:
     phase_deg: float = 0.0
 
     def __post_init__(self) -> None:
-        if not (math.isfinite(self.altitude) and self.altitude > 0.0):
-            raise ValueError(f"altitude must be finite and > 0 m, got {self.altitude!r}")
+        if not (math.isfinite(self.altitude) and self.altitude >= 100_000.0):
+            raise ValueError(
+                f"altitude is in metres and must be finite and >= 100_000 m, "
+                f"got {self.altitude!r}. Use 400e3 for 400 km."
+            )
         if not (math.isfinite(self.beta_deg) and -90.0 <= self.beta_deg <= 90.0):
             raise ValueError(f"beta_deg must be within [-90, 90], got {self.beta_deg!r}")
         if not math.isfinite(self.phase_deg):

@@ -85,3 +85,13 @@ def test_eclipse_intervals_match_shadow_samples(phase: float) -> None:
 def test_bad_orbits_rejected(kwargs: dict[str, float]) -> None:
     with pytest.raises(ValueError):
         CircularOrbit(**kwargs)
+
+
+@pytest.mark.parametrize("altitude", [400.0, 99_999.999, math.inf, math.nan])
+def test_orbit_guards_against_kilometre_inputs(altitude: float) -> None:
+    with pytest.raises(ValueError, match="altitude is in metres.*400e3"):
+        CircularOrbit(altitude, 0.0)
+
+
+def test_minimum_supported_orbit() -> None:
+    assert CircularOrbit(100_000.0, 0.0).altitude == 100_000.0

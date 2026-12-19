@@ -13,8 +13,8 @@ What the script does:
    for comparison). One set of runs per averaging time (6 cases x the beta
    grid: 15 deg steps, the range ends, and points around the critical beta);
    a node's envelope comes only from the runs of its own averaging time.
-   The extreme pair is held for the whole orbit: a harsher envelope than the
-   TM's pulse method (D-017).
+   The pair is held for the whole orbit. The difference from the TM pulse
+   method depends on the node and case (D-017).
 3. Beta refinement: the beta steps next to each node's extremes are halved
    down to 0.25 deg; the change of the envelope in the last halving is
    reported (a note if it is 0.1 K or more).
@@ -323,7 +323,7 @@ def betas(quick: bool) -> list[float]:
     critical = math.ceil(1000.0 * CircularOrbit(value("altitude"), 0.0).beta_critical_deg) / 1000.0
     near = [round(critical + d, 3) for d in NEAR_CRITICAL]
     if quick:
-        return [0.0, near[1]]
+        return [-near[1], -30.0, 0.0, 30.0, near[1]]
     i = value("inclination")
     i_folded = min(i, 180.0 - i)  # retrograde orbits fold back onto prograde ones
     b_max = round(min(90.0, i_folded + value("obliquity")), 3)  # 75.04 deg for 51.6 deg
@@ -406,6 +406,8 @@ def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
     t_start = time.perf_counter()
     inc = value("inclination")
     beta_list = betas(quick)
+    if quick:
+        print("PREVIEW ONLY: reduced beta coverage. Run without --quick for margins.")
     orbit0 = CircularOrbit(value("altitude"), 0.0)
     P = orbit0.period
 
@@ -518,15 +520,18 @@ def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
         "stack": (value("limit_stack"), value("limit_stack_max")),
         "battery": (value("limit_battery"), value("limit_battery_max")),
     }
-    print("## Envelope (conservative averaging time; STEM rule in brackets)\n")
+    heading = "PREVIEW ONLY (reduced beta grid)" if quick else "Envelope"
+    print(f"## {heading} (conservative averaging time, STEM rule in brackets)\n")
     print("| Node | T min [°C] | case, β | margin | T max [°C] | case, β | margin |")
     print("|---|---|---|---|---|---|---|")
     for n in NODES:
         lo, lo_case, lo_b, hi, hi_case, hi_b = cons[n]
         lim_lo, lim_hi = limits[n]
+        cold_margin = "n/a" if quick else f"{lo - lim_lo:+.1f}"
+        hot_margin = "n/a" if quick else f"{lim_hi - hi:+.1f}"
         print(
-            f"| {n} | {lo:.1f} [{stem[n][0]:.1f}] | {lo_case}, {lo_b:g}° | {lo - lim_lo:+.1f} "
-            f"| {hi:.1f} [{stem[n][3]:.1f}] | {hi_case}, {hi_b:g}° | {lim_hi - hi:+.1f} |"
+            f"| {n} | {lo:.1f} [{stem[n][0]:.1f}] | {lo_case}, {lo_b:g}° | {cold_margin} "
+            f"| {hi:.1f} [{stem[n][3]:.1f}] | {hi_case}, {hi_b:g}° | {hot_margin} |"
         )
     orbits = [r.orbits for r in results.values()]
     residual = max(abs(r.energy_residual) for r in results.values())
@@ -539,9 +544,10 @@ def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
         f"{time.perf_counter() - t_start:.0f} s."
     )
     if plot:
-        _plot(results, t_cons, plot, n_steps)
+        _plot(results, t_cons, plot, n_steps, quick)
     return {
         "envelope": cons,
+        "preview": quick,
         "orbits": orbits,
         "residual": residual,
         "n_steps": n_steps,
@@ -549,7 +555,9 @@ def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
     }
 
 
-def _plot(results: dict[Key, Run], t_cons: dict[str, float], path: str, n_steps: int) -> None:
+def _plot(
+    results: dict[Key, Run], t_cons: dict[str, float], path: str, n_steps: int, quick: bool
+) -> None:
     """Two panels: for each shown node, its hottest and its coldest periodic
     orbit (from the runs of its own averaging time); eclipse shaded when all
     curves of a panel share one beta."""
@@ -602,8 +610,9 @@ def _plot(results: dict[Key, Run], t_cons: dict[str, float], path: str, n_steps:
             ax.spines[spine].set_visible(False)
         ax.tick_params(colors=text)
     axes[0].set_ylabel("temperature [°C]", color=text)
+    prefix = "PREVIEW ONLY / " if quick else ""
     fig.suptitle(
-        "3U CubeSat, 400 km, 51.6°, nadir pointing: NASA/TM-2001-211221 hot and cold "
+        f"{prefix}3U CubeSat, 400 km, 51.6°, nadir pointing, NASA hot and cold "
         f"environments, {len({key[2] for key in results})} β angles\nperiodic orbits, "
         f"backward Euler, dt = P/{n_steps} (illustrative inputs, not a design result)",
         fontsize=10, color=text, x=0.01, ha="left",
@@ -616,7 +625,9 @@ def _plot(results: dict[Key, Run], t_cons: dict[str, float], path: str, n_steps:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "--quick", action="store_true", help="two starting beta values, then local refinement"
+        "--quick",
+        action="store_true",
+        help="preview with five starting beta values and local refinement, no margins",
     )
     parser.add_argument("--plot", help="write a temperature plot to this file (needs matplotlib)")
     args = parser.parse_args()

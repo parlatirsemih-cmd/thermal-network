@@ -12,9 +12,9 @@ Goals:
 
 - build a first thermal model in a day,
 - solve a one-orbit transient in seconds,
-- trust the results: every physical feature is checked against an analytic
-  case, published data or an independent open-source solver (see
-  `VALIDATION.md`).
+- check the physics against analytic cases and published reference data
+  (see `VALIDATION.md`). The independent open-source finite-element
+  comparison (R-02) is planned.
 
 > Status: **v0.1.0** (December 2026), the first release. Steady-state (Newton)
 > and transient (backward Euler) solvers, time-dependent load tables,
@@ -67,6 +67,11 @@ are reproduced by the tests or by scripts in `experiments/`.
    radiator face by 27 % (400 km, β = 60°).
 
 ## Quick look
+
+**Input units.** Enter absolute temperatures in kelvin (`T_K = T_C + 273.15`).
+An input of `25` means 25 K. For 25 °C enter `298.15`. Use metres for lengths
+and orbit altitude. For 400 km enter `400e3`. `CircularOrbit` rejects heights
+below 100 km to catch common unit mistakes.
 
 ```python
 from thermal_network import Model, solve_steady, solve_transient
@@ -155,6 +160,20 @@ See [D-020](DECISIONS.md) for assumptions and the full envelope comparison.
 - `python experiments/cubesat_face_radiation.py` compares the previous
   and current models. Use `--quick` for a reduced beta range.
 
+### Interpreting example results
+
+Use the full `python examples/cubesat_3u.py` run for the example envelope.
+The `--quick` flag samples fewer beta angles and only previews the model.
+The two beta signs exchange the roles of the y panels. Neither mode
+establishes hardware margins. The environment is held constant in its
+design parameters for each orbit. Short environmental pulses can produce
+different temperatures.
+
+For pulsed loads, resolve both the pulse and the shortest relevant thermal
+time constant. Compare extrema after successive time-step halvings.
+Exact step-average power preserves input energy but a coarse integration
+can miss a temperature peak.
+
 ## Development
 
 ```bash
@@ -166,7 +185,7 @@ ruff check . && ruff format --check . && mypy && pytest
 The notes site: `pip install -e ".[docs]"`, then `zensical serve` for a local
 preview or `zensical build --strict` (output in `site/`).
 
-Units are SI everywhere; temperatures are kelvin internally.
+Use SI units except where a parameter explicitly specifies degrees.
 
 ## Repository layout
 

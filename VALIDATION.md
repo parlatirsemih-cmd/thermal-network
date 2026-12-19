@@ -190,7 +190,7 @@ reported there. The fitted coefficient is not tuned to each case: fitted to
 five cases and tested on the sixth, the exact model stays within 0.8–1.9 %.
 The samples are not equally spaced in time and the RMSE weights them
 equally. Time is matched by
-orbit angle from noon: ESATAN's period differs from ours by 0.03 %.
+orbit angle from noon: ESATAN's period differs from ours by 0.03–0.05 % across the tested altitudes.
 
 R-01c plot: `docs/images/r01c_esatan.png`, made by
 `experiments/r01c_esatan.py` (needs the thesis repository, see above). It shows

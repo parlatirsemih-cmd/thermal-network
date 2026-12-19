@@ -159,7 +159,7 @@ def main(steps: int, seed: int, plot: str | None = None) -> None:
         "| Max spread K | Orbits | Energy residual |"
     )
     print("|---|---|---|---|---|---|---|---|---|")
-    for case, beta in zip(("cold_olr", "hot_olr"), c.betas(quick=True), strict=True):
+    for case, beta in zip(("cold_olr", "hot_olr"), (0.0, max(c.betas(quick=True))), strict=True):
         orbit = CircularOrbit(value("altitude"), beta)
         table = c.case_table(c.unit_tables(orbit), envs[case], cold=case.startswith("cold"))
         extreme = np.min if case.startswith("cold") else np.max

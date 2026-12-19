@@ -78,3 +78,36 @@ def test_model_of_boundaries_only_returns_their_temperatures() -> None:
     m = Model()
     m.add_boundary("b", T=300.0)
     np.testing.assert_array_equal(solve_steady(m), [300.0])
+
+
+def test_excessive_cooling_identifies_node_and_load() -> None:
+    m = Model()
+    m.add_boundary("wall", T=300.0)
+    m.add_node("cooler", capacitance=100.0, T0=300.0, q=-5.0)
+    m.add_conductor("cooler", "wall", G=0.01)
+    with pytest.raises(
+        RuntimeError, match=r"cooler.*0 K.*no physical solution.*check its loads"
+    ) as e:
+        solve_steady(m)
+    assert "better T_guess" not in str(e.value)
+
+
+@pytest.mark.parametrize("target", [0.0, 1e-6])
+def test_repeated_halving_can_reach_a_valid_cold_root(target: float) -> None:
+    m = Model()
+    m.add_node("cooler", capacitance=100.0, T0=300.0, q=target - 300.0)
+    m.add_boundary("wall", T=300.0)
+    m.add_conductor("cooler", "wall", G=1.0)
+    if target > 0.0:
+        with pytest.raises(RuntimeError, match="did not converge") as e:
+            solve_steady(m, max_iter=5)
+        assert "no physical solution" not in str(e.value)
+    assert solve_steady(m)[0] == pytest.approx(target, abs=1e-9)
+
+
+def test_zero_root_verified_against_power_balance() -> None:
+    m = Model()
+    m.add_node("cooler", 100.0, 300.0, q=-0.003 * 300)
+    m.add_boundary("wall", T=300.0)
+    m.add_conductor("cooler", "wall", G=0.003)
+    assert solve_steady(m)[0] == 0.0

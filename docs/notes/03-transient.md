@@ -196,6 +196,15 @@ move between time samples as the step changes. Check the peak time and
 refine further if the two estimates disagree. Load sampling and convergence
 to a periodic state also need separate checks.
 
+**A stability trap near 0 K.** Take a node at 300 K with heat capacity
+100 J/K, connected to a 300 K wall by 0.01 W/K. A constant load of −5 W
+gives $T(t) = -200 + 500 \exp(-t/10000)$ in kelvin, with $t$ in seconds.
+It reaches 0 K after about 9162.91 s. One backward Euler step of 10 000 s
+would return 50 K. A run past the crossing is physically inconsistent.
+The solver checks a cooling bound for nodes with only fixed neighbours
+(D-029). With changing loads or coupled nodes, refine the time grid and
+check the minima around load changes. This bound can miss a short excursion.
+
 ## 3.6 Other integrators
 
 | Method | Order | Stability | Behaviour on stiff modes | Notes |

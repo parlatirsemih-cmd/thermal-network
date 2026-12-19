@@ -104,7 +104,7 @@ def read_esatan(path: Path) -> tuple[NDArray[np.float64], ...]:
 def evaluate(case: Case, folder: Path) -> Series:
     t, albedo, ir, solar = read_esatan(folder / case.file)
     # Each file covers exactly one orbit from noon; match by orbit angle, since
-    # ESATAN's period differs from ours by ~0.03 % (its Earth radius / mu).
+    # ESATAN's period differs from ours by 0.03–0.05 % across the tested altitudes.
     phase = 2.0 * math.pi * t / t[-1]
     orbit = CircularOrbit(altitude=case.altitude, beta_deg=case.beta_deg)
     tt = phase / (2.0 * math.pi) * orbit.period

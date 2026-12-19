@@ -1492,3 +1492,40 @@ accurate. For a small aperture, compare the effective black escape area
 Σᵢ Aᵢ Fᵢ,space with the known opening area and repeat with more rays.
 The raw binomial standard error applies before the fit. Use repeated
 seeds to measure scatter after the constraints couple the estimates.
+
+---
+
+## D-029 Input units, cooling limits and distant geometries (Step 6b)
+
+**Orbit input.** Require a finite altitude of at least 100 000 m. This
+deliberate domain restriction catches common kilometre inputs. Temperature
+inputs are absolute kelvin. A positive Celsius value is indistinguishable
+from a valid kelvin value.
+
+**Newton diagnostics.** A positive root can require many limited steps.
+After a failure, test whether the same node followed the lower limit for
+the last four iterations. Set those nodes to zero in a trial state and
+evaluate the power balance, including storage and table loads in a
+transient step. A deficit suggests checking the loads. In coupled models
+the other temperatures can change, so this is a diagnostic. Accept a trial
+at zero only if every free-node residual vanishes exactly. The same check
+applies to a negative final correction. Ordinary failures keep their
+iteration and time-step guidance.
+
+**Cooling bound.** For a node connected only to fixed boundaries, let P
+be its constant load plus its largest table entry (zero without a table)
+and all incoming conductive and radiative terms evaluated at 0 K. Let G
+be its total conductance. Omitting outgoing radiation gives the upper
+bound C dT/dt ≤ P − G T. If P < 0, even this warmer solution reaches 0 K at
+(C/G) log1p(G T₀ / |P|), or C T₀ / |P| when G = 0. Reject longer runs
+with a relative roundoff allowance of 1e-12. For constant loading and
+conduction alone the bound is exact. A varying load can cause an earlier
+crossing and recovery. No general event detection is implied.
+
+**Geometry.** Prefer local body coordinates. In closed mode, if the
+largest absolute input origin component exceeds 16 times the local
+scene scale, align faces only where both endpoints of an edge match
+within four floating-point spacings per axis (using at least the local
+scale), capped at 1e-7 of the narrowest face width. Preserve the edge
+vectors. Real gaps at this tolerance are ambiguous. Open and raw traces
+keep their original geometry. A sampled escape still fails a closed trace.

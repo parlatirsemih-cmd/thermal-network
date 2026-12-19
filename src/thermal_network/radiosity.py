@@ -32,7 +32,7 @@ ROW_SUM_TOL = 1e-9
 """Rounding allowed in the row sums of F: a row may exceed one by at most
 this, and a row short of one by no more than this counts as closed."""
 RECIPROCITY_TOL = 1e-8
-"""Largest |A_i F_ij - A_j F_ji| allowed, relative to the largest A_i F_ij."""
+"""Largest |A_i F_ij - A_j F_ji| allowed, relative to the larger exchange area in that pair."""
 
 
 def radiosity_R(
@@ -79,7 +79,10 @@ def radiosity_R(
         i = int(np.argmax(row))
         raise ValueError(f"row {i} of F sums to {row[i]!r} > 1")
     AF = A[:, None] * Fm
-    if np.abs(AF - AF.T).max() > RECIPROCITY_TOL * AF.max():
+    # A large, unrelated pair must not hide a missing reverse view on a
+    # small surface. Allow a roundoff floor relative to the smaller area.
+    floor = 64 * np.finfo(float).eps * np.minimum.outer(A, A)
+    if np.any(np.abs(AF - AF.T) > RECIPROCITY_TOL * np.maximum(AF, AF.T) + floor):
         raise ValueError("view factors are not reciprocal (A_i F_ij != A_j F_ji)")
     # Only a real opening goes to space: 1 - row of a closed set is rounding
     # (1e-16), and a link to space would then be required for nothing.

@@ -7,6 +7,26 @@ change between minor versions; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+### Step 6b — review of 81e81ba
+
+- **Changed** — `CircularOrbit` requires at least 100 000 m. Use `400e3` for 400 km.
+- The solvers check the power balance when Newton steps repeatedly hit
+  the lower temperature limit. A cooling bound for nodes with only fixed
+  neighbours catches some impossible runs even at coarse time steps (D-029).
+- In distant frames closed ray tracing aligns shared edges within a bounded
+  rounding tolerance. Use local coordinates for small features.
+- The README clarifies units and R-02 status. The ESATAN period difference
+  spans 0.03–0.05 % across the tested altitudes.
+
+- The 3U preview samples both signs of beta. It identifies reduced coverage
+  in text, plot and return value and suppresses design margins. Use the full
+  example for the nominal envelope.
+- The Earth view calculation now handles grazing roundoff and checks angles
+  in radians. Direct albedo calls require finite unit vectors within 1e-6.
+  The steady solver rejects infinite tolerance.
+- Radiosity reciprocity is checked per surface pair. Inconsistent small
+  exchanges previously masked by a larger pair can now raise ValueError.
+
 ### Added
 
 - `monte_carlo_view_factors(..., enforce="closed")` and `enforce="open"`

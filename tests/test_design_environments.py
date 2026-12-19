@@ -128,10 +128,10 @@ def test_albedo_vanishes_before_eclipse_entry_with_a_30_km_source() -> None:
 
 
 def test_orbit_below_the_source_sphere_is_rejected() -> None:
-    orbit = CircularOrbit(altitude=20e3, beta_deg=0.0)
+    orbit = CircularOrbit(altitude=100e3, beta_deg=0.0)
     surf = Surface("p", area=1.0, absorptivity=1.0, emissivity=1.0, normal=NADIR)
     with pytest.raises(ValueError, match="above the source sphere"):
-        orbital_loads(orbit, [surf], Environment(1.0, 1.0, 0.1, source_altitude=30e3), 100.0)
+        orbital_loads(orbit, [surf], Environment(1.0, 1.0, 0.1, source_altitude=110e3), 100.0)
 
 
 # --- the tables ----------------------------------------------------------------

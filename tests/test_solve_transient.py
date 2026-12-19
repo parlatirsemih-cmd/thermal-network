@@ -126,3 +126,54 @@ def test_no_temperature_below_zero_kelvin() -> None:
     m.add_node("cold", capacitance=1.0, T0=0.0, q=-5e-7)
     with pytest.raises(RuntimeError, match="below 0 K"):
         solve_transient(m, t_end=1.0, dt=1.0)
+
+
+def cooling_model() -> Model:
+    m = Model()
+    m.add_boundary("wall", T=300.0)
+    m.add_node("cooler", capacitance=100.0, T0=300.0, q=-5.0)
+    m.add_conductor("cooler", "wall", G=0.01)
+    return m
+
+
+@pytest.mark.parametrize("dt", [10.0, 10_000.0])
+def test_exact_cooling_limit_even_if_one_implicit_step_gives_50_kelvin(dt: float) -> None:
+    with pytest.raises(RuntimeError, match=r"cooler.*below 0 K.*9162\.90.*check its loads") as e:
+        solve_transient(cooling_model(), t_end=10_000.0, dt=dt)
+    assert "smaller dt" not in str(e.value)
+
+
+def test_negative_equilibrium_allows_a_short_run_and_compensating_loads() -> None:
+    limit = 10_000.0 * np.log(2.5)
+    _, T = solve_transient(cooling_model(), t_end=limit, dt=limit / 100)
+    assert T[-1, 1] > 0.0  # backward Euler cools too slowly
+    table = LoadTable([0, 20_000], {"cooler": [5, 5]})
+    _, T = solve_transient(cooling_model(), t_end=20_000, dt=1000, loads=table)
+    np.testing.assert_allclose(T, 300.0)
+
+
+def test_only_coupled_neighbour_can_supply_the_heat() -> None:
+    m = Model()
+    m.add_node("source", capacitance=100.0, T0=300.0, q=5.0)
+    m.add_node("cooler", capacitance=10.0, T0=250.0, q=-5.0)
+    m.add_conductor("cooler", "source", G=0.1)
+    _, T = solve_transient(m, t_end=10_000, dt=1000)
+    np.testing.assert_allclose(T[-1], [300.0, 250.0])
+
+
+def test_coupled_cooling_failure_reports_limited_node_and_time() -> None:
+    m = Model()
+    m.add_node("other", capacitance=100.0, T0=300.0)
+    m.add_node("cooler", capacitance=1.0, T0=300.0)
+    m.add_conductor("cooler", "other", G=0.001)
+    loads = LoadTable([0, 100, 100, 200], {"cooler": [0, 0, -5, -5]})
+    with pytest.raises(RuntimeError, match=r"time step 2.*cooler.*may have no physical solution"):
+        solve_transient(m, t_end=200, dt=100, loads=loads)
+
+
+@pytest.mark.parametrize("initial", [100.0, 1000.0])
+def test_isolated_node_reaching_exact_zero_is_allowed(initial: float) -> None:
+    m = Model()
+    m.add_node("cooler", capacitance=1, T0=initial, q=-1.0)
+    _, T = solve_transient(m, t_end=initial, dt=initial)
+    assert T[-1, 0] == pytest.approx(0.0)

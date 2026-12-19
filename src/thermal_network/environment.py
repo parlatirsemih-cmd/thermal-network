@@ -162,9 +162,11 @@ def earth_view_factor(gamma: ArrayLike, H: float) -> NDArray[np.float64]:
     configuration factors, B-43; Cunningham 1961). Verified against numerical
     integration over the visible cap (V-10).
     """
-    if not H > 1.0:
-        raise ValueError(f"H must be > 1, got {H!r}")
+    if not (math.isfinite(H) and H > 1.0):
+        raise ValueError(f"H must be > 1 and finite, got {H!r}")
     g = np.atleast_1d(np.asarray(gamma, dtype=np.float64))
+    if not np.all(np.isfinite(g) & (g >= 0.0) & (g <= math.pi)):
+        raise ValueError("gamma must be a finite angle in [0, pi] radians")
     phi = math.asin(1.0 / H)
     x = math.sqrt(H * H - 1.0)
     full = g <= math.pi / 2 - phi  # the whole visible cap is in front of the surface
@@ -173,12 +175,14 @@ def earth_view_factor(gamma: ArrayLike, H: float) -> NDArray[np.float64]:
     part = ~full & ~none
     if part.any():
         gp = g[part]
-        y = -x / np.tan(gp)
+        # At grazing incidence the branch comparison and tan can disagree
+        # by a few ulps. Keep both inverse functions in their physical domain.
+        y = np.clip(-x / np.tan(gp), -1.0, 1.0)
         s = np.sqrt(1.0 - y * y)
         out[part] = (np.cos(gp) * np.arccos(y) - x * np.sin(gp) * s) / (math.pi * H**2) + np.arctan(
             np.sin(gp) * s / x
         ) / math.pi
-    return np.asarray(out, dtype=np.float64)
+    return np.asarray(np.clip(out, 0.0, 1.0 / H**2), dtype=np.float64)
 
 
 def albedo_view_factor(
@@ -193,8 +197,8 @@ def albedo_view_factor(
     uniform albedo a. Directions are in the local frame (D-015).
 
     Args:
-        sun_local: Sun direction(s) in the local frame, shape (3,) or (n, 3).
-        normals: Surface normal(s) in the local frame, shape (3,) or (k, 3),
+        sun_local: Unit Sun direction(s) in the local frame, shape (3,) or (n, 3).
+        normals: Unit surface normal(s) in the local frame, shape (3,) or (k, 3),
             or one set per Sun direction, shape (n, k, 3) (attitudes not
             fixed in the local frame, D-019).
         H: Orbit radius divided by the Earth radius, > 1.
@@ -209,14 +213,19 @@ def albedo_view_factor(
             angle between the zenith and the Sun. Ignores which way a tilted
             surface faces (D-016); kept for hand checks and literature data.
     """
-    if not H > 1.0:
-        raise ValueError(f"H must be > 1, got {H!r}")
+    if not (math.isfinite(H) and H > 1.0):
+        raise ValueError(f"H must be > 1 and finite, got {H!r}")
     s = np.atleast_2d(np.asarray(sun_local, dtype=np.float64))
     n = np.asarray(normals, dtype=np.float64)
     n = n.reshape(1, 3) if n.ndim == 1 else n
     per_row = n.ndim == 3
-    if s.shape[1] != 3 or n.shape[-1] != 3:
+    if s.ndim != 2 or n.ndim not in (2, 3) or s.shape[1] != 3 or n.shape[-1] != 3:
         raise ValueError("sun_local and normals must have 3 components")
+    for label, vectors in (("sun_local", s), ("normals", n)):
+        if not np.all(np.isfinite(vectors)) or not np.allclose(
+            np.linalg.norm(vectors, axis=-1), 1.0, atol=1e-6, rtol=0.0
+        ):
+            raise ValueError(f"{label} must contain finite unit vectors")
     if per_row and n.shape[0] != s.shape[0]:
         raise ValueError("per-row normals need one set per Sun direction")
     if model == "simple":
@@ -349,7 +358,7 @@ def orbital_loads(
     sun_local = np.einsum("kij,i->kj", local_frame(orbit, t_rows), orbit.sun_direction())
     normals = _local_normals(orbit, attitude, body_normals, t_rows)  # (k, 3) or (rows, k, 3)
     H = orbit.radius / (EARTH_RADIUS + environment.source_altitude)  # source sphere
-    if not H > 1.0:
+    if not (math.isfinite(H) and H > 1.0):
         raise ValueError("the orbit must be above the source sphere (source_altitude)")
     if normals.ndim == 2:
         cos_sun = np.clip(sun_local @ normals.T, 0.0, None)

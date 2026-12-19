@@ -14,13 +14,14 @@ signatures and docstrings are the contract those tests rely on.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 
 import numpy as np
 from numpy.typing import NDArray
 from scipy.constants import Stefan_Boltzmann
 
 from thermal_network.loads import LoadTable
-from thermal_network.model import Model
+from thermal_network.model import Conductor, Model, Node, RadiativeLink
 
 SIGMA: float = Stefan_Boltzmann
 """Stefan-Boltzmann constant [W m^-2 K^-4] (exact in the 2019 SI)."""
@@ -168,7 +169,8 @@ def solve_steady(
         ValueError: If the model has no boundary node, if a diffusion node has
             no path to any boundary node, or if ``T_guess`` is invalid.
         RuntimeError: If the iteration does not converge within ``max_iter``,
-            if the Jacobian becomes singular, or if the converged step leaves
+            if the Jacobian becomes singular, or if repeated damping reveals a power deficit
+            at 0 K, or if the final step leaves
             a diffusion node below 0 K (no physical solution).
 
     A model of boundary nodes only returns their fixed temperatures.
@@ -177,8 +179,8 @@ def solve_steady(
     if not boundary.any():
         raise ValueError("model has no boundary node, so the steady state is not unique")
     _check_paths_to_boundary(model)
-    if not tol > 0.0:
-        raise ValueError(f"tol must be > 0, got {tol!r}")
+    if not (math.isfinite(tol) and tol > 0.0):
+        raise ValueError(f"tol must be > 0 and finite, got {tol!r}")
     if max_iter < 1:
         raise ValueError(f"max_iter must be >= 1, got {max_iter!r}")
 
@@ -202,7 +204,10 @@ def solve_steady(
     free_idx = np.flatnonzero(free)
     steps: list[float] = []  # max |dT| of each full Newton step, for diagnostics
 
+    before_limits = None
     for iteration in range(1, max_iter + 1):
+        if iteration == max_iter - 3:
+            before_limits = T[free]
         F = net_heat(model, T)[free]
         J = jacobian(model, T)[np.ix_(free, free)]
         try:
@@ -221,7 +226,8 @@ def solve_steady(
 
         if step < tol:
             T[free] += dT
-            _check_not_below_zero(T[free], free_idx, model, f"iteration {iteration}")
+            if np.any(T[free] < 0.0):
+                _resolve_cooling(model, T, free, f"iteration {iteration}")
             return T
 
         # Damping, per node and relative (D-009). Radiation scales with T^4, so
@@ -233,6 +239,10 @@ def solve_steady(
         # so Newton could otherwise converge to a negative "solution".
         T[free] = _limit_step(T[free], dT)
 
+    if before_limits is not None and _resolve_cooling(
+        model, T, free, "steady solve", before_limits
+    ):
+        return T
     names = [model.nodes[i].name for i in free_idx]
     F = net_heat(model, T)[free]
     i_F = int(np.argmax(np.abs(F)))
@@ -248,18 +258,58 @@ def solve_steady(
     )
 
 
-def _check_not_below_zero(
-    T_free: NDArray[np.float64], free_idx: NDArray[np.intp], model: Model, where: str
-) -> None:
-    """Raise RuntimeError if the last (unlimited) Newton step left a diffusion
-    node below 0 K. There is then no physical state (e.g. a node at 0 K that
-    still loses heat); setting it to 0 K would break the energy balance."""
-    if np.any(T_free < 0.0):
-        i = int(np.argmin(T_free))
-        raise RuntimeError(
-            f"node {model.nodes[free_idx[i]].name!r} would be at {T_free[i]:.3g} K, "
-            f"below 0 K, after {where}: no physical solution (check its loads)"
-        )
+def _neighbours(model: Model, name: str) -> Iterator[tuple[Node, Conductor | RadiativeLink]]:
+    links: list[Conductor | RadiativeLink] = [*model.conductors, *model.radiative_links]
+    for link in links:
+        if name in (link.a, link.b):
+            other = link.b if name == link.a else link.a
+            yield model.nodes[model.index(other)], link
+
+
+def _resolve_cooling(
+    model: Model,
+    T: NDArray[np.float64],
+    free: NDArray[np.bool_],
+    where: str,
+    before: NDArray[np.float64] | None = None,
+    transient: tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]] | None = None,
+) -> bool:
+    """Check a negative final step or four successive lower limits (D-029).
+
+    Test zero directly. Only accept it if the full free-node balance is
+    exactly zero. A deficit with moving neighbours is a diagnostic only.
+    """
+    candidates = T[free] < 0.0 if before is None else T[free] <= before / STEP_FACTOR**4
+    if not candidates.any():
+        return False
+    indices = np.flatnonzero(free)[candidates]
+    trial = T.copy()
+    trial[indices] = 0.0
+    balance = net_heat(model, trial)[free]
+    if transient is not None:
+        C_over_h, T_prev, q_table = transient
+        balance -= C_over_h * (trial[free] - T_prev)
+        balance += q_table
+    if np.all(balance == 0.0):
+        T[indices] = 0.0
+        return True
+
+    for i, power in zip(indices, balance[candidates], strict=True):
+        name = model.nodes[i].name
+        if before is None:
+            raise RuntimeError(
+                f"node {name!r} would be at {T[i]:.3g} K, below 0 K, after {where}: "
+                "no physical solution for this step (check its loads)"
+            )
+        if power < 0.0:
+            coupled = any(not other.boundary for other, _ in _neighbours(model, name))
+            diagnosis = "may have no physical solution" if coupled else "has no physical solution"
+            raise RuntimeError(
+                f"{where}: node {name!r} repeatedly limited towards 0 K. It "
+                f"{diagnosis} ({power:.4g} W in the zero-temperature trial), "
+                "check its loads and links"
+            )
+    return False
 
 
 def _limit_step(T: NDArray[np.float64], dT: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -304,6 +354,44 @@ def _check_paths_to_boundary(model: Model) -> None:
         )
 
 
+def _check_cooling_horizon(model: Model, loads: LoadTable | None, t_end: float) -> None:
+    """Catch impossible cooling even when a large implicit step stays positive.
+
+    For a node with only fixed neighbours, use peak table power and drop
+    outgoing radiation. This gives an upper bound C dT/dt <= P - G T,
+    exact for constant power with conduction alone (D-029).
+    """
+    peak = {} if loads is None else dict(zip(loads.names, loads.values.max(axis=1), strict=True))
+    for node in model.nodes:
+        q = node.q + float(peak.get(node.name, 0.0))
+        if node.boundary or q >= 0.0:
+            continue
+        inputs = [q]
+        conductance = 0.0
+        for other, link in _neighbours(model, node.name):
+            if not other.boundary:
+                break
+            if isinstance(link, Conductor):
+                conductance += link.G
+                inputs.append(link.G * other.T0)
+            else:
+                inputs.append(SIGMA * link.R * other.T0**4)
+        else:
+            deficit = -math.fsum(inputs)
+            if deficit <= 0.0:
+                continue
+            if conductance == 0.0:
+                limit = node.capacitance * node.T0 / deficit
+            else:
+                limit = node.capacitance / conductance * math.log1p(conductance * node.T0 / deficit)
+            if t_end > limit and not math.isclose(t_end, limit, rel_tol=1e-12):
+                raise RuntimeError(
+                    f"node {node.name!r} would fall below 0 K for a run beyond "
+                    f"{limit:.8g} s: no physical solution through {t_end:g} s "
+                    "(check its loads and links)"
+                )
+
+
 def solve_transient(
     model: Model,
     t_end: float,
@@ -344,7 +432,8 @@ def solve_transient(
             ``t_end`` is not an integer multiple of ``dt``, or ``loads`` names
             an unknown or boundary node or does not cover [0, t_end].
         RuntimeError: If Newton does not converge within ``TRANSIENT_MAX_ITER``
-            iterations in some time step, or if a step leaves a diffusion node
+            iterations in some time step, if a fixed-neighbour cooling bound
+            rules out the requested run, or if a step leaves a diffusion node
             below 0 K (no physical solution, e.g. a node at 0 K losing heat).
     """
     if not (math.isfinite(dt) and dt > 0.0):
@@ -364,6 +453,7 @@ def solve_transient(
     free = ~model.boundary_mask()
     load_rows = _load_rows(model, free, loads, t_end)
     T = model.initial_temperatures()
+    _check_cooling_horizon(model, loads, t_end)
     history = np.empty((n_steps + 1, model.n_nodes), dtype=np.float64)
     history[0] = T
     if not free.any():
@@ -379,7 +469,10 @@ def solve_transient(
         T_prev = T[free].copy()
         if loads is not None:
             q_table[load_rows] = loads.mean(t[k - 1], t[k])
-        for _ in range(TRANSIENT_MAX_ITER):
+        before_limits = None
+        for iteration in range(TRANSIENT_MAX_ITER):
+            if iteration == TRANSIENT_MAX_ITER - 4:
+                before_limits = T[free]
             R = C_over_h * (T[free] - T_prev) - net_heat(model, T)[free] - q_table
             # C / h - J is strictly column diagonally dominant (the columns of
             # J sum to zero), so it is never singular.
@@ -388,14 +481,29 @@ def solve_transient(
             step = float(np.abs(dT).max())
             if step < TRANSIENT_TOL:
                 T[free] += dT
-                _check_not_below_zero(
-                    T[free], np.flatnonzero(free), model, f"time step {k} (t = {t[k]:g} s)"
-                )
+                if np.any(T[free] < 0.0):
+                    _resolve_cooling(
+                        model,
+                        T,
+                        free,
+                        f"time step {k} (t = {t[k]:g} s)",
+                        transient=(C_over_h, T_prev, q_table),
+                    )
                 break
             if not np.isfinite(step):
                 raise RuntimeError(f"non-finite Newton step in time step {k} (t = {t[k]:g} s)")
             T[free] = _limit_step(T[free], dT)
         else:
+            if before_limits is not None and _resolve_cooling(
+                model,
+                T,
+                free,
+                f"time step {k} (t = {t[k]:g} s)",
+                before_limits,
+                (C_over_h, T_prev, q_table),
+            ):
+                history[k] = T
+                continue
             i = int(np.argmax(np.abs(dT)))
             raise RuntimeError(
                 f"Newton did not converge in time step {k} of {n_steps} "

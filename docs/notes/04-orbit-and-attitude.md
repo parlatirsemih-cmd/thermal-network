@@ -18,6 +18,10 @@ quoted here are printed by `experiments/orbit_notes.py`.
 
 ## 4.1 A circular orbit
 
+Enter altitude in metres. For a 400 km orbit at zero beta use
+`CircularOrbit(400e3, 0.0)`. The 100 km minimum is an input safeguard.
+Kepler's period formula alone cannot detect a value entered in kilometres.
+
 `thermal-network` models circular orbits (D-014). An orbit at altitude $h$
 has radius $r = R_E + h$ and, from Kepler's third law, period
 

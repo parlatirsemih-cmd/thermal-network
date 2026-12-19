@@ -249,7 +249,8 @@ Further details (D-017):
   radiator (high ε, low α) from high OLR.
 - **Averaging time.** `averaging_time(tau)` returns the longest tabulated
   time not longer than τ. The STEM tool recommends the next longer one; ours
-  is the more conservative choice.
+  selects shorter windows when the rules differ. Check the actual pairs
+  before assuming that every node has a more extreme temperature.
 - **Constant extremes.** The chosen pair is held for the whole orbit. The TM
   itself applies short extremes only as pulses, centred on orbit noon in hot
   cases and on orbit midnight in cold cases, over a one-orbit base
@@ -351,7 +352,7 @@ precomputed loads and cached links took about 0.1 s in this run.
 | Two-band optical properties (α, ε) | coatings with a clear split between solar and IR behaviour | selective or temperature-dependent coatings; normal vs hemispherical emittance differs by a few percent |
 | Lambertian Earth, uniform albedo over the visible cap | engineering design with TM extremes | specular sun glint over oceans; regional detail |
 | SZA correction at the sub-satellite point | faces near nadir | orbit-normal faces at high β: about ±5 % on the albedo load (D-017) |
-| Constant extreme environment | conservative envelope | realistic transients: use pulses as in TM §5.3 |
+| Constant extreme environment | screening at a fixed design pair | realistic transients: use pulses as in TM §5.3 |
 | No self-shadowing, no reflections between the spacecraft's own surfaces | convex bodies like a plain CubeSat | deployed panels, antennas, cavities: need ray tracing |
 | Two-surface exchange factors for internal radiation | two surfaces that mostly see each other | enclosures of many surfaces: 10–12 % too much exchange in the empty 3U box; use a radiosity network (D-020) |
 
