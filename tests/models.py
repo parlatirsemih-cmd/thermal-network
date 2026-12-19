@@ -746,3 +746,29 @@ def observed_orders(errors: list[float]) -> NDArray[np.float64]:
     """p = log2(e_N / e_2N) for errors at successively doubled N."""
     e = np.abs(np.array(errors))
     return np.asarray(np.log2(e[:-1] / e[1:]))
+
+
+# --- V-19: simultaneous closure and reciprocity (D-028) ----------------------
+
+V19_TOL = 0.005  # absolute error of a corrected view factor, including escape
+
+
+def v19_cases() -> list[tuple[str, list[Rectangle], NDArray[np.float64], str]]:
+    """V-17 scenes plus the open V-16c box. Removing +z turns hits on it
+    into escapes. It leaves all the other direct views unchanged."""
+    from thermal_network import box_rectangles
+
+    pair, corner, box = v17_cases()
+    faces = box_rectangles(*V16C_DIMS)
+    return [
+        (*pair, "open"),
+        (*corner, "open"),
+        (*box, "closed"),
+        ("open 3U box", [faces[k] for k in V16C_FACES], v16c_inputs()[2], "open"),
+    ]
+
+
+def v19_errors(F: NDArray[np.float64], exact: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Signed errors of the direct views and the view to space (last column)."""
+    diff = F - exact
+    return np.column_stack((diff, -diff.sum(axis=1)))

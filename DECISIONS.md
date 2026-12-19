@@ -1170,9 +1170,9 @@ space. The estimate of each element is binomial, with standard error
 √(F(1 − F)/N); the same seed and chunk size give the same result. Pure NumPy, vectorised
 over rays and processed in chunks; no new dependency.
 
-The raw estimates do not satisfy A_i F_ij = A_j F_ji exactly, and
-`radiosity_R` rejects them on purpose: they are corrected first (closure
-and reciprocity enforcement, next step).
+Raw estimates generally violate A_i F_ij = A_j F_ji. The strict check in
+`radiosity_R` remains in place. Use the optional correction in D-028
+before computing radiative exchange factors.
 
 **Alternatives.**
 
@@ -1323,3 +1323,87 @@ none changes a validated result (VALIDATION.md is unchanged byte for byte).
 - Check closed reflector groups before the all-reflector shortcut. An open
   all-reflector system still returns zero exchange when every group can
   reach space.
+
+---
+
+## D-028 Closure and reciprocity of Monte Carlo view factors
+
+Date: 2026-12-19.
+
+**Interface.** Keep the D-025 raw trace as the default. Pass the keyword
+`enforce="closed"` to require a sealed cavity, or `enforce="open"` to
+allow escape. Both modes return the same square array used by
+`radiosity_R` and `add_enclosure`. The latter needs a space node when
+a row has a deficit. No new dependency is required.
+
+**Geometry first.** A thin opaque baffle needs both sides. For each
+ray with a front hit, compare its distance with the closest back hit.
+A strictly closer back hit would block the reverse segment. Reject the
+scene before fitting, with the indices of the source and destination.
+Coincident opposite faces agree within the tracing distance tolerance
+and are allowed. A sealed enclosure rejects even one escaping ray. The
+checks cover sampled paths only. Missing a small opening or obstruction
+remains possible, particularly with few rays.
+
+**Projection.** The starting point is B. Frangi, [Novel Numerical Methods
+for Accurate Space Thermal Analysis](https://arxiv.org/abs/2511.04277)
+(2025), §3.5.5 and Appendix A. Work with exchange areas in m². For
+each unordered pair use one shared variable xᵢⱼ = xⱼᵢ. Let Hᵢⱼ be
+Aᵢ times the raw fraction and hᵢ be Aᵢ times the measured escape
+fraction. Introduce a corrected escape area sᵢ per observed opening.
+Minimise the squared displacement from the full directed trace.
+
+```math
+\min_{x,s\ge0}\quad
+\sum_{i<j} [(x_{ij}-H_{ij})^2 + (x_{ij}-H_{ji})^2]
+  + \sum_i (s_i-h_i)^2,
+\qquad \sum_{j\ne i} x_{ij}+s_i=A_i.
+```
+
+Return Fᵢⱼ = xᵢⱼ / Aᵢ with Fᵢᵢ = 0 for flat surfaces. This makes
+Aᵢ Fᵢⱼ = Aⱼ Fⱼᵢ by construction. The implicit space column is
+sᵢ / Aᵢ = 1 − Σⱼ Fᵢⱼ up to rounding. In particular, scaling each
+row of a symmetrised matrix independently could break reciprocity.
+
+- A hit in either direction keeps the pair in the fit. Two zero counts
+  freeze the pair at zero. An escape count of zero freezes sᵢ at zero.
+  This adapts the zero-preserving idea in Appendix A to unordered pairs.
+  Treat the observed pattern as an approximation. Increase the ray count
+  to resolve weak links before using them in a thermal model.
+- Rescale all areas by the same maximum. In the least-squares coordinates
+  √2 xᵢⱼ and sᵢ, each pair has target (Hᵢⱼ + Hⱼᵢ)/√2. Solve the balance
+  equations for the minimum-norm correction with `numpy.linalg.lstsq`.
+  This works with redundant balances, for example two equal closed plates.
+- If a bound is violated, solve the full non-negative quadratic problem
+  with SciPy SLSQP, an analytic gradient and independent equality rows.
+  This allows a previously negative coefficient to re-enter the fit.
+  Reject infeasible or failed fits and verify all original balances to
+  1e-11 relative to each surface area, including any redundant rows.
+  The dense formulation targets small spacecraft networks. Large meshes
+  would benefit from sparse storage and a dedicated quadratic solver.
+
+**Evidence.** V-19 checks two open pairs, a sealed 3U box and the same box
+without its +z end against the V-15 closed forms. With 200,000 rays per
+face and seed 2026 the worst absolute error, including the space column,
+was 0.002081 raw and 0.001969 corrected. Independent small tests check
+active non-negativity bounds, one-direction sampling zeros, scale
+invariance, an infeasible pattern, a baffle and both radiosity paths.
+
+Run `python experiments/enforce_view_factors.py` for the table below.
+Each cell gives raw → fitted RMS error over 20 seeds (0 through 19) and
+20,000 rays per face. Direct views exclude the diagonal. Each pair of
+runs uses identical rays.
+
+| Geometry | Direct views | Escape | Seeds with smaller direct RMS |
+|---|---:|---:|---:|
+| Parallel squares | 0.003507 → 0.002671 | 0.003507 → 0.002671 | 20/20 |
+| Perpendicular rectangles | 0.003545 → 0.002388 | 0.003545 → 0.002388 | 20/20 |
+| Closed 3U box | 0.002996 → 0.002457 | sealed | 18/20 |
+| Open 3U box | 0.003210 → 0.002115 | 0.001675 → 0.002281 | 20/20 |
+
+The fitting objective measures the change in exchange area. It gives no
+guarantee that each individual view or the escape fraction becomes more
+accurate. For a small aperture, compare the effective black escape area
+Σᵢ Aᵢ Fᵢ,space with the known opening area and repeat with more rays.
+The raw binomial standard error applies before the fit. Use repeated
+seeds to measure scatter after the constraints couple the estimates.

@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-18b, R-01a and R-01b. "Error" is
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-19, R-01a and R-01b. "Error" is
 the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -15,6 +15,7 @@ error is max |p - 2|.
 V-09 compares eclipse fractions (dimensionless), V-10, V-12 and V-15 view and
 albedo factors (absolute), V-11 orbit-average loads and V-16 exchange factors
 and net heats (relative); V-17 gives Monte Carlo errors in standard errors.
+V-19 reports the largest absolute corrected view error including escape.
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
@@ -117,6 +118,8 @@ from models import (  # noqa: E402
     v17_cases,
     v18a_errors,
     v18b_error,
+    v19_cases,
+    v19_errors,
     worst_z,
 )
 from view_factor_reference import parallel_reference, perpendicular_reference  # noqa: E402
@@ -405,6 +408,24 @@ def v17() -> Result:
     return obtained, worst, f"{worst:.1f} standard errors (worst; " + ", ".join(parts) + ")"
 
 
+def v19() -> Result:
+    raw_max = corrected_max = 0.0
+    for _, faces, exact, mode in v19_cases():
+        raw = monte_carlo_view_factors(faces, V17_N, seed=V17_SEED)
+        F = monte_carlo_view_factors(faces, V17_N, seed=V17_SEED, enforce=mode)
+        areas = [f.area for f in faces]
+        radiosity_R(areas, [0.8] * len(faces), F)
+        if mode == "closed" and np.max(np.abs(F.sum(axis=1) - 1.0)) > 1e-11:
+            raise ValueError("V-19 closed box leaks")
+        raw_max = max(raw_max, float(np.abs(v19_errors(raw, exact)).max()))
+        corrected_max = max(corrected_max, float(np.abs(v19_errors(F, exact)).max()))
+    return (
+        f"worst absolute error, raw {raw_max:.3e}, corrected {corrected_max:.3e}",
+        corrected_max,
+        f"{corrected_max:.3e} (including escape)",
+    )
+
+
 def r01a() -> Result:
     worst, worst_beta, closed_worst = 0.0, 0.0, 0.0
     for beta, (closed, tss) in R01A_TABLE.items():
@@ -501,6 +522,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-17": v17,
     "V-18a": v18a,
     "V-18b": v18b,
+    "V-19": v19,
     "R-01a": r01a,
     "R-01b": r01b,
 }

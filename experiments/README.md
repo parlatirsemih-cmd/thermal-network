@@ -13,6 +13,8 @@ Two kinds of content:
   | `rickman_r01.py` | VALIDATION R-01a | Rickman's box: our simple and exact models vs his closed form and TSS, per β |
   | `bannister_fig18.py` | VALIDATION R-01b | Raw readings of Figure 18 of NASA TN D-2750 (needs the PDF, poppler and Pillow) |
   | `cubesat_face_radiation.py` | DECISIONS D-020 amendment | Effect of face-to-face internal radiation on the CubeSat envelope (about 3 min) |
+  | `mc_view_factors.py` | D-025 | Convergence of raw Monte Carlo factors with ray count |
+  | `enforce_view_factors.py` | D-028 | Direct, escape and reciprocity errors before and after the fit for four scenes over 20 seeds |
   | `orbit_notes.py` | docs/notes 04, 05 | Periods, eclipse durations, equilibrium temperatures, view factors, design pairs quoted in the notes |
   | `r01b_plot.py` | VALIDATION R-01b | `docs/images/r01b_bannister.png`: exact model vs the readings (needs matplotlib) |
 

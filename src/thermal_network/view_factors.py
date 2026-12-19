@@ -5,11 +5,12 @@ surface j directly:
 
     F_ij = 1 / A_i * int_Ai int_Aj cos(th_i) cos(th_j) / (pi r^2) dA_j dA_i.
 
-Any set obeys reciprocity, A_i F_ij = A_j F_ji, and inside a closed
-enclosure each row sums to one. The formulas are those of Incropera (Table
+For reciprocal visibility A_i F_ij = A_j F_ji. Inside a closed enclosure
+each row sums to one. The formulas are those of Incropera (Table
 13.2) and Howell's catalog of configuration factors; V-15 checks them against
 an independent integration. ``monte_carlo_view_factors`` estimates F for any
-set of flat rectangles, with shadowing, by ray tracing (V-17).
+set of flat rectangles by ray tracing (V-17), with optional least-squares
+correction for closure and reciprocity (V-19).
 """
 
 from __future__ import annotations
@@ -17,9 +18,12 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
+
+from thermal_network._enforcement import enforce as _enforce
 
 BOX_FACES = ("+x", "-x", "+y", "-y", "+z", "-z")
 """Face order of ``box_view_factors``; "+x" is the face at x = lx, seen from inside."""
@@ -104,8 +108,9 @@ class Rectangle:
         values = np.array([self.origin, self.u, self.v], dtype=np.float64)
         if values.shape != (3, 3) or not np.all(np.isfinite(values)):
             raise ValueError("origin, u and v must be three finite 3-vectors")
-        if self.area <= 0.0:
-            raise ValueError("u and v must span a non-zero area")
+        area = self.area
+        if not math.isfinite(area) or area <= 0.0:
+            raise ValueError("u and v must span a finite, non-zero area")
 
     @property
     def area(self) -> float:
@@ -137,7 +142,12 @@ def box_rectangles(lx: float, ly: float, lz: float) -> list[Rectangle]:
 
 
 def monte_carlo_view_factors(
-    surfaces: Sequence[Rectangle], n_rays: int, seed: int = 0, chunk: int = 200_000
+    surfaces: Sequence[Rectangle],
+    n_rays: int,
+    seed: int = 0,
+    chunk: int = 200_000,
+    *,
+    enforce: Literal["closed", "open"] | None = None,
 ) -> NDArray[np.float64]:
     """View factors by Monte Carlo ray tracing (D-025).
 
@@ -147,14 +157,32 @@ def monte_carlo_view_factors(
     other. Rays that hit nothing leave to space, so a row sums to less than
     one for an open scene. Flat surfaces do not see themselves (F_ii = 0).
 
-    The estimate is binomial: its standard error is sqrt(F (1 - F) / n_rays).
+    Each raw fraction has binomial standard error sqrt(F (1 - F) / n_rays).
     It does not satisfy A_i F_ij = A_j F_ji exactly. The same ``seed`` and
     ``chunk`` give the same result; another ``chunk`` draws the random numbers
     in another order.
+
+    Set ``enforce="closed"`` for a sealed enclosure or ``enforce="open"``
+    to include sampled escapes in the fit (D-028). Both modes return an
+    n x n matrix for ``radiosity_R``, with reciprocal, non-negative factors
+    and a zero diagonal. Each row's deficit is its corrected view to space.
+    The least-squares objective uses exchange areas, including the escape
+    column. Pairs with no hits in either direction and openings with no
+    observed escapes stay zero. Use enough rays to resolve small openings.
+
+    A ray passing through a transparent back before hitting a front would
+    be blocked on its reverse path. Both modes reject such a trace. Use two
+    back-to-back rectangles for an opaque screen. A closed scene also rejects
+    any escape. The default None returns the unmodified one-sided trace.
     """
-    if n_rays < 1 or chunk < 1:
-        raise ValueError("n_rays and chunk must be >= 1")
+    if enforce not in (None, "open", "closed"):
+        raise ValueError("enforce must be 'open', 'closed' or None")
+    for name, count in (("n_rays", n_rays), ("chunk", chunk)):
+        if not isinstance(count, (int, np.integer)) or isinstance(count, bool) or count < 1:
+            raise ValueError(f"{name} must be a positive integer")
     n = len(surfaces)
+    if n == 0:
+        raise ValueError("need at least one surface")
     origins = np.array([s.origin for s in surfaces], dtype=np.float64)
     # Trace in a frame at the scene's own centre: the result must not depend
     # on where the scene sits (an Earth-centred frame puts it 6.8e6 m away),
@@ -173,6 +201,7 @@ def monte_carlo_view_factors(
 
     rng = np.random.default_rng(seed)
     F = np.zeros((n, n))
+    escape = np.zeros(n)
     for i in range(n):
         u_hat = us[i] / np.linalg.norm(us[i])
         w_hat = np.cross(normals[i], u_hat)
@@ -190,6 +219,7 @@ def monte_carlo_view_factors(
             )
             nearest = np.full(m, np.inf)
             hit = np.full(m, n)
+            back = np.full(m, np.inf) if enforce is not None else None
             for j in range(n):
                 if j == i:
                     continue
@@ -199,11 +229,31 @@ def monte_carlo_view_factors(
                     dist = ((origins[j] - p) @ normals[j]) / denom
                 q = p + dist[:, None] * d - origins[j]
                 a, b = q @ du[j], q @ dv[j]
-                ok = front & (dist > t_min) & (dist < nearest)
-                ok &= (a >= 0.0) & (a <= 1.0) & (b >= 0.0) & (b <= 1.0)
+                inside = (a >= 0.0) & (a <= 1.0) & (b >= 0.0) & (b <= 1.0)
+                inside &= dist > t_min
+                if back is not None:
+                    np.minimum(back, dist, out=back, where=inside & (denom > 0.0))
+                ok = inside & front & (dist < nearest)
                 nearest[ok] = dist[ok]
                 hit[ok] = j
+            if back is not None:
+                # A coincident front and back are the two sides of one plate.
+                blocked = (hit < n) & (back + t_min < nearest)
+                if np.any(blocked):
+                    target = hit[np.argmax(blocked)]
+                    raise ValueError(
+                        f"non-reciprocal visibility from surface {i} to {target}: "
+                        "a ray crossed a back face first. Model opaque screens on both sides"
+                    )
             counts += np.bincount(hit, minlength=n + 1)
             done += m
+        if enforce == "closed" and counts[n]:
+            raise ValueError(
+                f"{counts[n]} rays escaped from surface {i} in a closed scene: "
+                "check openings and surface normals"
+            )
         F[i] = counts[:n] / n_rays
-    return F
+        escape[i] = counts[n] / n_rays
+    if enforce is None:
+        return F
+    return _enforce(np.array([s.area for s in surfaces]), F, escape)

@@ -9,6 +9,12 @@ change between minor versions; such changes are listed under **Changed**.
 
 ### Added
 
+- `monte_carlo_view_factors(..., enforce="closed")` and `enforce="open"`
+  fit non-negative, reciprocal factors with row balances, including
+  sampled escape to space in open scenes. The trace checks for asymmetric
+  visibility before fitting. The default still returns raw fractions.
+  V-19 compares four scenes to analytic solutions. Run
+  `python experiments/enforce_view_factors.py` for the seed study (D-028).
 - Optional extra `plot` (matplotlib) for the example and experiment plots:
   `pip install -e ".[plot]"`.
 - `py.typed` marker: type checkers use the package's type hints.

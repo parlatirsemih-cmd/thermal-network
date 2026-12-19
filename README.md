@@ -23,13 +23,12 @@ Goals:
 > attitudes, hot and cold design environments from NASA/TM-2001-211221, and an
 > example 3U CubeSat model with its hot and cold envelope
 > (`examples/cubesat_3u.py`). Since then, on `main`: view factors between
-> rectangles in closed form and by Monte Carlo ray tracing, exact radiative
-> exchange in enclosures of grey, diffuse surfaces (radiosity), and a
-> comparison with ESATAN-TMS results. Validated against eighteen analytic
-> cases and three published references (`VALIDATION.md`); changes in
-> `CHANGELOG.md`. Planned next: closure and reciprocity of Monte Carlo view
-> factors, internal radiation in the CubeSat example, uncertainty analysis and
-> correlation of the model with test data.
+> rectangles in closed form and by Monte Carlo ray tracing with optional
+> closure and reciprocity enforcement, exact radiative exchange in grey
+> diffuse enclosures (radiosity), and a comparison with ESATAN-TMS results.
+> See `VALIDATION.md` for V-01 through V-19 and three published references,
+> and `CHANGELOG.md` for changes. Next steps include internal radiation in
+> the CubeSat example, uncertainty analysis and correlation with test data.
 
 ## Validation at a glance
 
@@ -113,6 +112,27 @@ t, T = solve_transient(m, t_end, dt=orbit.period / 180, loads=loads)
 
 A complete model with six hot and cold cases over the whole β range:
 `examples/cubesat_3u.py`.
+
+### From Monte Carlo rays to a radiosity network
+
+On `main`, choose `enforce="closed"` for a sealed box. The least-squares
+fit makes each pair reciprocal and keeps each row sum at one.
+
+```python
+from thermal_network import box_rectangles, monte_carlo_view_factors, radiosity_R
+
+faces = box_rectangles(0.10, 0.10, 0.34)
+areas = [face.area for face in faces]
+F = monte_carlo_view_factors(faces, 20_000, seed=2026, enforce="closed")
+R, R_space = radiosity_R(areas, [0.8] * len(faces), F)
+assert not R_space.any()
+```
+
+For an opening use `enforce="open"`. The corrected view to space is
+`1 - F.sum(axis=1)` up to rounding. Give an opaque internal plate two
+back-to-back faces. Omitting `enforce` returns the original raw data.
+Check small views and escape fractions at higher ray counts. See
+[V-19](VALIDATION.md) and D-028 in [the decision log](DECISIONS.md).
 
 ## Development
 
