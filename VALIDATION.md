@@ -53,6 +53,7 @@ error of a cosine sampled every 30 s, $(\omega \Delta t)^2/12 \approx 1\times10^
 | V-20 | Six faces of the centred 3U stack to their facing walls, 200 000 rays per surface, seed 2026 | Direct views with the stack present, after closure, reciprocity and symmetry (D-020) | Superposition of four aligned parallel-rectangle exchange areas per pair (V-15) | 0.005 (absolute) | end 0.504462 (exact 0.504064), long 0.953368 (exact 0.953585) | 3.984e-04 (absolute) | pass |
 | V-21 | Circular SSO at 400, 500 and 800 km, six LTANs and six solar longitudes | Inclination and signed β from mean LTAN | J2 advance per revolution and inertial Sun dot orbit normal | 1e-10 deg | 108 cases, -84.272 to 82.970 deg | 4.263e-14 deg | pass |
 | V-22 | Two differently coated faces at ±y on one node, 400 km, β = ±30° | Mean absorbed solar + IR power and emission to space | Illuminated fraction, half-disk Earth view and sum of εA | 1e-12 relative | absorbed 10.429783 / 4.308714 W, emitted 19.290614 W | 2.220e-15 (relative) | pass |
+| V-23 | One node at 280 K + Q/G, independent uniform Q and G | Linear propagation and seeded sampling of the steady solver | Analytic derivatives and exact standard deviation (D-032) | 0.02 relative | linear 0.2581989 K, sampled 0.2572551 K | 3.710e-03 (relative) | pass |
 
 V-17 convergence (`python experiments/mc_view_factors.py`): for the 3U box
 with N = 10³ … 10⁶ rays per face and ten seeds each, the RMS error over the 30
@@ -110,6 +111,18 @@ The net power emitted to 3 K space at 300 K uses R = (0.8 + 0.6) × 0.03 m².
 The reported error is the largest relative error across both mean inputs
 and the emitted power. Separate tests include reflected sunlight and compare
 one combined history with the sum of two separately recorded histories.
+
+V-23 evaluates the steady solver for a node connected to a 280 K sink.
+Independent uniform inputs have means q = 5 W and g = 0.25 W/K and
+half-widths a = 0.10 W and b = 0.0025 W/K. The rise X = Q/G has moments
+E[X] = q atanh(b/g)/b and E[X²] = (q² + a²/3)/(g² − b²), from integrating
+1/G and 1/G² over the uniform support. The exact standard deviation is
+0.2582130 K. The first-order reference is
+sqrt(((a/g)² + (qb/g²)²)/3) = 0.2581989 K. Compare linear propagation
+against the latter and the sample standard deviation (16,384 solves,
+PCG64 seed 817) against the former. Report the worse relative error.
+The 2% regression threshold applies to this seeded calculation only.
+A separate unit test checks linear propagation to 1e-6 relative.
 
 The optional YAML example reproduces the V-03 solution and the transient
 history of the equivalent network built in Python.

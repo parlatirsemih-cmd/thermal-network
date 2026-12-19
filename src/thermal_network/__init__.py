@@ -21,6 +21,7 @@ from thermal_network.model import (
 from thermal_network.orbit import CircularOrbit, sso_beta_deg, sso_inclination
 from thermal_network.radiosity import add_enclosure, radiosity_R
 from thermal_network.solvers import SIGMA, jacobian, net_heat, solve_steady, solve_transient
+from thermal_network.uncertainty import UniformInput, linearized_uncertainty, monte_carlo
 from thermal_network.view_factors import (
     Rectangle,
     box_rectangles,
@@ -42,6 +43,7 @@ __all__ = [
     "RadiativeLink",
     "Rectangle",
     "Surface",
+    "UniformInput",
     "add_enclosure",
     "albedo_view_factor",
     "averaging_time",
@@ -51,7 +53,9 @@ __all__ = [
     "earth_view_factor",
     "grey_body_R",
     "jacobian",
+    "linearized_uncertainty",
     "load_model_yaml",
+    "monte_carlo",
     "monte_carlo_view_factors",
     "net_heat",
     "orbital_loads",

@@ -1586,3 +1586,82 @@ and [the V-03 file](examples/three_node_mixed.yaml).
 state with the analytic solution and a transient with the Python result.
 Test the missing dependency in a fresh interpreter. The dev extra includes
 PyYAML and its type stubs, so the existing CI matrix exercises this path.
+
+---
+
+## D-032 Uncertainty and sensitivity
+
+Date: 2026-12-20.
+
+**Question.** How much do specified variations in the inputs move a
+model output? Keep this separate from discretisation error, incomplete
+physics and agreement with hardware.
+
+**Inputs.** Start with independent symmetric continuous uniforms. Specify
+a centre, absolute half-width a, unit and source. The standard uncertainty
+is a/√3. Labels document units without converting them. Check the full
+support against physical constraints. One input can drive multiple model
+terms, e.g. a coating shared across faces. Use separate inputs only where
+independence is defensible. An arbitrary covariance matrix and correlated
+sampling are outside this API.
+
+**Local propagation.** Apply the uncorrelated case of
+[NIST TN 1297, Appendix A, Eq. A-3](https://www.nist.gov/pml/nist-technical-note-1297/nist-tn-1297-appendix-law-propagation-uncertainty).
+Estimate c_i = ∂y/∂x_i by symmetric differences. The signed shift
+e_i = c_i a_i/√3 uses output units. Rank by absolute shift and combine
+as u = √Σ e_i². A derivative alone depends on the units. Rankings depend
+on the selected widths. Check the effect of halving the difference step.
+A switch between peaks or modes can make the local slope misleading,
+even when both step sizes agree. These coefficients describe a local
+linearisation and cannot identify interactions or global importance.
+
+**Sampling.** Draw in sorted name order with NumPy PCG64 and a required
+seed. A deterministic callback returns named scalars. A failed draw retains
+its inputs and diagnostic. Review failures before interpreting the study.
+The summary refuses any selection containing a failed draw. A nominal
+or perturbation failure stops linear propagation. Use the sample standard
+deviation (N−1) and empirical 5th, 50th and 95th percentiles with linear
+interpolation. Prefixes use the same draws and are dependent. Inspect
+shifts, extend N and repeat across seeds to meet a specified decision
+tolerance. No fixed N certifies convergence. V-23 checks the two methods
+against separate closed-form references.
+
+**3U demonstration.** Use the two fixed orbital cases below at 400 km,
+51.6° inclination and 1800 s environmental averaging. Hold the selected
+environment fixed while changing thermal inputs. Use constant internal
+dissipation, the example attitude, 360 time steps per orbit and the
+existing 0.01 K periodic stopping criterion. Reject absolute last-orbit
+relative energy residuals at or above 1e-8. Each case uses the same
+sampled spacecraft at a given draw index.
+
+| Input | Centre | Half-width | Application |
+|---|---:|---:|---|
+| Solar α | 0.86 | 0.02 | Four long panels, direct and reflected sunlight. Subtract 0.25 in the cold case only. |
+| IR ε | 0.82 | 0.02 | Same panels, both Earth IR absorption and emission to space |
+| G | 0.05 W/K | 0.01 W/K | Battery-to-stack joint |
+| C | 250 J/K | 25 J/K | Battery heat capacity |
+
+Centres come from examples/cubesat_3u_data.py. All widths are illustrative
+choices to explore a small absolute change in coatings, a 20% contact
+variation and a 10% capacity variation. The coating source supplies nominal
+data only. Real coating properties may co-vary and the assumed independence
+needs review before use on hardware.
+
+**Reproduction.** Run the README command (seed 817, 256 paired draws,
+zero failures). Temperatures in CSV and JSON are in K. The percentiles
+below are across runs of the last orbit's battery extremum.
+
+| Case and output | Nominal (K) | Linear u (K) | Sample std (K) | P05 / P50 / P95 (K) |
+|---|---:|---:|---:|---|
+| cold_olr, β = 0°, minimum | 255.062 | 1.125 | 1.154 | 253.194 / 255.044 / 256.824 |
+| hot_olr, β = −70.218°, maximum | 317.964 | 1.256 | 1.274 | 315.745 / 317.869 / 319.912 |
+
+From 128 to 256 samples the hot P95 moved by +0.203 K. Treat tails as
+exploratory. With the nominal model, 360 → 720 steps changed these two
+extrema by −0.0072 and +0.0014 K. Changing the fixed interior ray seed
+from 2026 to 2027 at 200,000 rays per surface changed both by less than
+0.001 K. These are individual checks, not bounds on numerical error.
+Reducing the central difference step from 10% to 5% of each half-width
+changed the signed shifts for these two outputs by under 0.0004 K.
+The study covers two cases only. The mission envelope, other operating
+modes, component limits and model discrepancy require separate evidence.

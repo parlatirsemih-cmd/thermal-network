@@ -7,6 +7,14 @@ change between minor versions; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+### Step 8 — uncertainty and sensitivity
+
+- Add `UniformInput`, `linearized_uncertainty` and `monte_carlo` for independent
+  symmetric uniform inputs, with retained failed draws (D-032, V-23).
+- Add `examples/cubesat_uncertainty.py` with paired 3U cases, signed local
+  effects, empirical quantiles, CSV/JSON outputs and separate time-step
+  and ray-seed checks. The default 3U model retains its original inputs.
+
 ### Step 7 — orbit and model inputs
 
 - `CircularOrbit.from_ltan` builds a fixed-β sun-synchronous snapshot from

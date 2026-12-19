@@ -871,3 +871,37 @@ def v22_powers() -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     expected = [area * (alpha * V11_SOLAR * 0.5 * lit + 1.4 * ir) for alpha in (0.85, 0.2)]
     loss = SIGMA * area * 1.4 * (300.0**4 - 3.0**4)
     return np.array([*actual, emitted]), np.array([*expected, loss])
+
+
+# --- V-23: exact moments for a single conductive path -------------------------
+
+V23_N = 16384
+V23_SEED = 817
+V23_TOL = 0.02
+
+
+def v23_uncertainty() -> tuple[float, float, float, float]:
+    """Return analytic linear u, estimated linear u, exact std and sampled std (K)."""
+    from thermal_network import UniformInput, linearized_uncertainty, monte_carlo
+
+    q, a = 5.0, 0.10
+    g, b = 0.25, 0.0025
+    inputs = {
+        "Q": UniformInput(q, a, "W", "V-23"),
+        "G": UniformInput(g, b, "W/K", "V-23"),
+    }
+
+    def temperature(x: dict[str, float]) -> dict[str, float]:
+        m = Model()
+        m.add_boundary("sink", 280.0)
+        m.add_node("part", 10.0, 290.0, x["Q"])
+        m.add_conductor("part", "sink", x["G"])
+        return {"T": float(solve_steady(m)[m.index("part")])}
+
+    ref = np.hypot(a / g, q * b / g**2) / np.sqrt(3.0)
+    mean_rise = q * np.arctanh(b / g) / b
+    second = (q**2 + a**2 / 3) / (g**2 - b**2)
+    exact = np.sqrt(second - mean_rise**2)
+    estimate = linearized_uncertainty(temperature, inputs)["T"]
+    mc = monte_carlo(temperature, inputs, samples=V23_N, seed=V23_SEED)
+    return float(ref), estimate.u, float(exact), mc.summary()["T"].std

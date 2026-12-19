@@ -105,7 +105,7 @@ def capacitances() -> dict[str, float]:
     return C
 
 
-def conductors() -> list[tuple[str, str, float]]:
+def conductors(battery_G: float = value("G_battery_stack")) -> list[tuple[str, str, float]]:
     """Edge joints: plate conduction (centre to centre) in series with a contact."""
     k, L, W = value("al_conductivity"), value("length"), value("width")
     t_long, t_end = value("t_long_face"), value("t_end_face")
@@ -119,16 +119,35 @@ def conductors() -> list[tuple[str, str, float]]:
     links = [(a, b, long_long) for a, b in (("+y", "+z"), ("+z", "-y"), ("-y", "-z"), ("-z", "+y"))]
     links += [(a, b, long_end) for a in LONG for b in END]
     links += [(f, "stack", value("G_stack_end_face")) for f in END]
-    links.append(("battery", "stack", value("G_battery_stack")))
+    links.append(("battery", "stack", battery_G))
     return links
 
 
-def internal_radiation() -> list[tuple[str, str, float]]:
+def internal_radiation(*, seed: int = 2026) -> list[tuple[str, str, float]]:
     """Closed panel/stack enclosure, including panel-to-panel exchange (D-020)."""
-    return list(interior().links)
+    return list(interior(seed=seed).links)
 
 
-def outer_surfaces(cold: bool) -> list[Surface]:
+@dataclass(frozen=True)
+class ThermalInputs:
+    """Shared cell coating, battery joint and battery capacity for one spacecraft."""
+
+    alpha: float = value("cell_alpha")
+    eps: float = value("cell_eps")
+    G: float = value("G_battery_stack")
+    C: float = value("battery_mass") * value("battery_specific_heat")
+
+    def __post_init__(self) -> None:
+        if not value("cell_efficiency") <= self.alpha <= 1 or not 0 < self.eps <= 1:
+            raise ValueError("require cell efficiency <= alpha <= 1 and 0 < eps <= 1")
+        if not all(math.isfinite(x) and x > 0 for x in (self.G, self.C)):
+            raise ValueError("battery G and C must be positive and finite")
+
+
+DEFAULTS = ThermalInputs()
+
+
+def outer_surfaces(cold: bool, params: ThermalInputs = DEFAULTS) -> list[Surface]:
     """Outer sides. Cold cases: the cells convert a fraction eta of the
     incident sunlight (direct and albedo) into electricity, so
     alpha_eff = alpha - eta (D-020). Were eta a fraction of the absorbed
@@ -136,25 +155,32 @@ def outer_surfaces(cold: bool) -> list[Surface]:
     eta = value("cell_efficiency") if cold else 0.0
     out = []
     for f, n in FACES.items():
-        alpha = value("cell_alpha") - eta if f in LONG else value("end_alpha")
-        eps = value("cell_eps") if f in LONG else value("end_eps")
+        alpha = params.alpha - eta if f in LONG else value("end_alpha")
+        eps = params.eps if f in LONG else value("end_eps")
         out.append(Surface(f, area(f), alpha, eps, n))
     return out
 
 
-def build(T0: dict[str, float], extra_q: dict[str, float] | None = None) -> Model:
+def build(
+    T0: dict[str, float],
+    extra_q: dict[str, float] | None = None,
+    *,
+    params: ThermalInputs = DEFAULTS,
+    ray_seed: int = 2026,
+) -> Model:
     extra_q = extra_q or {}
     C = capacitances()
+    C["battery"] = params.C
     q = {"stack": value("stack_power"), "battery": value("battery_power")}
     m = Model()
     for name in NODES:
         m.add_node(name, C[name], T0[name], q.get(name, 0.0) + extra_q.get(name, 0.0))
     m.add_boundary("space", SPACE_T)
-    for a, b, G in conductors():
+    for a, b, G in conductors(params.G):
         m.add_conductor(a, b, G)
-    for a, b, R in internal_radiation():
+    for a, b, R in internal_radiation(seed=ray_seed):
         m.add_radiative_link(a, b, R)
-    for surface in outer_surfaces(cold=False):  # R = eps A, same for hot and cold
+    for surface in outer_surfaces(cold=False, params=params):  # R = eps A
         surface.add_to(m)
     return m
 
@@ -194,9 +220,11 @@ def unit_tables(orbit: CircularOrbit) -> UnitTables:
     return UnitTables(solar.times, rows(solar), rows(albedo, solar), rows(sza, solar), rows(ir))
 
 
-def case_table(u: UnitTables, env: Environment, cold: bool) -> LoadTable:
+def case_table(
+    u: UnitTables, env: Environment, cold: bool, *, params: ThermalInputs = DEFAULTS
+) -> LoadTable:
     loads = {}
-    for s in outer_surfaces(cold):
+    for s in outer_surfaces(cold, params):
         f = s.node
         reflected = env.albedo * u.albedo[f] + (u.sza[f] if env.sza_correction else 0.0)
         loads[f] = s.absorptivity * env.solar_flux * (u.solar[f] + reflected)

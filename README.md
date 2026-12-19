@@ -28,9 +28,9 @@ Goals:
 > diffuse enclosures (radiosity), a closed CubeSat interior and a
 > comparison with ESATAN-TMS results. You can also load a network from
 > YAML and specify a sun-synchronous orbit by mean LTAN and season.
-> See `VALIDATION.md` for V-01 through V-22 and three published references,
-> and `CHANGELOG.md` for changes. Next steps include uncertainty analysis
-> and correlation with test data.
+> See `VALIDATION.md` for V-01 through V-23 and three published references,
+> and `CHANGELOG.md` for changes. The independent-input uncertainty study
+> is available on main. Test-data correlation is planned.
 
 ## Validation at a glance
 
@@ -216,6 +216,53 @@ See [D-020](DECISIONS.md) for assumptions and the full envelope comparison.
   [cell temperatures](docs/images/cubesat_panel.png).
 - `python experiments/cubesat_face_radiation.py` compares the previous
   and current models. Use `--quick` for a reduced beta range.
+
+### Uncertainty and sensitivity
+
+Describe each independent input by a nominal value, an absolute half-width,
+a unit and a source. The callback receives a fresh dictionary and returns
+named scalar outputs. Here a component dissipates 5 W through a single
+conductive path to a 280 K sink.
+
+```python
+from thermal_network import UniformInput, linearized_uncertainty, monte_carlo
+
+inputs = {
+    "Q": UniformInput(5.0, 0.1, "W", "illustrative"),
+    "G": UniformInput(0.25, 0.0025, "W/K", "illustrative"),
+}
+
+
+def evaluate(x):
+    return {"T_K": 280.0 + x["Q"] / x["G"]}
+
+
+local = linearized_uncertainty(evaluate, inputs)["T_K"]
+print(local.nominal, local.u, local.effect)  # 300 K, about 0.258 K, signed shifts
+mc = monte_carlo(evaluate, inputs, samples=16384, seed=817)
+print(mc.failures)
+print(mc.summary()["T_K"])  # refuses a sample set containing failures
+```
+
+Unit labels carry no conversion. Supply SI values and check the whole
+interval against physical limits. Reuse a single named variable for a
+common factor. Correlated distributions need a separate model (D-032).
+
+For the 3U battery study use a fresh output directory for each run.
+
+```bash
+python examples/cubesat_uncertainty.py --out experiments/uq/raw/run01 --samples 256 --seed 817
+```
+
+This runs two fixed scenarios per draw, plus local sensitivity and numerical
+checks. For a smoke test use `--samples 8` in another directory. Open
+`settings.json` for assumptions, each case CSV for the paired inputs and
+all eight nodes' periodic extrema in K, and each case JSON for local signed
+effects, their ranking and P05/P50/P95 at increasing sample counts.
+Inspect prefix changes and repeat with another seed before using the tails.
+The intervals describe the assumed parameter spread in two cases. They
+exclude numerical bias, missing physics and hardware uncertainty outside
+the four assumed inputs. See [D-032](DECISIONS.md#d-032-uncertainty-and-sensitivity).
 
 ### Interpreting example results
 
