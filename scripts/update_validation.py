@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-24, R-01a, R-01b and R-02.
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-25, R-01a, R-01b and R-02.
 "Error" is the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -21,6 +21,7 @@ V-21 reports the worst absolute beta error in degrees and V-22 the worst
 relative error in absorbed or emitted panel power. V-23 compares first-order
 and sampled standard uncertainties to their separate analytic references.
 V-24 checks a mixed conduction and enclosure example against implicit derivatives.
+V-25 checks a switched board against its analytic pulse response.
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
@@ -145,6 +146,8 @@ from thermal_network import (  # noqa: E402
     SIGMA,
     CircularOrbit,
     Environment,
+    MissionCase,
+    MissionMode,
     Model,
     Surface,
     albedo_view_factor,
@@ -157,6 +160,7 @@ from thermal_network import (  # noqa: E402
     parallel_rectangles,
     perpendicular_rectangles,
     radiosity_R,
+    solve_mission,
     solve_steady,
     solve_transient,
 )
@@ -489,6 +493,26 @@ def v24() -> Result:
     )
 
 
+def v25() -> Result:
+    m = Model()
+    m.add_node("board", 2, 280)
+    m.add_boundary("sink", 280)
+    m.add_conductor("board", "sink", 1)
+    modes = (
+        MissionMode(0, "safe"),
+        MissionMode(2.35, "payload", {"board": 8}),
+        MissionMode(2.60, "safe"),
+    )
+    r = solve_mission(m, MissionCase(6, modes), dt=1 / 32)
+    rise = -8 * np.expm1(-np.clip(r.t - 2.35, 0, 0.25) / 2)
+    exact = 280 + rise * np.exp(-np.maximum(r.t - 2.60, 0) / 2)
+    peak = int(np.argmax(r.T[:, 0]))
+    if r.t[peak] != 2.60 or 2.35 not in r.t or r.internal_j["board"] != 2.0:
+        raise RuntimeError("V-25 missed an event or changed the pulse energy")
+    error = float(np.max(np.abs(r.T[:, 0] - exact)))
+    return (f"{r.T[peak, 0]:.6f} K at 2.60 s, 2 J", error, f"{error:.3e} K")
+
+
 def r01a() -> Result:
     worst, worst_beta, closed_worst = 0.0, 0.0, 0.0
     for beta, (closed, tss) in R01A_TABLE.items():
@@ -602,6 +626,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-22": v22,
     "V-23": v23,
     "V-24": v24,
+    "V-25": v25,
     "R-01a": r01a,
     "R-01b": r01b,
     "R-02": r02,

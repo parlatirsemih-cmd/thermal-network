@@ -169,6 +169,46 @@ minimum moves from 222.84 to 222.58 to 222.45 K. Both the load sampling
 and integration grids are refined. The printed decimals help compare
 runs. They do not establish temperature accuracy for real hardware.
 
+### Mission profiles (unreleased)
+
+Run `python examples/cubesat_mission.py` for two startup orbits with
+standby, payload, safe and downlink modes. The example uses illustrative
+powers and prints the change in peaks as the maximum time step decreases.
+The original [constant-power sweep](examples/cubesat_3u.py) remains the
+reference for hot and cold battery margins.
+
+```python
+from thermal_network import MissionCase, MissionMode, Model, solve_mission
+
+board = Model()
+board.add_node("board", capacitance=2, T0=280)
+board.add_boundary("sink", 280)
+board.add_conductor("board", "sink", 1)
+case = MissionCase(
+    6,
+    (
+        MissionMode(0, "safe", electrical_w=0),
+        MissionMode(2.35, "payload", {"board": 8}, electrical_w=10),
+        MissionMode(2.60, "safe", electrical_w=0),
+    ),
+)
+run = solve_mission(board, case, dt=1 / 32)
+print(run.internal_j["board"], run.electrical_wh, run.T[:, 0].max())
+```
+
+The board dissipates 2 J. Its electrical input is 2.5 J. The peak is
+about 280.933 K at 2.60 s (V-25). Mode powers replace the named nodes'
+internal loads. Omitted nodes revert to their model defaults. Use
+`boundary_k` to prescribe boundary temperatures. Supply a one-cycle
+external `LoadTable` via `loads=` for additive environmental heating.
+Pass `eclipse_s=tuple(orbit.eclipse_intervals(orbit.period))` to the case
+to mark shadow intervals. Shadow labels alone do not modify loads.
+
+The result includes the event samples, so use `run.t` for actual times.
+For each span, `run.t[span.first]` and `run.t[span.last]` bound the active
+mode. See [D-037](DECISIONS.md#d-037-mission-timeline-and-event-handling)
+for repeated cycles, switching conventions and energy accounting.
+
 ### Model input from YAML
 
 Install the optional reader from this checkout with `python -m pip install -e ".[yaml]"`.

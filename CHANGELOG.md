@@ -7,6 +7,15 @@ change between minor versions; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+### Step 12 — mission profiles
+
+- Add MissionCase, MissionMode and solve_mission for repeated operating
+  modes, eclipse intervals, prescribed boundaries and external loads.
+- Return event times, temperatures, internal energy and optional
+  electrical consumption. Preserve the fixed-step solve_transient API.
+- Add a two-orbit 3U startup example and an analytic off-grid pulse
+  check (D-037, V-25).
+
 ## [0.2.0] - 2026-12-20
 
 ### Step 11 — worked example and release checks

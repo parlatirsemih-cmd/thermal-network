@@ -448,17 +448,26 @@ def solve_transient(
     # The time grid is built from t_end, so t[-1] == t_end exactly; the step
     # actually taken differs from dt by at most the 1e-9 checked above.
     t = np.linspace(0.0, t_end, n_steps + 1)
-    h = t_end / n_steps
+    return t, _integrate_uniform(model, t, loads)
 
+
+def _integrate_uniform(
+    model: Model, t: NDArray[np.float64], loads: LoadTable | None
+) -> NDArray[np.float64]:
+    """One uniform interval, using cycle-local times for external loads (D-037)."""
+    n_steps = len(t) - 1
+    t_end = float(t[-1])
+    duration = t_end - float(t[0])
+    h = duration / n_steps
     free = ~model.boundary_mask()
     load_rows = _load_rows(model, free, loads, t_end)
     T = model.initial_temperatures()
-    _check_cooling_horizon(model, loads, t_end)
+    _check_cooling_horizon(model, loads, duration)
     history = np.empty((n_steps + 1, model.n_nodes), dtype=np.float64)
     history[0] = T
     if not free.any():
         history[1:] = T
-        return t, history
+        return history
 
     C_over_h = model.capacitances()[free] / h
     names = [model.nodes[i].name for i in np.flatnonzero(free)]
@@ -514,7 +523,7 @@ def solve_transient(
             )
         history[k] = T
 
-    return t, history
+    return history
 
 
 def _load_rows(

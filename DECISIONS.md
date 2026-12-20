@@ -1975,3 +1975,66 @@ The historical 3U comparison uses deterministic view factors. Its two
 replacement functions accept the same ray-seed keyword as the current
 builder. A regression test constructs the actual networks through both
 historical branches and checks that the current model is restored.
+
+## D-037 Mission timeline and event handling
+
+2026-12-21 · Step 12 · unreleased
+
+**Shared data for Steps 12–14.** A run consists of a model with initial
+temperatures and default powers, a MissionCase, optional external loads
+covering one period and a maximum time step. A case supplies the period,
+mode starts, eclipse intervals and repeat count. Each span in MissionResult
+identifies a zero-based cycle, mode, shadow flag and endpoint indices into
+the time and temperature arrays. Store time in seconds and temperature
+in kelvin. The end of one span and the start of the next share a sample.
+
+For Step 13, keep heater command, sensor, electrical draw and deposited
+heat separate. For Step 14, associate a limit with a requirement ID,
+source, node, applicable modes and operating condition, plus lower and/or
+upper bounds in kelvin. Assess margins, crossings and durations within the
+applicable spans. Equality is allowed at an inclusive limit. Unresolved
+crossings, missing evidence and unconverged runs cannot establish a pass.
+These are interface requirements for later steps. Step 12 reports no
+compliance status and assumes no thermostat.
+
+**Power.** Each mode defines absolute internal dissipations on the named
+nodes. The other nodes retain their model defaults. Returning to a mode
+without an override restores the original value. The external LoadTable
+remains additive. Eclipse intervals mark events and context only. Supply
+shadow-dependent loads in the table or schedule a mode at the event.
+An eclipse label alone cannot determine albedo, IR or equipment states.
+Keep all-cycle internal energy by node in J. Electrical draw is optional
+for the whole equipment set, in W. If any interval lacks it, total Wh
+is unknown. There is no assumed conversion efficiency. Negative constant
+sources supported by Model remain signed in the internal total.
+
+**Time integration.** Split each cycle at mode starts, eclipse endpoints
+and repeated timestamps in the external table. Within each span use the
+smallest integer step count giving a uniform spacing at most dt, subject
+to floating-point rounding. Use the existing backward Euler kernel with
+cycle-local table times and exact interval averages (D-013). Carry the
+diffusion state across every split. Reapply prescribed boundary values
+on the new span before solving. The returned boundary history is
+right-continuous at switches and uses the last active value at run end.
+Use the active mode and defaults to recover the boundary on the preceding
+span. If a cycle offset would collapse distinct samples, reject the run.
+
+This preserves the existing fixed-grid API. Exact pulse energy alone
+cannot recover a peak between output points. Explicit switch samples
+resolve that timing, while temperatures still need step refinement.
+Repeated cycles start from the previous end state. Repetition alone
+does not establish periodicity.
+
+**Checks.** In V-25 a 2 J/K board initially at its 280 K sink receives
+8 W for 0.25 s through a scheduled load, with a 1 W/K support. Check both
+switches, 2 J, the peak at switch-off and the entire history against the
+piecewise exponential solution. A 1 s maximum step is deliberately longer
+than the pulse. Halve the pulse step down to 1/32 s. The first-order
+estimate of the peak bias at this spacing is about 0.0069 K from expanding
+the backward Euler decay factor. Use 0.008 K as the regression tolerance.
+
+The 3U example uses two startup orbits, beta zero, the mean environment
+and illustrative power levels. Downlink exports 2 W for 120 s per orbit.
+The 480 J difference between electrical input and internal heat across
+both cycles is intentional. The constant-power example, material inputs
+and negative battery margins of D-036's release baseline remain unchanged.

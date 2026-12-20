@@ -18,6 +18,13 @@ from thermal_network.environment import (
 )
 from thermal_network.loads import LoadTable
 from thermal_network.measurements import Observation, ThermalRun, read_thermal_csv
+from thermal_network.mission import (
+    MissionCase,
+    MissionMode,
+    MissionResult,
+    MissionSpan,
+    solve_mission,
+)
 from thermal_network.model import (
     Conductor,
     Model,
@@ -48,6 +55,10 @@ __all__ = [
     "FitParameter",
     "FitResult",
     "LoadTable",
+    "MissionCase",
+    "MissionMode",
+    "MissionResult",
+    "MissionSpan",
     "Model",
     "Node",
     "Observation",
@@ -78,6 +89,7 @@ __all__ = [
     "perpendicular_rectangles",
     "radiosity_R",
     "read_thermal_csv",
+    "solve_mission",
     "solve_steady",
     "solve_transient",
     "sso_beta_deg",

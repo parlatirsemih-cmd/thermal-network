@@ -64,6 +64,7 @@ error of a cosine sampled every 30 s, $(\omega \Delta t)^2/12 \approx 1\times10^
 | V-22 | Two differently coated faces at ±y on one node, 400 km, β = ±30° | Mean absorbed solar + IR power and emission to space | Illuminated fraction, half-disk Earth view and sum of εA | 1e-12 relative | absorbed 10.429783 / 4.308714 W, emitted 19.290614 W | 2.220e-15 (relative) | pass |
 | V-23 | One node at 280 K + Q/G, independent uniform Q and G | Linear propagation and seeded sampling of the steady solver | Analytic derivatives and exact standard deviation (D-032) | 0.02 relative | linear 0.2581989 K, sampled 0.2572551 K | 3.710e-03 (relative) | pass |
 | V-24 | Heater inside a 280 K spherical shell | Enclosure radiation, support conduction and three input effects | Scalar heat balance and implicit derivatives (D-036) | 1e-6 relative | heater 302.32694 K, standard uncertainty 0.94872 K | 2.384e-07 (relative) | pass |
+| V-25 | Board pulse from 2.35 to 2.60 s | Off-grid switching, internal heat and transient peak | Piecewise exponential response (D-037) | 0.008 K | 280.933198 K at 2.60 s, 2 J | 6.827e-03 K | pass |
 
 V-17 convergence (`python experiments/mc_view_factors.py`): for the 3U box
 with N = 10³ … 10⁶ rays per face and ten seeds each, the RMS error over the 30
@@ -140,6 +141,13 @@ and the analytic derivatives in [note 07](docs/notes/07-uncertainty-and-correlat
 The reported error is the largest relative difference. Central differences
 use 1% of each half-width. A unit test repeats at 0.5%. The Monte Carlo
 sample in the worked example is illustrative and outside this criterion.
+
+V-25 applies 8 W for 0.25 s to a 2 J/K board with a 1 W/K link to a
+280 K sink. Its rise during the pulse is 8(1 − exp(−Δt/2)) K, followed
+by exponential decay with the same 2 s time constant. Check both events,
+2 J of heat and the peak time before testing maximum absolute error over
+the history at a maximum step of 1/32 s. The coarse 1 s test in
+`tests/test_mission.py` checks the same transitions and peak refinement.
 
 The optional YAML example reproduces the V-03 solution and the transient
 history of the equivalent network built in Python.
