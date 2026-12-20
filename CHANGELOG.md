@@ -7,6 +7,15 @@ change between minor versions; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+### Step 9 — synthetic plate observations
+
+- Add `read_thermal_csv`, `ThermalRun` and `Observation` for labelled,
+  synchronised thermal histories with per-channel quality flags.
+- Generate S-01 calibration and held-out records with separate random
+  streams. Audit the pre-fit residual on calibration data only (D-034).
+- The two R-02 implementations now accept one-second heater schedules.
+  The original pulse and stored reference remain unchanged.
+
 ### Step 8b — separate finite-element comparison
 
 - R-02 compares a transient plate network with an independently assembled

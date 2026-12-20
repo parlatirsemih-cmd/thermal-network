@@ -270,4 +270,29 @@ The data are noiseless synthetic temperatures. S-01 remains separate.
 
 | ID | Case | Status |
 |---|---|---|
-| S-01 | Correlation test: R-02 results with a known parameter error and sensor noise, clearly labelled as synthetic | Phase 2, planned |
+| S-01 | Synthetic R-02 calibration records and two-pulse prediction records | Data and baseline checks complete. Fitting and held-out prediction pending. |
+
+The noiseless calibration source is the original R-02 CSV. The
+[reserved excitation](experiments/reference/s01_holdout_fem.csv) uses the
+same geometry and properties with a 420 J two-pulse input. Against the
+finer FEM grid the last mesh change is 0.01642 K and the last time-step
+change is 0.00245 K. Both are below the 0.03 K numerical check for this
+benchmark. These figures concern the forward FEM calculation only.
+
+At seed 901 both generated runs retain 724 rows, including three missing
+readings and one suspect spike per run. The guard checks the expected
+source and role, sensor geometry, time grid, heater history and boundary
+temperatures. The calibration audit uses only 720 good records after
+applying the known sensor corrections once.
+
+| Calibration component at seed 901 | RMS (K) |
+|---|---:|
+| Corrected observation minus clean FEM | 0.051279 |
+| FEM minus nodal at the generating parameters | 0.030795 |
+| Nodal at generating parameters minus nodal at starting parameters | 0.209556 |
+| Corrected observation minus starting model | 0.219723 |
+
+Signed differences add per observation. Their RMS values generally do
+not add. The 0.030795 K component uses the good subset, while R-02 uses
+all 724 pairs. See [D-034](DECISIONS.md#d-034-synthetic-plate-observations)
+for the data contract. No experimental correlation has been performed.

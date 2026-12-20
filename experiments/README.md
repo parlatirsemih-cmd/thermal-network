@@ -8,6 +8,8 @@ Two kinds of content:
 
   | Script | Decision | What it prints |
   |---|---|---|
+  | `s01_data.py` | D-034 | Synthetic calibration and holdout files with seeded noise, known offsets and quality flags |
+  | `s01_baseline.py` | D-034 | Decompose the calibration residual before fitting |
   | `r02_plate.py` | D-033 | Compare four area means with the frozen FEM reference. Use `--refine` for the mesh, time and energy study. |
   | `r02_fem.py` | D-033 | Generate a new synthetic reference with `--out PATH.csv` (fem extra) |
   | `r02_plot.py` | D-033 | Reproduce the figure with `--out docs/images/r02_plate.png` (plot extra) |
@@ -24,8 +26,10 @@ Two kinds of content:
 
   Run from the repository root, e.g. `python experiments/penumbra.py`.
 
-- **Test data for model correlation.** No physical experiment is planned at
-  present (see D-012); the first data set will be synthetic: results of an
-  open-source finite-element reference model with a known parameter error and
-  added sensor noise, clearly labelled as such. Raw files go in `*/raw/` and
-  are not committed.
+- **Test data for model correlation.** The two files under `reference/`
+  are noiseless FEM temperatures. Generate S-01 using the
+  [README commands](../README.md#synthetic-plate-observations). Use
+  `calibration.csv` and `settings.json` for fitting. Keep `holdout.csv`
+  separate for a single prediction check. Files in `audit/` use the
+  synthetic truth and must stay outside the fit. Generated datasets
+  belong under `*/raw/` and are excluded from Git.

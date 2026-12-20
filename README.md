@@ -30,7 +30,7 @@ Goals:
 > YAML and specify a sun-synchronous orbit by mean LTAN and season.
 > See `VALIDATION.md` for V-01 through V-23, three published comparisons
 > and R-02. See `CHANGELOG.md` for changes. The independent-input uncertainty study
-> is available on main. Test-data correlation is planned.
+> and S-01 synthetic data are available on main. Parameter fitting is planned.
 
 ## Validation at a glance
 
@@ -233,6 +233,30 @@ across the four area means at one-second intervals is 0.108 K.
 [See the assumptions and figure](VALIDATION.md#r-02-heated-plate).
 This checks a numerical plate benchmark. Spacecraft temperatures and
 hardware performance still require evidence for the specific model.
+
+### Synthetic plate observations
+
+Generate two reproducible CSV files from the stored FEM histories.
+The first contains a single heater pulse for calibration. Reserve the
+two-pulse run for prediction after fitting. Use a fresh directory.
+
+```bash
+python experiments/s01_data.py --seed 901 --out experiments/s01/raw/demo
+python experiments/s01_baseline.py experiments/s01/raw/demo
+```
+
+The second command audits the calibration residual using known synthetic
+inputs. It never fits parameters. To repeat both FEM computations and
+check the second mesh, add `--verify-fem` to the first command with
+the optional `fem` extra installed.
+
+Use `read_thermal_csv(path, expected_role="calibration", expected_source="synthetic")`
+from `thermal_network` to open the generated `calibration.csv`.
+The returned run retains every raw record in `.observations`. Use
+`.usable` for good rows only and subtract the documented sensor offsets
+once. Heater energy in joules is available as `.energy_J`.
+See [D-034](DECISIONS.md#d-034-synthetic-plate-observations) for units,
+flag semantics, sensor bounds and assumptions.
 
 ### Uncertainty and sensitivity
 

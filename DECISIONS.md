@@ -1770,3 +1770,85 @@ regenerates the reference. For S-01 retain the noiseless baseline, distinguish
 discretisation bias from sensor noise and reserve a separate excitation
 for prediction. A patch average does not model a specific sensor, and this
 plate comparison does not establish accuracy on an orbiting spacecraft.
+
+---
+
+## D-034 Synthetic plate observations
+
+Date: 2026-12-20.
+
+**Purpose.** Start S-01 with an ingestion and simulation benchmark. Keep
+the D-033 FEM calibration history unchanged. Use the same input properties
+and geometry for a separate prediction profile. Neither is hardware data.
+Generate observations in one script and audit the calibration residual
+in another. Parameter estimation and the prediction test belong to Step 10.
+
+**Excitation.** The plate begins at 280 K in both runs. Mount and shroud
+remain at 280 K. Intervals are left closed and right open. Both solvers
+use the full pulse up to each transition, then the new value. The nodal
+load table duplicates switch times. The FEM code selects the power inside
+each step. The energy check normalises by the actual scheduled input.
+
+| File | Heater history, zero elsewhere | Input |
+|---|---|---:|
+| calibration.csv | 6 W on [0, 60) s | 360 J |
+| holdout.csv | 8 W on [15, 45) s, 4 W on [90, 135) s | 420 J |
+
+Each run covers 0 to 180 s at 1 Hz with four rectangular area averages per
+time. Use the D-033 sensor bounds without point interpolation. The new
+noiseless CSV is the output of `r02_fem.fem(power_W=s01_data.power("holdout"))`,
+using the same 96 × 64 mesh of split rectangles and 0.25 s steps.
+`s01_data.py --verify-fem` recomputes both histories within 1e-7 K of the
+frozen files. It also checks the held-out FEM profile at 48 × 32 with
+unchanged dt and at 0.5 s with the fine mesh, each against a 0.03 K budget.
+
+**Sensor model.** Assume independent additive Gaussian noise with standard
+deviation 0.05 K. Use NumPy PCG64 seeded by SeedSequence([seed, stream]),
+stream 0 for calibration and 1 for prediction. Draw the full array in
+time-major order, channels mount, heater, upper, far. Add fixed offsets of
++0.08, −0.06, +0.04 and −0.03 K respectively. These illustrative choices
+are independent of any instrument specification. Preserve raw readings to
+nine decimals. Remove the known offset exactly once for analysis.
+
+Artificial quality events occur after drawing noise. Blank the upper
+sensor at 72–74 s (calibration) or 49–51 s (prediction). Add 1.5 K to
+the far reading at 40 or 112 s respectively and flag it suspect. No
+interpolation, inferred quality, sensor lag or correlated drift is assumed.
+
+**Version 1 CSV contract.** UTF-8, optional BOM, comma separator, exact header.
+
+```text
+source,run_id,role,time_s,sensor,x0_m,x1_m,y0_m,y1_m,temperature_K,quality,heater_W,mount_K,shroud_K
+```
+
+- Require a single run ID, source (synthetic or measured) and role
+  (calibration or holdout). The caller must specify the expected source
+  and role. A label cannot establish provenance on its own.
+- Group rows by increasing elapsed seconds. Each timestamp contains
+  each sensor once. Channel order may vary. Every channel keeps the
+  same rectangular bounds in metres. Only missing rows have a blank
+  temperature. Good and suspect rows retain positive absolute kelvin.
+- Require the same nonnegative heater watts and positive boundary
+  temperatures for every row in a frame. Hold power until the next
+  timestamp. The final row contributes no energy. The generic reader
+  permits irregular sampling and cannot detect a missing complete frame
+  without an expected schedule. The S-01 loader also checks all 181
+  timestamps, patches, powers, run identity and boundary values.
+- The raw record is immutable. Selecting good records keeps original
+  timestamps. A suspect flag excludes a value even if physically plausible.
+
+**Audit and separation.** The synthetic truth is G = 0.25 W/K and ε = 0.80.
+Start the nodal model at 0.20 W/K and 0.70. These deliberate discrepancies
+are distinct from the known sensor offsets. The baseline uses 384 cells
+and 0.25 s steps on the calibration case. For each usable reading define
+y as the corrected observation, F as clean FEM, N* as nodal at truth and
+N0 as nodal at the initial guess. Verify the signed identity
+
+    y − N0 = (y − F) + (F − N*) + (N* − N0).
+
+The component RMS values describe this dataset. They are not independent
+uncertainty bounds. Use the audit folder only to evaluate synthetic
+recovery. Select parameters, bounds, weights and stopping rules without
+the withheld temperatures or the audit results. Freeze the fit before
+predicting the withheld profile. Do not equate agreement with sampled
+FEM temperatures to experimental validation.

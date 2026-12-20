@@ -37,10 +37,16 @@ def reference(path: Path = REFERENCE) -> c.Array:
 
 
 def nodal(
-    n: int = 4, rate: int = 4, *, contact: float = c.CONTACT, eps: float = c.EMISSIVITY
+    n: int = 4,
+    rate: int = 4,
+    *,
+    contact: float = c.CONTACT,
+    eps: float = c.EMISSIVITY,
+    power_W: c.Array | None = None,
 ) -> c.History:
     """Square cell-centred network with a half-cell in series at the mount."""
     c.validate(n, rate, contact, eps)
+    power = c.heater_profile(power_W)
     nx, ny = 6 * n, 4 * n
     h = c.LENGTH / nx
     if not np.isclose(h * ny, c.WIDTH):
@@ -74,8 +80,11 @@ def nodal(
         return [i + nx * j for j in range(d, e) for i in range(a, b)]
 
     hot = cells(c.HEATER)
-    q = c.POWER / len(hot)
-    loads = LoadTable([0, c.OFF, c.OFF, c.END], {names[k]: [q, q, 0, 0] for k in hot})
+    # Repeat transition times to avoid ramping across a switch.
+    starts = np.r_[0, np.flatnonzero(np.diff(power)) + 1]
+    times = np.repeat(np.r_[starts, c.END], 2)[1:-1]
+    q = np.repeat(power[starts], 2) / len(hot)
+    loads = LoadTable(times, {names[k]: q for k in hot})
     t, T = solve_transient(model, c.END, dt=1 / rate, loads=loads)
     plate = T[:, : len(names)]
     sensors = np.column_stack(
@@ -85,9 +94,16 @@ def nodal(
     stored = cap * (plate[1:] - c.BATH).sum(axis=1)
     mount = edge * np.cumsum((plate[1:, ::nx] - c.BATH).sum(axis=1)) / rate
     rad = eps * h * h * SIGMA * np.cumsum((plate[1:] ** 4 - c.BATH**4).sum(axis=1)) / rate
-    supplied = c.POWER * np.minimum(t[1:], c.OFF)
-    balance = np.max(np.abs(supplied - stored - mount - rad)) / (c.POWER * c.OFF)
-    return c.History(sensors, float(stored[-1]), float(mount[-1]), float(rad[-1]), float(balance))
+    supplied = np.interp(t[1:], np.arange(c.END + 1), np.r_[0.0, np.cumsum(power)])
+    balance = np.max(np.abs(supplied - stored - mount - rad)) / supplied[-1]
+    return c.History(
+        sensors,
+        float(stored[-1]),
+        float(mount[-1]),
+        float(rad[-1]),
+        float(balance),
+        float(supplied[-1]),
+    )
 
 
 def compare(actual: c.Array, expected: c.Array) -> dict:

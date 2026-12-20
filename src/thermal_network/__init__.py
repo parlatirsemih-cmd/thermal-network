@@ -10,6 +10,7 @@ from thermal_network.environment import (
     orbital_loads,
 )
 from thermal_network.loads import LoadTable
+from thermal_network.measurements import Observation, ThermalRun, read_thermal_csv
 from thermal_network.model import (
     Conductor,
     Model,
@@ -40,9 +41,11 @@ __all__ = [
     "LoadTable",
     "Model",
     "Node",
+    "Observation",
     "RadiativeLink",
     "Rectangle",
     "Surface",
+    "ThermalRun",
     "UniformInput",
     "add_enclosure",
     "albedo_view_factor",
@@ -62,6 +65,7 @@ __all__ = [
     "parallel_rectangles",
     "perpendicular_rectangles",
     "radiosity_R",
+    "read_thermal_csv",
     "solve_steady",
     "solve_transient",
     "sso_beta_deg",

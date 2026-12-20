@@ -24,9 +24,11 @@ def emission(v, w):
     return ((c.BATH + w.rise) ** 4 - c.BATH**4) * v
 
 
-def fem(n=16, rate=4, *, contact=c.CONTACT, eps=c.EMISSIVITY):
+def fem(n=16, rate=4, *, contact=c.CONTACT, eps=c.EMISSIVITY, power_W=None):
     """Consistent-mass triangular P1 FEM, trapezoidal rule, nonlinear radiation."""
     c.validate(n, rate, contact, eps)
+    power = c.heater_profile(power_W)
+    energy = float(power.sum())
     mesh = MeshTri.init_tensor(
         np.linspace(0, c.LENGTH, 6 * n + 1), np.linspace(0, c.WIDTH, 4 * n + 1)
     )
@@ -49,7 +51,7 @@ def fem(n=16, rate=4, *, contact=c.CONTACT, eps=c.EMISSIVITY):
         return weights / area
 
     sensors = np.vstack([average(box) for box in c.PATCHES.values()])
-    heater = c.POWER * average(c.HEATER)
+    heater = average(c.HEATER)
     # The pulse edges lie exactly on time boundaries. On each step use
     # the constant source inside the interval, including the last hot step.
     dt = 1.0 / rate
@@ -58,11 +60,11 @@ def fem(n=16, rate=4, *, contact=c.CONTACT, eps=c.EMISSIVITY):
     u = np.zeros(basis.N)
     radiated = np.zeros_like(u)
     out = np.full((c.END + 1, len(sensors)), c.BATH)
-    mount = rad = worst = 0.0
+    mount = rad = worst = supplied = 0.0
     for step in range(1, c.END * rate + 1):
         rhs = previous @ u - 0.5 * radiated
-        if step <= c.OFF * rate:
-            rhs += heater
+        watts = power[(step - 1) // rate]
+        rhs += watts * heater
         guess = radiated
         for _ in range(20):
             new = solve(rhs - 0.5 * guess)
@@ -77,11 +79,11 @@ def fem(n=16, rate=4, *, contact=c.CONTACT, eps=c.EMISSIVITY):
         rad += dt * 0.5 * float((radiated + flux).sum())
         u, radiated = new, flux
         stored = float((M @ u).sum())
-        supplied = c.POWER * min(step * dt, c.OFF)
+        supplied += watts * dt
         worst = max(worst, abs(supplied - stored - mount - rad))
         if step % rate == 0:
             out[step // rate] += sensors @ u
-    return c.History(out, stored, mount, rad, worst / (c.POWER * c.OFF))
+    return c.History(out, stored, mount, rad, worst / energy, energy)
 
 
 if __name__ == "__main__":

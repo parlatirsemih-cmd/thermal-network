@@ -36,6 +36,7 @@ class History:
     mount_J: float
     radiation_J: float
     balance: float
+    supplied_J: float = POWER * OFF
 
     def __post_init__(self) -> None:
         t = self.temperature
@@ -46,7 +47,9 @@ class History:
         totals = np.array([self.stored_J, self.mount_J, self.radiation_J, self.balance])
         if not np.isfinite(totals).all() or not 0 <= self.balance <= TOL_BALANCE:
             raise RuntimeError(f"plate energy balance failed ({self.balance:g})")
-        if abs(totals[:3].sum() - POWER * OFF) > TOL_BALANCE * POWER * OFF:
+        if not np.isfinite(self.supplied_J) or self.supplied_J <= 0:
+            raise ValueError("invalid input energy")
+        if abs(totals[:3].sum() - self.supplied_J) > TOL_BALANCE * self.supplied_J:
             raise RuntimeError("final energy does not match the pulse")
 
 
@@ -56,3 +59,19 @@ def validate(n: int, rate: int, contact: float, eps: float) -> None:
         raise ValueError("n and rate must be positive integers")
     if not np.isfinite(contact) or contact < 0 or not 0 <= eps <= 1:
         raise ValueError("require finite contact >= 0 W/K and 0 <= eps <= 1")
+
+
+def heater_profile(power_W: Array | None = None) -> Array:
+    """One finite heater setting for each [t,t+1) second, starting at t=0.
+
+    Require positive total energy for the relative balance check.
+    """
+    if power_W is None:
+        return np.where(np.arange(END) < OFF, POWER, 0.0)
+    p = np.asarray(power_W)
+    if p.shape != (END,) or p.dtype.kind not in "iuf":
+        raise ValueError(f"expected {END} real heater settings in W")
+    p = p.astype(float)
+    if not np.isfinite(p).all() or np.any(p < 0) or not 0 < p.sum() < np.inf:
+        raise ValueError("heater power must be finite, nonnegative and supply positive energy")
+    return p
