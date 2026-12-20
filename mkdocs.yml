@@ -44,3 +44,5 @@ nav:
       - notes/03-transient.md
       - notes/04-orbit-and-attitude.md
       - notes/05-environmental-loads.md
+      - notes/06-enclosure-radiation.md
+      - notes/07-uncertainty-and-correlation.md

@@ -7,6 +7,20 @@ change between minor versions; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
+### Step 11 — worked example and release checks
+
+- Add notes 06 and 07, a runnable enclosure example and a separate
+  scalar reference for its heat balance and signed sensitivities (V-24).
+- Group evidence by scope in the validation matrix. The update script
+  now exits with a non-zero status if any computed case misses its limit.
+- Restore the historical 3U radiation comparison after the model builder
+  began passing a ray seed. Cover both the baseline and approximate paths.
+- Test source versions, chapter navigation and validation coverage.
+  Add an installed-wheel CI job with the optional FEM dependency.
+  S-01 uses synthetic observations. Hardware correlation remains open.
+
 ### Step 10 — bounded thermal correlation
 
 - Add `FitParameter`, `FitResult`, `Residual`, `fit_thermal_run` and
@@ -238,5 +252,6 @@ environment for circular orbits, and a validation suite.
   environments were added must pass it.
 - Units are SI; temperatures are kelvin.
 
-[Unreleased]: https://github.com/parlatirsemih-cmd/thermal-network/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/parlatirsemih-cmd/thermal-network/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/parlatirsemih-cmd/thermal-network/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/parlatirsemih-cmd/thermal-network/releases/tag/v0.1.0

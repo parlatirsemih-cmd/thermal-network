@@ -47,8 +47,8 @@ def legacy_view(f: str) -> float:
     return 0.45 if f in cubesat.LONG else 0.30
 
 
-def legacy_links() -> list[tuple[str, str, float]]:
-    """Historical inputs frozen here for a reproducible baseline."""
+def legacy_links(*, seed: int = 2026) -> list[tuple[str, str, float]]:
+    """Deterministic historical inputs. Accept the model builder’s ray seed for compatibility."""
     eps, s, ls = value("inner_eps"), value("stack_size"), value("stack_length")
     return [
         (
@@ -103,6 +103,11 @@ def face_links() -> list[tuple[str, str, float]]:
     return links
 
 
+def approximate_links(*, seed: int = 2026) -> list[tuple[str, str, float]]:
+    """Use the same builder interface as the seeded closed enclosure."""
+    return legacy_links(seed=seed) + face_links()
+
+
 def radiosity_R(eps: float) -> dict[tuple[str, str], float]:
     """Exact exchange factors of the empty box (all six faces grey, eps), from
     the radiosity network (thermal_network.radiosity, D-024)."""
@@ -153,7 +158,7 @@ def main(quick: bool, approx: bool = False) -> None:
     if approx:
         historical_estimate()
         print("### Historical links plus approximate panel exchange")
-        with patch.object(cubesat, "internal_radiation", lambda: legacy_links() + face_links()):
+        with patch.object(cubesat, "internal_radiation", approximate_links):
             with_links = cubesat.main(quick=quick)["envelope"]
     else:
         scene = cubesat.interior()

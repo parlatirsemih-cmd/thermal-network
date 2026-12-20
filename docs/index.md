@@ -5,7 +5,7 @@ These are the notes behind
 open-source lumped-parameter (nodal) thermal solver for small satellites,
 CubeSats and electronics boxes.
 
-Five chapters, from a single node to a full hot/cold analysis of a CubeSat,
+Seven chapters, from a single node to uncertainty and model calibration,
 with exercises. They assume first-year calculus and physics; their numbers
 are reproduced by the tests or by scripts in the repository's `experiments/`
 folder.
@@ -25,6 +25,10 @@ folder.
 5. [Environmental loads: Sun, albedo and Earth IR](notes/05-environmental-loads.md):
    why the textbook albedo shortcut overestimates the albedo on a typical
    radiator face by 27 % (400 km, β = 60°).
+6. [Radiation inside an enclosure](notes/06-enclosure-radiation.md)
+   follows reflections from a heater to its surrounding shell.
+7. [Uncertainty and model correlation](notes/07-uncertainty-and-correlation.md)
+   ranks uncertain inputs and tests fitted parameters on a second profile.
 
 The code, the validation cases
 ([VALIDATION.md](https://github.com/parlatirsemih-cmd/thermal-network/blob/main/VALIDATION.md))

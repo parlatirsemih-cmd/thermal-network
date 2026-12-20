@@ -27,3 +27,27 @@ jobs:
         run: mypy
       - name: Test
         run: pytest
+
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Build and install wheel with FEM checks
+        run: |
+          python -m pip wheel --no-deps . -w dist
+          wheel=$(find dist -name '*.whl' -print -quit)
+          python -m pip install "${wheel}[dev,fem]"
+          python -m pip check
+      - name: Verify installed version and example
+        run: |
+          python -c "import thermal_network as tn, importlib.metadata as md; assert tn.__version__ == md.version('thermal-network')"
+          python examples/enclosure_uncertainty.py
+      - name: Exercise installed code and optional FEM reference
+        run: |
+          python -c "import skfem"
+          python -m pytest -q tests/test_enclosure_example.py tests/test_reference_plate.py tests/test_s01.py tests/test_s01_fit.py tests/test_correlation.py
+      - name: Check computed tolerances
+        run: python scripts/update_validation.py

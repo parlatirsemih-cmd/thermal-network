@@ -25,6 +25,7 @@ Two kinds of content:
   | `mc_view_factors.py` | D-025 | Convergence of raw Monte Carlo factors with ray count |
   | `enforce_view_factors.py` | D-028 | Direct, escape and reciprocity errors before and after the fit for four scenes over 20 seeds |
   | `orbit_notes.py` | docs/notes 04, 05 | Periods, eclipse durations, equilibrium temperatures, view factors, design pairs quoted in the notes |
+  | `r01c_esatan.py` | D-022 | Six albedo comparisons and leave-one-out errors. Supply the external ThermalAnalysis checkout as the first argument. |
   | `r01b_plot.py` | VALIDATION R-01b | `docs/images/r01b_bannister.png`: exact model vs the readings (needs matplotlib) |
 
   Run from the repository root, e.g. `python experiments/penumbra.py`.

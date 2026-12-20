@@ -16,21 +16,38 @@ Goals:
   a separate finite-element model of a heated plate
   (see [R-02](VALIDATION.md#r-02-heated-plate)).
 
-> Status: **v0.1.0** (December 2026), the first release. Steady-state (Newton)
-> and transient (backward Euler) solvers, time-dependent load tables,
-> circular-orbit geometry with eclipses, direct solar, albedo and Earth IR
-> loads on flat surfaces with nadir, offset and inertial (e.g. sun-pointing)
-> attitudes, hot and cold design environments from NASA/TM-2001-211221, and an
-> example 3U CubeSat model with its hot and cold envelope
-> (`examples/cubesat_3u.py`). Since then, on `main`: view factors between
-> rectangles in closed form and by Monte Carlo ray tracing with optional
-> closure and reciprocity enforcement, exact radiative exchange in grey
-> diffuse enclosures (radiosity), a closed CubeSat interior and a
-> comparison with ESATAN-TMS results. You can also load a network from
-> YAML and specify a sun-synchronous orbit by mean LTAN and season.
-> See `VALIDATION.md` for V-01 through V-23, three published comparisons
-> and R-02. See `CHANGELOG.md` for changes. The independent-input uncertainty study
-> and S-01 synthetic calibration and prediction are available on main.
+> **v0.2.0** · This source tree includes steady and transient solvers,
+> orbital heating, diffuse-grey enclosure radiation, uncertainty propagation
+> and bounded model fitting. The [validation matrix](VALIDATION.md) separates
+> numerical checks, published comparisons and synthetic predictions.
+> Hardware validation remains open. See the [changelog](CHANGELOG.md).
+
+## Start here
+
+From the repository root in an activated Python 3.11–3.14 environment,
+install the package and run the first two examples.
+
+```bash
+python -m pip install -e .
+python examples/three_node_mixed.py
+python examples/enclosure_uncertainty.py
+```
+
+The second example computes a 302.327 K heater temperature and a 0.949 K
+first-order standard uncertainty for the stated input ranges. See
+[V-24](VALIDATION.md) for a separate calculation.
+
+| Task | Entry point | What to check |
+|---|---|---|
+| Run a seasonal orbit example | [SSO panel](examples/sso_panel.py) | LTAN, seasonal angle, step size |
+| Screen a design | [Full 3U sweep](examples/cubesat_3u.py) | Negative margins, cold and hot cases |
+| Rank uncertain inputs | [Paired 3U study](examples/cubesat_uncertainty.py) | Ranges, failed draws, sample stability |
+| Fit a plate and predict a second run | [Synthetic observations](#synthetic-plate-observations) | Residuals, bounds, parameter correlation |
+
+The full 3U demonstration gives battery extrema of −18.1 °C and 44.8 °C
+against illustrative limits of 0 to 40 °C under conservative averaging
+(D-020). Both margins are negative. Inspect the inputs and assumptions
+before using the model as a starting point for another design.
 
 ## Validation at a glance
 
@@ -44,7 +61,7 @@ sunlit ground beyond the terminator. All cases: [`VALIDATION.md`](VALIDATION.md)
 
 ## Learn the theory
 
-Five chapters, from a single node to a full hot/cold analysis of a CubeSat,
+Seven chapters, from a single node to uncertainty and model calibration,
 with exercises: on the website,
 **https://parlatirsemih-cmd.github.io/thermal-network/**, and here in
 `docs/notes/`. They assume first-year calculus and physics; their numbers
@@ -66,6 +83,10 @@ are reproduced by the tests or by scripts in `experiments/`.
 5. [Environmental loads: Sun, albedo and Earth IR](docs/notes/05-environmental-loads.md):
    why the textbook albedo shortcut overestimates the albedo on a typical
    radiator face by 27 % (400 km, β = 60°).
+6. [Radiation inside an enclosure](docs/notes/06-enclosure-radiation.md)
+   follows reflections from a heater to its surrounding shell.
+7. [Uncertainty and model correlation](docs/notes/07-uncertainty-and-correlation.md)
+   ranks uncertain inputs and tests fitted parameters on a second profile.
 
 ## Quick look
 
@@ -178,7 +199,7 @@ histories and solver settings in Python. See D-031 in [DECISIONS.md](DECISIONS.m
 
 ### From Monte Carlo rays to a radiosity network
 
-On `main`, choose `enforce="closed"` for a sealed box. The least-squares
+Choose `enforce="closed"` for a sealed box. The least-squares
 fit makes each pair reciprocal and keeps each row sum at one.
 
 ```python
@@ -369,7 +390,7 @@ Use SI units except where a parameter explicitly specifies degrees.
 src/thermal_network/   package
 tests/                 pytest suite, incl. analytic validation cases
 examples/              runnable example models (3U CubeSat: examples/cubesat_3u.py)
-docs/notes/            theory notes: networks, steady state, transient, orbit, environmental loads
+docs/notes/            theory notes 01–07 with worked examples and exercises
 docs/index.md          home page of the notes site (mkdocs.yml, D-021)
 docs/images/           figures used in README and VALIDATION.md
 scripts/               maintenance scripts (fills VALIDATION.md)

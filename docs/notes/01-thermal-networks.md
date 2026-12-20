@@ -5,7 +5,8 @@ ground up. They assume first-year calculus and physics, nothing more. If you
 have taken a heat transfer course, chapter 1 will be a review with a different
 point of view; chapters 2 and 3 are about *solving* the equations, which most
 courses only touch on; chapters 4 and 5 bring in the orbit and the heat loads
-it sets.
+it sets. Chapters 6 and 7 cover internal radiation and the evidence behind
+a temperature estimate.
 
 Chapters:
 
@@ -14,6 +15,8 @@ Chapters:
 3. [Transient: following temperatures in time](03-transient.md)
 4. [Orbit, eclipse and attitude](04-orbit-and-attitude.md)
 5. [Environmental loads: Sun, albedo and Earth IR](05-environmental-loads.md)
+6. [Radiation inside an enclosure](06-enclosure-radiation.md)
+7. [Uncertainty and model correlation](07-uncertainty-and-correlation.md)
 
 ---
 

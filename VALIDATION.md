@@ -1,14 +1,23 @@
 # Validation
 
-Every physical feature has at least one case here. "Expected" is the
-closed-form value; "Obtained", "Error" and "Status" are computed by
-`python scripts/update_validation.py`. The V cases are defined in
-`tests/models.py`, shared by the tests and the script; reference formulas are
-in `tests/analytic_solutions.py`.
+## What the evidence covers
 
-"Error" is the largest absolute temperature error over the diffusion nodes,
-and in brackets a relative error, because dividing by the absolute
-temperature would make every error look small:
+| Evidence | Question | Reproduction |
+|---|---|---|
+| V series | Does each tested equation or numerical limit match its reference? | `python scripts/update_validation.py` |
+| Reference R-01a and R-01b | Do selected loads agree with published calculations? | Same command, using transcribed values |
+| Reference R-01c | How well do six ESATAN-TMS cases agree after fitting a common albedo coefficient? | Separate external data and script, see D-022 |
+| Reference R-02 | Does the plate agree with a separate FEM calculation? | Same update command using frozen histories. Rebuild with the fem extra |
+| Synthetic S-01 | Can the two fitted parameters predict a new pulse sequence? | Separate fit, prediction and audit commands in the [README](README.md#fit-a-thermal-model-and-predict-a-second-run) |
+
+The update script rewrites the computed rows and exits with an error on
+a missed tolerance. R-01c and S-01 require separate runs. Each threshold
+belongs to that test case. Hardware and mission requirements need their
+own evidence. No hardware validation is claimed.
+
+For the temperature cases below, the reported error is the largest absolute
+temperature difference over the diffusion nodes. Relative errors use a
+temperature change as their denominator.
 
 - steady cases and the end state of V-07: relative to the node's expected
   rise above the boundary temperature, $|T - T_\text{exp}| / (T_\text{exp} - T_b)$;
@@ -54,6 +63,7 @@ error of a cosine sampled every 30 s, $(\omega \Delta t)^2/12 \approx 1\times10^
 | V-21 | Circular SSO at 400, 500 and 800 km, six LTANs and six solar longitudes | Inclination and signed β from mean LTAN | J2 advance per revolution and inertial Sun dot orbit normal | 1e-10 deg | 108 cases, -84.272 to 82.970 deg | 4.263e-14 deg | pass |
 | V-22 | Two differently coated faces at ±y on one node, 400 km, β = ±30° | Mean absorbed solar + IR power and emission to space | Illuminated fraction, half-disk Earth view and sum of εA | 1e-12 relative | absorbed 10.429783 / 4.308714 W, emitted 19.290614 W | 2.220e-15 (relative) | pass |
 | V-23 | One node at 280 K + Q/G, independent uniform Q and G | Linear propagation and seeded sampling of the steady solver | Analytic derivatives and exact standard deviation (D-032) | 0.02 relative | linear 0.2581989 K, sampled 0.2572551 K | 3.710e-03 (relative) | pass |
+| V-24 | Heater inside a 280 K spherical shell | Enclosure radiation, support conduction and three input effects | Scalar heat balance and implicit derivatives (D-036) | 1e-6 relative | heater 302.32694 K, standard uncertainty 0.94872 K | 2.384e-07 (relative) | pass |
 
 V-17 convergence (`python experiments/mc_view_factors.py`): for the 3U box
 with N = 10³ … 10⁶ rays per face and ten seeds each, the RMS error over the 30
@@ -123,6 +133,13 @@ against the latter and the sample standard deviation (16,384 solves,
 PCG64 seed 817) against the former. Report the worse relative error.
 The 2% regression threshold applies to this seeded calculation only.
 A separate unit test checks linear propagation to 1e-6 relative.
+
+V-24 compares the heater rise, three signed one-standard-deviation effects
+and combined standard uncertainty against a separate scalar root solve
+and the analytic derivatives in [note 07](docs/notes/07-uncertainty-and-correlation.md).
+The reported error is the largest relative difference. Central differences
+use 1% of each half-width. A unit test repeats at 0.5%. The Monte Carlo
+sample in the worked example is illustrative and outside this criterion.
 
 The optional YAML example reproduces the V-03 solution and the transient
 history of the equivalent network built in Python.

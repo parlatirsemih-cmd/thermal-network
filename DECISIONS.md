@@ -1928,3 +1928,50 @@ Recreate the figure with the plot extra after prediction.
 ```bash
 python experiments/s01_plot.py experiments/s01/raw/fit01 --out docs/images/s01_fit.png
 ```
+
+## D-036 Enclosure example and release checks
+
+2026-12-20 · v0.2.0
+
+**Purpose.** Link notes 06 and 07 with a small problem whose equilibrium
+and local sensitivities can be checked independently. The 3U example
+has many coupled inputs. In a concentric enclosure it is possible to
+trace each term in the heat balance by hand.
+
+**Example.** Use two isothermal diffuse-grey spheres of area 0.02 and
+0.08 m² with emissivities 0.80 and 0.60. Hold the outer shell at 280 K.
+An idealised support conducts 0.10 W/K without blocking radiation. Apply
+4 W at the heater. Its nominal 50 J/K capacitance has no effect on the
+steady balance. Independent uniform half-widths are 0.20 W in power,
+0.010 W/K in conductance and 0.04 in heater emissivity. All inputs are
+teaching assumptions. Run `python examples/enclosure_uncertainty.py`.
+
+**V-24.** Compare two calculations with the same Stefan–Boltzmann constant.
+
+- Build the nodal model with `add_enclosure` and solve for equilibrium.
+  Use central differences at 1% of each input half-width to estimate the
+  signed effects and combined standard uncertainty.
+- In `tests/enclosure_reference.py`, use the two-surface resistance formula
+  and a bracketed scalar root between the shell temperature and the
+  conduction-only limit. Differentiate this heat balance implicitly as
+  in note 07. Calculate all three effects including their signs.
+
+Apply a relative tolerance of 1e-6 to the temperature rise, signed
+effects and combined standard uncertainty. This regression threshold
+allows central-difference truncation error at the stated spacing.
+Repeat at half the spacing in tests. Check exchange area and nominal
+temperature separately. The seeded Monte Carlo distribution is an
+illustration. V-23 has its own analytic variance and sampling test.
+
+**Release checks.** Keep the four Python versions in the development
+matrix. Add a separate installed-wheel job on Python 3.13 for the
+optional finite-element reference, inverse problem and computed matrix.
+A tolerance failure writes the offending row and returns a failing exit
+status. The external ESATAN-TMS comparison and the full synthetic fit
+remain separate studies. Neither requires bundling third-party data
+with the wheel.
+
+The historical 3U comparison uses deterministic view factors. Its two
+replacement functions accept the same ray-seed keyword as the current
+builder. A regression test constructs the actual networks through both
+historical branches and checks that the current model is restored.

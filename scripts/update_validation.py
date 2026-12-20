@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-23, R-01a, R-01b and R-02.
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-24, R-01a, R-01b and R-02.
 "Error" is the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -20,6 +20,7 @@ V-20 reports the largest absolute stack-to-facing-wall view error.
 V-21 reports the worst absolute beta error in degrees and V-22 the worst
 relative error in absorbed or emitted panel power. V-23 compares first-order
 and sampled standard uncertainties to their separate analytic references.
+V-24 checks a mixed conduction and enclosure example against implicit derivatives.
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
@@ -46,6 +47,9 @@ sys.path.insert(0, str(ROOT / "experiments"))
 
 from cap_integral import cap_integral, cap_integrals, tilted_normal  # noqa: E402
 from cubesat_interior import interior  # noqa: E402
+from enclosure_reference import reference as shell_reference  # noqa: E402
+from enclosure_uncertainty import INPUTS as shell_inputs  # noqa: E402
+from enclosure_uncertainty import response as shell_response  # noqa: E402
 from models import (  # noqa: E402
     R01A_TABLE,
     R01B_DASHED_IR,
@@ -147,6 +151,7 @@ from thermal_network import (  # noqa: E402
     box_view_factors,
     earth_view_factor,
     grey_body_R,
+    linearized_uncertainty,
     net_heat,
     orbital_loads,
     parallel_rectangles,
@@ -472,6 +477,18 @@ def v23() -> Result:
     return (f"linear {linear:.7f} K, sampled {sampled:.7f} K", error, f"{error:.3e} (relative)")
 
 
+def v24() -> Result:
+    estimate = linearized_uncertainty(shell_response, shell_inputs, fraction=0.01)["T_K"]
+    t, _, effects, u = shell_reference()
+    errors = [abs(estimate.effect[k] / value - 1) for k, value in effects.items()]
+    error = max(*errors, abs(estimate.u / u - 1), abs((estimate.nominal - t) / (t - 280.0)))
+    return (
+        f"heater {estimate.nominal:.5f} K, standard uncertainty {estimate.u:.5f} K",
+        error,
+        f"{error:.3e} (relative)",
+    )
+
+
 def r01a() -> Result:
     worst, worst_beta, closed_worst = 0.0, 0.0, 0.0
     for beta, (closed, tss) in R01A_TABLE.items():
@@ -584,6 +601,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-21": v21,
     "V-22": v22,
     "V-23": v23,
+    "V-24": v24,
     "R-01a": r01a,
     "R-01b": r01b,
     "R-02": r02,
@@ -592,6 +610,7 @@ CASES: dict[str, Callable[[], Result]] = {
 
 def main() -> None:
     lines = VALIDATION.read_text(encoding="utf-8").splitlines(keepends=True)
+    failed = []
     for case_id, run in CASES.items():
         prefix = f"| {case_id} |"
         rows = [i for i, line in enumerate(lines) if line.startswith(prefix)]
@@ -615,11 +634,15 @@ def main() -> None:
         if "|" in obtained + error_text:
             raise SystemExit(f"{case_id}: '|' in the result text would split the table cell")
         status = "pass" if error <= tolerance else "FAIL"
+        if status != "pass":
+            failed.append(case_id)
         cells[6:9] = [f" {obtained} ", f" {error_text} ", f" {status} "]
         lines[i] = "|".join(cells) + "\n"
         print(f"{case_id}: {obtained}, error {error_text} -> {status}")
 
     VALIDATION.write_text("".join(lines), encoding="utf-8")
+    if failed:
+        raise SystemExit("validation limits exceeded: " + ", ".join(failed))
 
 
 if __name__ == "__main__":
