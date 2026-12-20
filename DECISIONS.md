@@ -1852,3 +1852,79 @@ recovery. Select parameters, bounds, weights and stopping rules without
 the withheld temperatures or the audit results. Freeze the fit before
 predicting the withheld profile. Do not equate agreement with sampled
 FEM temperatures to experimental validation.
+
+## D-035 Bounded thermal correlation
+
+2026-12-20 · S-01, following D-033 and D-034
+
+**Question.** Can a nodal model recover two deliberately perturbed inputs
+from noisy synthetic FEM histories and predict a different heating schedule?
+Keep the R-02 geometry, boundary conditions, initial temperature, sensor
+areas and other properties fixed. Estimate the total contact conductance
+G in W/K and dimensionless emissivity ε. The synthetic generator is known
+by design. Keep its audit files outside the optimisation.
+
+**Procedure.** Follow the [README](README.md#fit-a-thermal-model-and-predict-a-second-run)
+at seed 901. Select only good rows and match the original times and patch
+names exactly. Subtract each known offset once. For each calibration row
+use r = (corrected temperature − predicted temperature) / 0.05 K.
+Minimise half the sum of squared r using the trust-region reflective
+method in [SciPy least_squares](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.least_squares.html).
+Use two-point differences with relative step 1e-4, parameter scales equal
+to the bound widths, and max_nfev = 60. Count forward calls separately,
+including differences and a repeat of the final prediction. Fail on
+invalid model output or unsuccessful termination.
+
+| Parameter | Lower | Start | Upper |
+|---|---:|---:|---:|
+| G (W/K) | 0.05 | 0.20 | 0.60 |
+| ε | 0.10 | 0.70 | 1.00 |
+
+These are study choices. Set bounds for the actual interface and surface
+when applying this API elsewhere. Use the same 384 cells and 0.25 s
+time step for both profiles. Calibrate at 6 W for the first 60 s,
+then coast to 180 s. Save the estimates and input file hashes. For the
+second run compute both predictions before reading the observations.
+Apply 8 W on [15, 45) s, 4 W on [90, 135) s and zero elsewhere.
+Check that the fit refers to the same calibration and settings. Open
+the audit inputs after scoring. Never retune on this second run.
+
+**Checks selected before scoring.** Require the pooled RMS for each
+profile to decrease and fall below 0.10 K. Require each parameter within
+10% of its synthetic input. Separately test the inverse implementation
+on noiseless predictions of the same 24-cell model with a relative
+limit of 1e-5. These are engineering checks for S-01 only.
+
+**Local diagnostics.** Multiply each column of the normalised residual
+Jacobian by the corresponding parameter range. Count singular values
+above 1e-8 times the largest. Flag rank loss, condition above 30, weakest
+singular value below 1 or absolute pairwise parameter correlation at
+least 0.95 when available. Withhold local standard deviations and
+correlations at rank loss or an active bound (including distances
+within 1e-6 of the span). Otherwise form the covariance factor
+diag(spans) V diag(1/s) from the scaled SVD. Its row norms give linearised
+standard deviations for independent noise of known variance. Normalised
+row dot products give parameter correlations.
+
+At the solution both directions are resolved locally (singular values
+931.76 and 130.66, condition 7.13), with no active bounds. Correlation
+−0.796 shows partial compensation. Starting again at 0.45 W/K and 0.40
+on calibration alone gave the same estimates to eight decimal places.
+These checks do not prove global uniqueness. To reproduce the second
+start, copy the calibration CSV and settings into another folder, edit
+only the two starting_model entries and run fit with a fresh output path.
+
+**Limits.** The noise-only scales (0.000994 W/K and 0.00676) omit model
+discrepancy. Heater residuals have a negative mean near −0.032 K and
+one-second correlations of 0.50 and 0.58. Pair only successive readings
+exactly one second apart within each region. After scoring, refine just
+the calibration grid to 864 cells without further fitting to diagnose
+spatial error. See [S-01](VALIDATION.md#s-01-fit-and-prediction) for
+results. A new prediction test is needed if these findings influence
+future tuning. No flight or TVAC measurements were used.
+
+Recreate the figure with the plot extra after prediction.
+
+```bash
+python experiments/s01_plot.py experiments/s01/raw/fit01 --out docs/images/s01_fit.png
+```

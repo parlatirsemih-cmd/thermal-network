@@ -1,6 +1,13 @@
 """thermal-network: code-first lumped-parameter thermal solver."""
 
 from thermal_network.attitude import Attitude
+from thermal_network.correlation import (
+    FitParameter,
+    FitResult,
+    Residual,
+    evaluate_thermal_run,
+    fit_thermal_run,
+)
 from thermal_network.design_environments import averaging_time, design_environments
 from thermal_network.environment import (
     Environment,
@@ -38,12 +45,15 @@ __all__ = [
     "CircularOrbit",
     "Conductor",
     "Environment",
+    "FitParameter",
+    "FitResult",
     "LoadTable",
     "Model",
     "Node",
     "Observation",
     "RadiativeLink",
     "Rectangle",
+    "Residual",
     "Surface",
     "ThermalRun",
     "UniformInput",
@@ -54,6 +64,8 @@ __all__ = [
     "box_view_factors",
     "design_environments",
     "earth_view_factor",
+    "evaluate_thermal_run",
+    "fit_thermal_run",
     "grey_body_R",
     "jacobian",
     "linearized_uncertainty",

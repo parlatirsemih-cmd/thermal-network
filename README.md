@@ -30,7 +30,7 @@ Goals:
 > YAML and specify a sun-synchronous orbit by mean LTAN and season.
 > See `VALIDATION.md` for V-01 through V-23, three published comparisons
 > and R-02. See `CHANGELOG.md` for changes. The independent-input uncertainty study
-> and S-01 synthetic data are available on main. Parameter fitting is planned.
+> and S-01 synthetic calibration and prediction are available on main.
 
 ## Validation at a glance
 
@@ -257,6 +257,37 @@ The returned run retains every raw record in `.observations`. Use
 once. Heater energy in joules is available as `.energy_J`.
 See [D-034](DECISIONS.md#d-034-synthetic-plate-observations) for units,
 flag semantics, sensor bounds and assumptions.
+
+### Fit a thermal model and predict a second run
+
+Use the generated demo above. Choose a new output directory for each fit.
+The 384-cell calibration needs multiple forward solves and can take minutes.
+
+```bash
+python experiments/s01_fit.py fit experiments/s01/raw/demo experiments/s01/raw/fit01
+python experiments/s01_fit.py predict experiments/s01/raw/demo experiments/s01/raw/fit01
+python experiments/s01_fit.py audit experiments/s01/raw/demo experiments/s01/raw/fit01
+python experiments/s01_residuals.py experiments/s01/raw/demo experiments/s01/raw/fit01 --refine
+```
+
+1. Fit total mount conductance G (W/K) and emissivity ε using only
+   `calibration.csv` and `settings.json`. Inspect `fit.json` for bounds,
+   local sensitivities, correlations and warnings.
+2. Keep those parameters fixed for the two-pulse input. Inspect
+   `prediction.json` and the two residual CSV files. Positive residuals
+   mean that the model predicted a temperature below the corrected reading.
+3. Compare against the synthetic inputs in `recovery.json`. The optional
+   last command checks serial correlation and refines the calibration mesh
+   with the same parameters.
+
+For other models, pass a calibration `ThermalRun`, a deterministic model
+callback and named `FitParameter` bounds to `fit_thermal_run`. The callback
+takes a parameter dictionary and returns kelvin keyed by
+`(time_s, sensor)`. Supply the known `offsets_K` and a common positive
+`noise_std_K`. Use `evaluate_thermal_run` with fixed predictions to score
+another profile. See [D-035](DECISIONS.md#d-035-bounded-thermal-correlation)
+for assumptions and [S-01 results](VALIDATION.md#s-01-fit-and-prediction)
+for the remaining heater residuals. Hardware accuracy remains untested.
 
 ### Uncertainty and sensitivity
 

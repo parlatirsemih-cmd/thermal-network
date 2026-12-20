@@ -270,7 +270,7 @@ The data are noiseless synthetic temperatures. S-01 remains separate.
 
 | ID | Case | Status |
 |---|---|---|
-| S-01 | Synthetic R-02 calibration records and two-pulse prediction records | Data and baseline checks complete. Fitting and held-out prediction pending. |
+| S-01 | Synthetic R-02 calibration records and two-pulse prediction records | Baseline, fit, recovery and held-out prediction checked at seed 901. Synthetic only. |
 
 The noiseless calibration source is the original R-02 CSV. The
 [reserved excitation](experiments/reference/s01_holdout_fem.csv) uses the
@@ -296,3 +296,37 @@ Signed differences add per observation. Their RMS values generally do
 not add. The 0.030795 K component uses the good subset, while R-02 uses
 all 724 pairs. See [D-034](DECISIONS.md#d-034-synthetic-plate-observations)
 for the data contract. No experimental correlation has been performed.
+
+### S-01 fit and prediction
+
+At seed 901 fit a 384-cell nodal plate to one 360 J pulse. Use the same
+parameters for the separate 420 J two-pulse prediction. Statistics pool
+720 usable observations per run across four regions. Residuals are
+corrected observations minus predictions in kelvin.
+
+| Profile | Initial RMS (K) | Final RMS (K) | Final mean (K) | Largest absolute error (K) |
+|---|---:|---:|---:|---:|
+| Calibration | 0.219723 | 0.059642 | −0.002986 | 0.197310 |
+| Held-out prediction | 0.183312 | 0.058401 | −0.005381 | 0.207707 |
+
+Both pooled RMS values improved and fell below the study target of 0.10 K.
+At 36 s the model overpredicts the held-out heater reading by 0.208 K.
+An RMS threshold does not constrain each individual reading.
+
+| Parameter | Start | FEM input | Fit | Relative error |
+|---|---:|---:|---:|---:|
+| Total contact conductance (W/K) | 0.20 | 0.25 | 0.248579 | −0.57% |
+| Emissivity | 0.70 | 0.80 | 0.815637 | +1.95% |
+
+Both pass the 10% relative recovery check. A separate noiseless inverse
+test with the same 24-cell model in both directions recovered both inputs
+within 1e-5 relative error. That test checks the inverse implementation.
+
+![Heater temperatures and residuals for both synthetic profiles](docs/images/s01_fit.png)
+
+The heater errors cluster in time. Refining only the calibration mesh to
+864 cells at fixed G and ε lowers heater RMS from 0.07675 K to 0.05666 K
+and its one-second correlation from 0.50 to 0.20. Spatial resolution
+contributes to the discrepancy. These results concern one synthetic
+plate, one seed and two excitations. See
+[D-035](DECISIONS.md#d-035-bounded-thermal-correlation) for the procedure.

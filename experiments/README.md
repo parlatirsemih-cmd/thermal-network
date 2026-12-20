@@ -8,6 +8,9 @@ Two kinds of content:
 
   | Script | Decision | What it prints |
   |---|---|---|
+  | `s01_fit.py` | D-035 | Fit a single pulse, predict the held-out profile and audit recovery in separate commands |
+  | `s01_residuals.py` | D-035 | Check one-second residual correlations and optionally refine the calibration mesh |
+  | `s01_plot.py` | D-035 | Plot the heater history and residuals from both runs (plot extra) |
   | `s01_data.py` | D-034 | Synthetic calibration and holdout files with seeded noise, known offsets and quality flags |
   | `s01_baseline.py` | D-034 | Decompose the calibration residual before fitting |
   | `r02_plate.py` | D-033 | Compare four area means with the frozen FEM reference. Use `--refine` for the mesh, time and energy study. |

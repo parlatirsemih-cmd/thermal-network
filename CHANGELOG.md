@@ -7,6 +7,15 @@ change between minor versions; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+### Step 10 — bounded thermal correlation
+
+- Add `FitParameter`, `FitResult`, `Residual`, `fit_thermal_run` and
+  `evaluate_thermal_run`. Report active bounds, local identifiability
+  and noise-only parameter scales.
+- Fit S-01 on a single pulse and predict a reserved two-pulse profile.
+  Separate noiseless recovery, synthetic FEM comparison and the
+  fixed-parameter mesh check (D-035).
+
 ### Step 9 — synthetic plate observations
 
 - Add `read_thermal_csv`, `ThermalRun` and `Observation` for labelled,
