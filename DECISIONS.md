@@ -706,6 +706,16 @@ divided by per ground point ($a_0 = 0.30$, 400 km, 30 km source sphere;
 So at high β the orbit-normal faces carry about ±5 % on the albedo load from
 this choice alone; this is a limitation of the model.
 
+**Amendment (2026-12-22): a second reading of the tables.** The tests
+checked only a few of the 126 albedo–OLR pairs directly. Changing the 1800 s
+maximum-OLR pair of the 30–60° band from 282 to 272 W/m² passed all of them,
+although this pair sets the battery's hot maximum in the 3U example. The
+tables are now also stored in `tests/test_design_environments.py`, read
+from the text layer of the PDF instead of the page images, and both
+readings must agree. The text layer is damaged in one of the 126 pairs
+("10S" for 108 W/m², high band, 16 s, minimum OLR). That one was read again
+from an enlarged page image.
+
 ## D-018 Orbital runs use a time step of P/n — accepted
 
 Date: 2026-12-01.

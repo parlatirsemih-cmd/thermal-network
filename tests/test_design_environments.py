@@ -220,3 +220,50 @@ def test_bad_inputs() -> None:
         averaging_time(0.0)
     with pytest.raises(ValueError, match="rule"):
         averaging_time(10.0, rule="other")  # type: ignore[arg-type]
+
+
+# --- second reading of the TM tables ---------------------------------------------
+
+SECOND_READING = {
+    "low": """
+        0.06/273  0.13/225  0.40/150  0.43/182  0.30/298  0.22/331
+        0.06/273  0.13/226  0.38/154  0.42/181  0.29/295  0.22/326
+        0.07/265  0.14/227  0.33/173  0.37/219  0.28/291  0.22/318
+        0.08/261  0.14/228  0.30/188  0.33/219  0.26/284  0.17/297
+        0.11/258  0.14/228  0.25/206  0.28/237  0.24/275  0.20/285
+        0.14/245  0.16/232  0.19/224  0.23/248  0.21/264  0.19/269
+        0.16/240  0.16/235  0.18/230  0.22/251  0.20/260  0.19/262
+    """,
+    "medium": """
+        0.06/273  0.15/213  0.40/151  0.48/180  0.31/267  0.21/332
+        0.06/273  0.15/213  0.38/155  0.47/180  0.30/265  0.22/331
+        0.08/262  0.17/217  0.34/163  0.36/192  0.28/258  0.22/297
+        0.12/246  0.18/217  0.27/176  0.34/205  0.28/261  0.21/282
+        0.16/239  0.19/218  0.30/200  0.31/204  0.26/257  0.22/274
+        0.18/238  0.19/221  0.31/207  0.31/212  0.24/248  0.21/249
+        0.19/233  0.20/223  0.25/210  0.28/224  0.24/247  0.21/245
+    """,
+    "high": """
+        0.06/273  0.16/212  0.40/108  0.50/180  0.32/263  0.22/332
+        0.06/273  0.16/212  0.38/111  0.49/184  0.31/262  0.22/331
+        0.09/264  0.17/218  0.33/148  0.35/202  0.28/259  0.20/294
+        0.13/246  0.18/218  0.31/175  0.33/204  0.27/260  0.20/284
+        0.16/231  0.19/218  0.26/193  0.28/214  0.26/244  0.22/250
+        0.18/231  0.20/224  0.27/202  0.27/218  0.24/233  0.22/221
+        0.18/231  0.20/224  0.24/205  0.24/224  0.23/232  0.20/217
+    """,
+}
+"""Tables 4.2.3-1 to -3 again, read from the text layer of the PDF instead of
+the page images: one row per averaging time, one albedo/OLR pair per case.
+Exception: the text layer has "10S" for the 108 W/m^2 of the high band (16 s,
+minimum OLR), which was read again from an enlarged page image."""
+
+
+@pytest.mark.parametrize("band", TABLES)
+def test_two_readings_of_the_tm_tables_agree(band: str) -> None:
+    """A wrong digit in one pair shifts a design case without any other sign."""
+    lines = SECOND_READING[band].split("\n")[1:-1]
+    assert len(lines) == len(AVERAGING_TIMES)
+    for k, line in enumerate(lines):
+        pairs = [tuple(float(x) for x in cell.split("/")) for cell in line.split()]
+        assert pairs == [TABLES[band][case][k] for case in CASES], (band, AVERAGING_TIMES[k])

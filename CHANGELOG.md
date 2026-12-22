@@ -29,6 +29,15 @@ change between minor versions; such changes are listed under **Changed**.
   separate energy totals (D-039, V-28, V-28b).
   `examples/cubesat_heater.py` studies a 3U battery heater.
 
+### Fixed
+
+- The README names all nodes of the 3U example that are outside their
+  illustrative limits, not only the battery, and limits the heater result to
+  the battery in one cold case. Note 05 describes the current interior
+  radiation model.
+- A test compares two separate readings of the NASA design tables. A wrong
+  digit in most pairs went unnoticed before (D-017 amendment).
+
 ## [0.2.0] - 2026-12-20
 
 ### Worked example and release checks

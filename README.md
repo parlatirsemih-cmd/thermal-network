@@ -46,7 +46,9 @@ first-order standard uncertainty for the stated input ranges. See
 
 The full 3U demonstration gives battery extrema of −18.1 °C and 44.8 °C
 against illustrative limits of 0 to 40 °C under conservative averaging
-(D-020). Both margins are negative. Inspect the inputs and assumptions
+(D-020). Both margins are negative. In the cold cases the electronics stack
+(−30.8 °C, limit −20 °C) and the four long faces (−42 to −47 °C, limit
+−40 °C) are also outside their limits. Inspect the inputs and assumptions
 before using the model as a starting point for another design.
 
 ## Validation at a glance
@@ -261,10 +263,11 @@ print(run.heater_j["h1"] / 3600)  # Wh
 
 Set `fault="on"` or `fault="off"` for a stuck heater. The switching pattern
 often never repeats from orbit to orbit, so average the energy over many
-orbits. `python examples/cubesat_heater.py` does this for a 3U battery. The
-heater fixes the cold case for 1.29 Wh per orbit, leaves the hot case as it
-is, and stuck on would take the battery to 78 °C there. All inputs are
-illustrative ([D-039](DECISIONS.md#d-039-thermostatic-heaters)).
+orbits. `python examples/cubesat_heater.py` does this for a 3U battery in one
+cold and one hot case. In the cold one the heater keeps the battery inside its
+limits for 1.29 Wh per orbit, while the stack stays below its own. It does
+nothing for the hot one, and stuck on would take the battery to 78 °C there.
+All inputs are illustrative ([D-039](DECISIONS.md#d-039-thermostatic-heaters)).
 
 ### Model input from YAML
 

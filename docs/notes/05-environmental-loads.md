@@ -354,7 +354,8 @@ precomputed loads and cached links took about 0.1 s in this run.
 | SZA correction at the sub-satellite point | faces near nadir | orbit-normal faces at high β: about ±5 % on the albedo load (D-017) |
 | Constant extreme environment | screening at a fixed design pair | realistic transients: use pulses as in TM §5.3 |
 | No self-shadowing, no reflections between the spacecraft's own surfaces | convex bodies like a plain CubeSat | deployed panels, antennas, cavities: need ray tracing |
-| Two-surface exchange factors for internal radiation | two surfaces that mostly see each other | enclosures of many surfaces: 10–12 % too much exchange in the empty 3U box; use a radiosity network (D-020) |
+| Diffuse, grey inner surfaces in the radiosity solution | painted or black anodized interiors | bare or polished metal: reflections are mirror-like and ε changes with wavelength |
+| Isothermal stack without cables, brackets or gaps between boards | screening of the panels and of the stack mean | temperatures of single boards |
 
 ## 5.9 Exercises
 
