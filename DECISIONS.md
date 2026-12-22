@@ -2347,3 +2347,100 @@ changes by 0.02 W or less. Same settings as above:
 - With 1.5 W single orbits range from 0.89 to 1.03 Wh. With 3.0 W the
   pattern now repeats every orbit: whether it does depends on the case.
 - Stuck on in the hot case, the battery reaches 74 °C.
+
+## D-040 Case list: attitude and power mode
+
+Date: 2026-12-23.
+
+**Question.** Which combinations of environment, β, attitude and power have to
+be run before a margin of the 3U example means anything? The sweep of D-020
+varies environment and β only. An outside review showed that attitude and
+power move the battery by more than any input studied so far.
+
+**Decision.** `examples/cubesat_cases.py` runs three power modes in four
+attitudes. The network, the averaging rule, the β refinement and the
+time-step check are those of D-020.
+
+| Mode | Environments | Stack (W) | Battery (W) | Kept |
+|---|---|---:|---:|---|
+| hot operating | three hot | 4.12 | 0.13 | hottest value |
+| cold operating | three cold | 2.12 | 0.13 | coldest value |
+| survival | three cold | 0.58 | 0.01 | coldest value |
+
+The powers are the heat loads of a 3U CubeSat in I. Foster, *Small Satellite
+Thermal Modeling Guide*, Air Force Research Laboratory, July 2022 (DTIC
+AD1170386), Table 4.5. The report lists the batteries inside its electrical
+power system, so the battery node gets that row and the stack all others.
+
+The attitudes are nadir pointing and three Sun-pointing ones: a long face, a
+long edge or an end face to the Sun. The roll angle about the Sun line is
+fixed, with +x (long face, long edge) or +y (end face) as close to the orbit
+normal as possible.
+
+**Enough power.** Each orbit is run with the cells delivering the load of the
+mode (D-020). If they cannot,
+
+```math
+P > \eta\,\overline{Q}_{\mathrm{cells}},
+```
+
+the orbit cannot repeat: the battery drains, and the temperatures depend on
+how long that lasts and on what is switched off. Such orbits are counted and
+left out of the envelope. That is a missing result, not a pass.
+
+**Alternatives.**
+
+- *Keep the temperatures of orbits without enough power.* They would describe
+  a state that cannot last and creates energy, the fault corrected in D-020.
+- *Follow the battery charge in time.* The right way to assess a short
+  excursion. It needs a battery model and a duration, neither of which the
+  example has.
+- *Tumbling after a loss of control.* Averages the loads over many directions.
+  Spin is deferred (D-019). Fixed attitudes bound a slow tumble only roughly.
+- *Both signs of β.* The network is symmetric, so −β swaps opposite faces and
+  leaves stack and battery unchanged (tested). Only β ≥ 0 is run.
+
+**Results.** `python examples/cubesat_cases.py`, 1434 orbits, estimated
+time-step error 0.29 K. Most extreme battery temperature per attitude (°C):
+
+| Attitude | hot operating | cold operating | survival |
+|---|---:|---:|---:|
+| nadir | 41.2 | −15.5 | −21.0 |
+| long face to the Sun | 29.7 | −3.1 | −8.4 |
+| long edge to the Sun | 49.1 | 11.6 | 6.6 |
+| end face to the Sun | no usable orbit | no usable orbit | −53.2 |
+
+Envelope over all usable orbits, with margins to the illustrative limits:
+
+| Node | Hottest (°C) | Margin (K) | Set by | Coldest operating (°C) | Margin (K) | Coldest survival (°C) |
+|---|---:|---:|---|---:|---:|---:|
+| end faces | 46.1 | +38.9 | long edge | −33.2 | +6.8 | −61.0 |
+| long faces | 62.3 | +22.7 | long edge | −42.7 | −2.7 | −66.4 |
+| stack | 49.9 | +0.1 | long edge | −26.1 | −6.1 | −56.1 |
+| battery | 49.1 | −9.1 | long edge | −15.5 | −15.5 | −53.2 |
+
+- Nadir pointing sets the cold operating envelope, but not the hot one. The
+  long edge to the Sun lights two long faces at once and makes the battery
+  8 K hotter than nadir pointing.
+- The worst survival case is the end face to the Sun. All long faces then turn
+  away from the Sun and see only light reflected by the Earth. Here the
+  battery is 32 K colder than with nadir pointing.
+- In that attitude the cells deliver at most 2.56 W in the hot and 2.03 W in
+  the cold environments. Neither operating load can be sustained. The cold
+  one, 2.25 W, is missed by 10 % only in the 16 s environment of the end
+  faces. In the 1800 s one of the battery the cells reach 1.44 W.
+- 37 of 146 survival orbits in that attitude lack power as well, with 0.35 to
+  0.57 W against 0.59 W. The coldest battery is on a usable orbit at
+  |β| = 57°.
+- The nadir values differ from D-020 mainly through the battery's own heat:
+  0.13 instead of 0.30 W lowers it by 0.17 W / 0.05 W/K = 3.4 K.
+- The stack's +0.1 K margin holds under time-step refinement (49.87 °C at
+  P/1440) but is far smaller than the uncertainty of the inputs (D-032).
+
+A separately written second-order solution of nine of these cases agrees
+within 0.1 K at the battery.
+
+**Limits.** No survival limits are given, so that mode has no margins. Only
+one roll angle per Sun-pointing attitude, no tumbling, no heater and no
+battery charge over time. The cells cover the long faces completely, which
+overstates the power available.

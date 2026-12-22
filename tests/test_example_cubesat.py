@@ -22,7 +22,7 @@ def test_every_value_has_a_source_or_is_marked_illustrative() -> None:
         assert datum.source.strip(), name
         assert np.isfinite(datum.value), name
         if datum.source != ILLUSTRATIVE:
-            assert any(key in datum.source for key in ("KAUDER", "NIST", "IAU")), name
+            assert any(key in datum.source for key in ("AFRL", "KAUDER", "NIST", "IAU")), name
 
 
 def test_nist_fits_at_room_temperature() -> None:

@@ -316,6 +316,13 @@ illustrative; the workflow is the point.
    at the critical β (±70.2°: no eclipse yet the faces well lit) and all
    cold ones at β = 0° (the longest eclipse).
 
+This sweep keeps one attitude and one power. Neither is a safe default. With
+a long edge to the Sun two long faces are lit at once, and the battery of the
+example gets 8 K hotter than with nadir pointing. With an end face to the Sun
+the cells see reflected light only: the battery drops to −53 °C on the
+survival load, and the operating load cannot be sustained at all.
+`examples/cubesat_cases.py` runs these combinations (D-040).
+
 The original six pairwise links accounted for only 72.4 % of the stack's
 outgoing view. The closed enclosure accounts for the full area by
 reciprocity. This is a geometric balance. Its effect on the temperature

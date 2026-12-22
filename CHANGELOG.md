@@ -28,6 +28,9 @@ change between minor versions; such changes are listed under **Changed**.
   with hysteresis, its own sensor node, stuck-on and stuck-off faults and
   separate energy totals (D-039, V-28, V-28b).
   `examples/cubesat_heater.py` studies a 3U battery heater.
+- `examples/cubesat_cases.py` runs the 3U example over environment, β, four
+  attitudes and three power modes, and marks orbits on which the cells cannot
+  deliver the load (D-040).
 
 ### Changed
 

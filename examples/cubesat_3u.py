@@ -50,6 +50,7 @@ from cubesat_interior import interior  # noqa: E402
 
 from thermal_network import (  # noqa: E402
     SIGMA,
+    Attitude,
     CircularOrbit,
     Environment,
     LoadTable,
@@ -145,7 +146,8 @@ class ThermalInputs:
 
 
 DEFAULTS = ThermalInputs()
-LOAD_W = value("stack_power") + value("battery_power")  # electricity used inside
+POWER = {"stack": value("stack_power"), "battery": value("battery_power")}
+LOAD_W = sum(POWER.values())  # electricity used inside [W]
 
 
 def outer_surfaces(params: ThermalInputs = DEFAULTS, electric: float = 0.0) -> list[Surface]:
@@ -166,14 +168,14 @@ def build(
     *,
     params: ThermalInputs = DEFAULTS,
     ray_seed: int = 2026,
+    power: dict[str, float] = POWER,
 ) -> Model:
     extra_q = extra_q or {}
     C = capacitances()
     C["battery"] = params.C
-    q = {"stack": value("stack_power"), "battery": value("battery_power")}
     m = Model()
     for name in NODES:
-        m.add_node(name, C[name], T0[name], q.get(name, 0.0) + extra_q.get(name, 0.0))
+        m.add_node(name, C[name], T0[name], power.get(name, 0.0) + extra_q.get(name, 0.0))
     m.add_boundary("space", SPACE_T)
     for a, b, G in conductors(params.G):
         m.add_conductor(a, b, G)
@@ -196,11 +198,12 @@ class UnitTables:
     ir: dict[str, NDArray[np.float64]]  # q_IR = 1, eps = 1
 
 
-def unit_tables(orbit: CircularOrbit) -> UnitTables:
+def unit_tables(orbit: CircularOrbit, attitude: Attitude | None = None) -> UnitTables:
+    """Loads for unit fluxes and optical values. Nadir pointing by default."""
     unit = [Surface(f, area(f), 1.0, 1.0, n) for f, n in FACES.items()]
 
     def table(env: Environment) -> LoadTable:
-        return orbital_loads(orbit, unit, env, orbit.period)
+        return orbital_loads(orbit, unit, env, orbit.period, attitude=attitude)
 
     h = SOURCE_ALTITUDE
     solar = table(Environment(1.0, 0.0, 0.0, source_altitude=h))
@@ -228,18 +231,23 @@ def cell_sunlight(u: UnitTables, env: Environment) -> float:
     return float(LoadTable(u.times, rows).mean(0.0, float(u.times[-1])).sum())
 
 
+def cell_output(u: UnitTables, env: Environment) -> float:
+    """Largest orbit-average electrical power of the cells [W]."""
+    return value("cell_efficiency") * cell_sunlight(u, env)
+
+
 def electric_fraction(u: UnitTables, env: Environment, load_w: float) -> float:
     """Fraction of the sunlight on the cells that has to leave as electricity
     so that the orbit average equals ``load_w`` (D-020). Sunlight the cells
     could convert but nobody uses stays in them as heat. The battery carries
     the load through eclipse without losses."""
-    sunlight, eta = cell_sunlight(u, env), value("cell_efficiency")
-    if not 0.0 <= load_w <= eta * sunlight:
+    limit = cell_output(u, env)
+    if not 0.0 <= load_w <= limit:
         raise ValueError(
-            f"the load of {load_w:.2f} W must be between 0 and the {eta * sunlight:.2f} W "
+            f"the load of {load_w:.2f} W must be between 0 and the {limit:.2f} W "
             "that the cells can deliver on orbit average"
         )
-    return load_w / sunlight
+    return load_w / cell_sunlight(u, env)
 
 
 def case_table(

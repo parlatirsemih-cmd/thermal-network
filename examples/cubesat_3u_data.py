@@ -10,6 +10,10 @@ Sources:
   absorptance alpha_s and the NORMAL emittance eps_n; eps_n is used here as
   the hemispherical emittance, an approximation (for dielectric coatings the
   hemispherical value is typically a few percent lower).
+- AFRL: I. Foster, "Small Satellite Thermal Modeling Guide", Air Force Research
+  Laboratory, July 2022 (DTIC AD1170386), Table 4.5 (p. 54), heat loads of a 3U
+  CubeSat. The battery node gets the row of the electrical power system, which
+  includes the batteries, the stack gets the sum of all other rows.
 - NIST: NIST Cryogenic Materials Property Database, "6061-T6 Aluminum"
   (trc.nist.gov/cryogenics/materials), log-polynomial fits valid 4-300 K;
   curve-fit error 0.5 % (conductivity) and 5 % (specific heat). Evaluated at
@@ -70,6 +74,13 @@ DATA: dict[str, Datum] = {
     "battery_mass": Datum(0.25, ILLUSTRATIVE),  # kg
     "battery_specific_heat": Datum(1000.0, ILLUSTRATIVE),  # J/(kg K)
     "battery_power": Datum(0.3, ILLUSTRATIVE),  # W
+    # --- power per operating mode, examples/cubesat_cases.py only (D-040) [W]
+    "hot_stack_power": Datum(4.12, "AFRL Table 4.5, hot case operational, 4.25 W in total"),
+    "hot_battery_power": Datum(0.13, "AFRL Table 4.5, hot case operational, EPS row"),
+    "cold_stack_power": Datum(2.12, "AFRL Table 4.5, cold case operational, 2.25 W in total"),
+    "cold_battery_power": Datum(0.13, "AFRL Table 4.5, cold case operational, EPS row"),
+    "survival_stack_power": Datum(0.58, "AFRL Table 4.5, cold case survival, 0.59 W in total"),
+    "survival_battery_power": Datum(0.01, "AFRL Table 4.5, cold case survival, EPS row"),
     # --- conductances [W/K]
     "G_contact_long_edge": Datum(0.5, ILLUSTRATIVE),  # joint along a 0.34 m edge
     "G_contact_short_edge": Datum(0.15, ILLUSTRATIVE),  # joint along a 0.10 m edge
