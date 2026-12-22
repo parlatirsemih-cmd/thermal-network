@@ -2139,3 +2139,80 @@ loads and the second-order error of the estimate with radiation.
 the two startup orbits the battery is still 9.6 K from its periodic state,
 so the temperatures of those orbits describe startup only. Illustrative
 inputs, no requirements assessment.
+
+## D-039 Thermostatic heaters
+
+Date: 2026-12-22.
+
+**Decision.** A `Heater` warms one node and follows one sensor node. Every
+t_s seconds the controller reads the sensor. It switches on at or below
+the lower limit, off at or above the upper limit and otherwise keeps its
+command until the next reading:
+
+```math
+u_k = \begin{cases} 1 & T_s \le T_{\mathrm{on}} \\ 0 & T_s \ge T_{\mathrm{off}} \\ u_{k-1} & \text{otherwise} \end{cases}
+```
+
+The node receives the power P u_k. The heater is resistive, so its
+electrical energy equals the heat in the node. Harness and regulator
+losses are left out.
+
+**Alternatives.**
+
+- *Find the crossing inside a step and split it.* This describes a
+  mechanical thermostat. It needs a root search in every step. A sampled
+  controller is closer to flight software, and its switches lie on known
+  times, so the time grid lands on them without a search. A mechanical
+  thermostat is approached with a short sampling time.
+- *Decide at the end of every time step.* Simplest, but the result would
+  depend on the numerical step instead of a hardware property.
+- *Spread the heat over several nodes, or an efficiency below one.* Not
+  needed yet. Lost heat must go to another node, never disappear.
+
+**Consequences.**
+
+- Temperatures leave the band by up to the change over one sample. Choose
+  the band wider than that change.
+- Readings restart at the beginning of each cycle, so the last interval of
+  a cycle can be shorter. A free-running clock would never fit the orbit.
+- `internal_j` and `electrical_wh` keep their meaning and exclude heaters.
+  Heater energy is reported separately, per run and per cycle.
+- `fault="on"` and `fault="off"` model a stuck heater.
+
+**A thermostat need not be periodic.** Its on-off rhythm depends on the
+band and the power and does not have to fit the orbit. The switching times
+then differ from orbit to orbit for ever. `periodic_error` therefore needs
+two cycles with the same pattern and raises an error otherwise. Report the
+average over many orbits: the band limits the change in stored heat, so
+the error of the average falls as one over the number of orbits.
+
+**Checks.** V-28 follows one node against exact exponentials with its own
+switching decisions. V-28b compares the duty cycle with the limit of
+continuous sensing. Unit tests cover a separate sensor, both faults, two
+heaters on one node and readings that coincide with a mode switch.
+
+**3U study.** `python examples/cubesat_heater.py`, constant internal power,
+the two selected cases of D-032, 16 startup orbits and 32 averaged ones.
+The heater is 1.5 W on the battery, 2 to 5 °C, read every 60 s. All inputs
+are illustrative.
+
+| Case | Heater | Battery (°C) | Coldest stack (°C) | Wh per orbit |
+|---|---|---:|---:|---:|
+| Cold, β = 0° | none | −18.09 to −15.00 | −31.01 | 0 |
+| Cold, β = 0° | thermostat | 1.84 to 5.16 | −27.79 | 1.289 |
+| Cold, β = 0° | stuck on | 17.70 to 20.77 | −25.18 | 2.314 |
+| Hot, β = −70.218° | none or thermostat | 44.22 to 44.82 | 36.56 | 0 |
+| Hot, β = −70.218° | stuck on | 77.65 to 78.25 | 40.00 | 2.314 |
+
+- The heater brings the battery inside its 0 to 40 °C limits in the cold
+  case. It does nothing for the hot case, which still fails by 4.8 K.
+- The coldest stack temperature stays below its −20 °C limit in the cold case.
+- 0.5 W is too little: always on, the battery still reaches −6.1 °C.
+- From 1.0 to 3.0 W the average energy is 1.23 to 1.30 Wh per orbit. The
+  temperature to hold sets the energy, not the size of the heater. With
+  3 W a single orbit ranges from 1.18 to 1.40 Wh.
+- A stuck heater is the most severe result. In the hot case it takes the
+  battery to 78 °C, so a single thermostat is not enough protection.
+
+Only two selected cases were run. The other β angles and environments
+still need the full sweep before any claim about the envelope.

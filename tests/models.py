@@ -976,3 +976,65 @@ def v27_distance() -> tuple[float, float, float]:
     first = next(s.first for s in run.spans if s.cycle == cycles - 1)
     change = float(run.T[-1, 0] - run.T[first, 0])
     return periodic_error(m, run)["slow"], float(exact), change
+
+
+# --- V-28: sampled thermostat on one node (D-039) -----------------------------
+
+V28_TOL = 0.02  # K
+V28B_TOL = 0.01  # relative duty cycle
+V28 = {"C": 100.0, "G": 0.1, "sink": 260.0, "power": 5.0, "low": 290.0, "high": 292.0}
+
+
+def v28_run(sample_s: float, period: float, dt: float, T0: float = 280.0):  # type: ignore[no-untyped-def]
+    """One node with a heater and its own sensor. Returns the mission result."""
+    from thermal_network import Heater, MissionCase, MissionMode, solve_mission
+
+    m = Model()
+    m.add_node("part", V28["C"], T0)
+    m.add_boundary("sink", V28["sink"])
+    m.add_conductor("part", "sink", V28["G"])
+    heater = Heater("h", "part", "part", V28["power"], V28["low"], V28["high"], sample_s)
+    return solve_mission(m, MissionCase(period, (MissionMode(0, "hold"),)), dt, heaters=[heater])
+
+
+def v28_errors() -> tuple[float, int]:
+    """Largest temperature error [K] against exact exponentials, number of switches.
+
+    Between readings the node relaxes towards 260 K (off) or 310 K (on) with
+    tau = C/G = 1000 s. The reference applies the switching rule to its own
+    exact temperatures, so a wrong or shifted switch shows up as an error.
+    """
+    sample, period = 10.0, 3000.0
+    run = v28_run(sample, period, 0.5)
+    tau = V28["C"] / V28["G"]
+    T, on, k, worst, switches = 280.0, False, 0, 0.0, 0
+    for reading in range(int(period / sample)):
+        new = T <= V28["low"] or (on and T < V28["high"])
+        switches += new != on
+        on = new
+        target = V28["sink"] + (V28["power"] / V28["G"] if on else 0.0)
+        while k < len(run.t) and run.t[k] <= (reading + 1) * sample + 1e-9:
+            exact = target + (T - target) * np.exp(-(run.t[k] - reading * sample) / tau)
+            worst = max(worst, abs(float(run.T[k, 0]) - exact))
+            k += 1
+        T = target + (T - target) * np.exp(-sample / tau)
+    if len(run.spans) != switches:  # it starts by switching on, one span per state
+        raise RuntimeError("V-28 heater switched at other readings than the reference")
+    return worst, switches
+
+
+def v28b_duty(sample_s: float = 0.1) -> tuple[float, float]:
+    """Duty cycle over whole on-off cycles and its limit for continuous sensing.
+
+    Between 290 and 292 K the node needs tau ln(20/18) on and tau ln(32/30) off.
+    """
+    run = v28_run(sample_s, 2000.0, sample_s, T0=290.0)
+    starts = [s.first for s in run.spans if s.heaters_on]
+    first, last = run.t[starts[1]], run.t[starts[-1]]
+    on = sum(
+        run.t[s.last] - run.t[s.first]
+        for s in run.spans
+        if s.heaters_on and first <= run.t[s.first] < last
+    )
+    t_on, t_off = np.log(20.0 / 18.0), np.log(32.0 / 30.0)
+    return float(on / (last - first)), float(t_on / (t_on + t_off))

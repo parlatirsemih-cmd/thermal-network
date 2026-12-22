@@ -31,12 +31,13 @@ class NodeHeat:
     conduction_j: float
     radiation_j: float
     stored_j: float
+    heater_j: float = 0.0
 
     @property
     def residual_j(self) -> float:
         """Inputs minus storage. Zero up to rounding and the Newton tolerance."""
-        inputs = (self.internal_j, self.external_j, self.conduction_j, self.radiation_j)
-        return math.fsum((*inputs, -self.stored_j))
+        loads = (self.internal_j, self.external_j, self.heater_j)
+        return math.fsum((*loads, self.conduction_j, self.radiation_j, -self.stored_j))
 
 
 @dataclass(frozen=True)
@@ -55,13 +56,15 @@ class HeatFlows:
 
     boundary_j is the heat each boundary node absorbs. links keeps the model's
     order, conductors first. A link of an enclosure carries the net exchange
-    including reflections, not only the direct view.
+    including reflections, not only the direct view. heater_j is the heat, and
+    so the electrical energy, of each heater.
     """
 
     duration_s: float
     nodes: Mapping[str, NodeHeat]
     boundary_j: Mapping[str, float]
     links: tuple[LinkHeat, ...]
+    heater_j: Mapping[str, float]
 
 
 def _cycle(model: Model, result: MissionResult, cycle: int) -> list[MissionSpan]:
@@ -99,6 +102,8 @@ def heat_flows(
     # set the tolerance for a small sensor. Keep the numerical floor separate.
     throughput = np.zeros(n)
     rounding = np.zeros(n)
+    heating = np.zeros(n)
+    heater_j = {heater.name: 0.0 for heater in result.heaters}
     for span in spans:
         h = np.diff(result.t[span.first : span.last + 1])
         T = result.T[span.first + 1 : span.last + 1].copy()
@@ -110,6 +115,12 @@ def heat_flows(
                 supplied = span.mode.heat_w.get(node.name, node.q) * h.sum()
                 internal[i] += supplied
                 throughput[i] += abs(supplied)
+        for heater in result.heaters:
+            if heater.name in span.heaters_on:
+                i, heat = model.index(heater.node), heater.power_w * float(h.sum())
+                heater_j[heater.name] += heat
+                heating[i] += heat
+                throughput[i] += heat
         for group, total, potential in zip(links, energy, (T, T**4), strict=True):
             for k, (a, b, factor) in enumerate(group):
                 delta = potential[:, a] - potential[:, b]
@@ -139,7 +150,7 @@ def heat_flows(
             boundaries[node.name] = float(conduction[i] + radiation[i])
         else:
             stored = node.capacitance * float(end[i] - start[i])
-            values = (internal[i], external[i], conduction[i], radiation[i], stored)
+            values = (internal[i], external[i], conduction[i], radiation[i], stored, heating[i])
             nodes[node.name] = NodeHeat(*map(float, values))
     for name, item in nodes.items():
         i = model.index(name)
@@ -164,6 +175,7 @@ def heat_flows(
                 for r, q in zip(model.radiative_links, energy[1], strict=True)
             ]
         ),
+        MappingProxyType(heater_j),
     )
 
 
@@ -180,13 +192,27 @@ def periodic_error(model: Model, result: MissionResult) -> dict[str, float]:
     nonlinear models a valid estimate cannot establish existence or physical
     feasibility.
 
+    With heaters the estimate keeps the switching times of the last cycle. It
+    needs two cycles with the same pattern, otherwise the run is not periodic.
+
     Raises:
-        ValueError: If the nodes do not match the run or a diffusion node has
+        ValueError: If the last two cycles switch the heaters differently, if
+            the nodes do not match the run or a diffusion node has
             no path to a boundary, some nodes change too little over a cycle
             to resolve the distance, or the estimated periodic state drops
             below zero kelvin.
     """
     spans = _cycle(model, result, -1)
+    if any(heater.fault is None for heater in result.heaters):
+        patterns = [
+            [(s.first - part[0].first, s.heaters_on) for s in part]
+            for part in (spans, _cycle(model, result, -2) if spans[-1].cycle else [])
+        ]
+        if patterns[0] != patterns[1]:
+            raise ValueError(
+                "the heaters switched differently in the last two cycles: run more cycles. "
+                "If the pattern never repeats, compare averages over several cycles"
+            )
     _check_paths_to_boundary(model)
     free = ~model.boundary_mask()
     names = [n.name for n in model.nodes if not n.boundary]

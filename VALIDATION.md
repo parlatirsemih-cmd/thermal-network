@@ -68,6 +68,8 @@ error of a cosine sampled every 30 s, $(\omega \Delta t)^2/12 \approx 1\times10^
 | V-25 | Board pulse from 2.35 to 2.60 s | Off-grid switching, internal heat and transient peak | Piecewise exponential response (D-037) | 0.008 K | 280.933198 K at 2.60 s, 2 J | 6.827e-03 K | pass |
 | V-26 | Two nodes and a sink in a conductive loop, pulsed and ramped loads, 200 s cycle, 25 s steps | Heat through every link over a periodic cycle | Steady equations of the cycle means (D-038) | 1e-9 relative | -70.7692 J (a to b), 250.7692 J (a to sink), 429.2308 J (b to sink) | 1.6e-14 (relative, worst of 3 links) | pass |
 | V-27 | One node with τ = 10 cycles, tenth cycle after a cold start | Distance from the periodic state | Exact exponential decay towards the periodic state (D-038) | 0.001 K | 7.8098 K from periodic (exact 7.8094 K), while the last cycle changed by 0.7432 K | 3.7e-04 K | pass |
+| V-28 | One node with a 5 W heater, 290 to 292 K, read every 10 s, 0.5 s steps | Switching decisions and temperatures of a sampled thermostat | Exact exponentials with their own switching decisions (D-039) | 0.02 K | 26 switches at the same readings | 2.3e-03 K | pass |
+| V-28b | Same node, read every 0.1 s | Duty cycle over whole on-off cycles | Continuous sensing, tau ln(20/18) on and tau ln(32/30) off (D-039) | 0.01 relative | duty cycle 0.62013 (continuous 0.62014) | 3.2e-06 (relative) | pass |
 
 V-17 convergence (`python experiments/mc_view_factors.py`): for the 3U box
 with N = 10³ … 10⁶ rays per face and ten seeds each, the RMS error over the 30
@@ -168,6 +170,12 @@ V-27 heats a 1000 J/K node for 200 s of each 1000 s cycle at 10 W, with a
 0.1 W/K link to the sink. A cycle removes 9.5 % of the distance to the
 periodic state. The change over a cycle is therefore about ten times
 smaller than the distance that remains.
+
+V-28 uses C = 100 J/K and G = 0.1 W/K to a 260 K sink, so tau = 1000 s and
+the heater drives the node towards 310 K. The reference steps from reading
+to reading with exact exponentials and decides on its own temperatures. The
+case fails if a switch happens at another reading. V-28b starts at the
+lower limit and counts whole on-off cycles only.
 
 The optional YAML example reproduces the V-03 solution and the transient
 history of the equivalent network built in Python.

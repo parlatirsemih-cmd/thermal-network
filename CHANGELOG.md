@@ -24,6 +24,10 @@ change between minor versions; such changes are listed under **Changed**.
   (D-038, V-26, V-27). The 3U mission example prints both. Each node's
   balance is checked against its own heat flows. A periodic state below
   0 K at any sample, or one too slow to resolve, is an error.
+- `Heater` and `solve_mission(..., heaters=[...])`: a sampled thermostat
+  with hysteresis, its own sensor node, stuck-on and stuck-off faults and
+  separate energy totals (D-039, V-28, V-28b).
+  `examples/cubesat_heater.py` studies a 3U battery heater.
 
 ## [0.2.0] - 2026-12-20
 

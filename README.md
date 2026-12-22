@@ -233,6 +233,39 @@ periodicity: in its eighth orbit the 3U battery changes by 0.043 K and is
 0.077 K away
 ([D-038](DECISIONS.md#d-038-heat-accounting-and-periodic-state)).
 
+### Heaters (unreleased)
+
+A `Heater` reads its sensor node at fixed intervals and switches with
+hysteresis. The command holds until the next reading.
+
+```python
+from thermal_network import Heater, MissionCase, MissionMode, Model, solve_mission
+
+m = Model()
+m.add_node("battery", capacitance=250, T0=275)
+m.add_boundary("structure", 250)
+m.add_conductor("battery", "structure", 0.05)
+heater = Heater(
+    "h1",
+    node="battery",
+    sensor="battery",
+    power_w=3,
+    on_below_k=275,
+    off_above_k=278,
+    sample_s=60,
+)
+run = solve_mission(m, MissionCase(6000, (MissionMode(0, "cold"),)), 20, heaters=[heater])
+print(run.T[:, 0].min(), run.T[:, 0].max())  # close to 275 and 278 K
+print(run.heater_j["h1"] / 3600)  # Wh
+```
+
+Set `fault="on"` or `fault="off"` for a stuck heater. The switching pattern
+often never repeats from orbit to orbit, so average the energy over many
+orbits. `python examples/cubesat_heater.py` does this for a 3U battery. The
+heater fixes the cold case for 1.29 Wh per orbit, leaves the hot case as it
+is, and stuck on would take the battery to 78 °C there. All inputs are
+illustrative ([D-039](DECISIONS.md#d-039-thermostatic-heaters)).
+
 ### Model input from YAML
 
 Install the optional reader from this checkout with `python -m pip install -e ".[yaml]"`.

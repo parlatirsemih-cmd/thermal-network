@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-27, R-01a, R-01b and R-02.
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-28, R-01a, R-01b and R-02.
 "Error" is the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -24,6 +24,7 @@ V-23b repeats the sampling where the exact and linear values differ by 7 %.
 V-24 checks a mixed conduction and enclosure example against implicit derivatives.
 V-25 checks a switched board against its analytic pulse response.
 V-26 compares link heat over a periodic cycle, V-27 the distance from a periodic state.
+V-28 checks a sampled thermostat against exact exponentials, V-28b its duty cycle.
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
@@ -142,6 +143,8 @@ from models import (  # noqa: E402
     v23_uncertainty,
     v26_heat,
     v27_distance,
+    v28_errors,
+    v28b_duty,
     worst_z,
 )
 from r02_plate import compare, nodal, reference  # noqa: E402
@@ -551,6 +554,17 @@ def v27() -> Result:
     )
 
 
+def v28() -> Result:
+    error, switches = v28_errors()
+    return f"{switches} switches at the same readings", error, f"{error:.1e} K"
+
+
+def v28b() -> Result:
+    duty, exact = v28b_duty()
+    error = abs(duty / exact - 1)
+    return f"duty cycle {duty:.5f} (continuous {exact:.5f})", error, f"{error:.1e} (relative)"
+
+
 def r01a() -> Result:
     worst, worst_beta, closed_worst = 0.0, 0.0, 0.0
     for beta, (closed, tss) in R01A_TABLE.items():
@@ -668,6 +682,8 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-25": v25,
     "V-26": v26,
     "V-27": v27,
+    "V-28": v28,
+    "V-28b": v28b,
     "R-01a": r01a,
     "R-01b": r01b,
     "R-02": r02,
