@@ -284,16 +284,19 @@ illustrative; the workflow is the point.
 2. **Time constants.** For each node the local $\tau_i = C_i/|J_{ii}|$
    (chapter 3) picks its averaging time. The slowest *mode* of
    $\mathbf C^{-1}\mathbf J$ says how many orbits the run needs before it
-   becomes periodic. They can differ a lot: the stack alone looks like 780 s,
-   but through the battery the slowest mode is 6697 s.
+   becomes periodic. They can differ a lot: the stack alone looks like 792 s,
+   but through the battery the slowest mode is 6816 s.
 3. **Loads are linear in the environment.** A load table for unit solar
    flux, unit albedo and unit OLR is computed once per β; each of the six
-   cases is then a weighted sum. Solar cells: in hot cases all absorbed
-   sunlight becomes heat; in cold cases the electrical power leaves. With
-   the cell efficiency η defined, as usual, relative to the incident
-   sunlight, $\alpha_\text{eff} = \alpha - \eta$; the same applies to albedo
-   light. (Were η a fraction of the absorbed light, it would be
-   $\alpha(1 - \eta)$: 0.645 instead of 0.61 in the example.)
+   cases is then a weighted sum. Solar cells: the electricity they deliver
+   leaves the panel and becomes heat again where it is used. Over an orbit
+   the two must be equal, or the model creates or destroys energy. With the
+   load $P$ and the mean sunlight on the cells $\bar Q_\text{cells}$ (direct
+   and albedo), the fraction $f = P/\bar Q_\text{cells}$ leaves as
+   electricity and $\alpha_\text{eff} = \alpha - f$. The cell efficiency η,
+   relative to the incident sunlight, only limits $f \le \eta$. Output that
+   nobody uses stays in the cells as heat. In the example 2.3 W is used:
+   $f$ = 0.106 in the coldest battery case, although η = 0.25.
 4. **Sweep β** over its full range (±75° here), with the critical β and
    points around it, then refine the steps next to each node's extremes: a
    fixed grid can step over the hottest orbit (in the example it is at the
@@ -302,9 +305,9 @@ illustrative; the workflow is the point.
    loads; repeat whole orbits until $\max|T(t+P) - T(t)|$ < 0.01 K.
 6. **Check the time step.** For each extreme, keep the same node, case
    and β and compare $h = P/180$ with $h/2$ and $h/4$. The largest changes
-   relative to $h$ are 0.06 K and 0.09 K. Scaling by 2 and 4/3 respectively
+   relative to $h$ are 0.07 K and 0.11 K. Scaling by 2 and 4/3 respectively
    gives two first-order estimates of the error at $h$ (section 3.5).
-   The larger of the two estimates is 0.12 K.
+   The larger of the two estimates is 0.14 K.
    If either estimate reaches 0.5 K, repeat the entire sweep at half
    the step. This checks the selected extremes.
    It does not bound the time error for every orbit.
@@ -327,9 +330,9 @@ and thickness $t$, use $G_x = kt\Delta z/\Delta x$ between adjacent centres.
 Exchange $x$ and $z$ for the other direction. At each joint, put half a cell,
 one segment of the joint and half the neighbouring plate in series.
 
-On a 4×4 grid the peak of the area mean drops by 1.83 K relative to the
-single-node result. The hottest cell is just 0.02 K cooler than that
-single node, yet the instantaneous spread reaches 5.21 K. The coldest cell
+On a 4×4 grid the peak of the area mean drops by 1.78 K relative to the
+single-node result. The hottest cell is just 0.03 K cooler than that
+single node, yet the instantaneous spread reaches 5.04 K. The coldest cell
 is 0.40 K colder. Compare a component limit with the temperature where
 the component sits. The 2×2 and 4×4 peaks still differ, so this study
 does not establish spatial convergence.
@@ -342,7 +345,7 @@ The experiment uses P/360, the same 128 s design environment at each
 resolution and a separate radiosity surface for each cell.
 See `experiments/cubesat_node_count.py` and D-020 for the numerical checks.
 
-The full sweep (682 runs) takes a few minutes. A single orbit with
+The full sweep (710 runs) takes a few minutes. A single orbit with
 precomputed loads and cached links took about 0.1 s in this run.
 
 ## 5.8 Assumptions and their limits

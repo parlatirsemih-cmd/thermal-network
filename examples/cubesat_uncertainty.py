@@ -43,7 +43,7 @@ def response(
 
     def evaluate(x: dict[str, float]) -> dict[str, float]:
         params = cube.ThermalInputs(**x)
-        table = cube.case_table(u, env, cold=case.startswith("cold"), params=params)
+        table = cube.case_table(u, env, params=params)
         builder = partial(cube.build, params=params, ray_seed=ray_seed)
         run = cube.periodic_run(table, orbit.period, steps, builder=builder)
         if not abs(run.energy_residual) < 1e-8:
@@ -139,7 +139,8 @@ def save_settings(folder: Path, samples: int, seed: int, steps: int) -> None:
             "temperature_unit": "K",
             "method": "PCG64, sorted input names. Central differences. Linear quantiles.",
             "width_source": "Assumed for sensitivity exploration only (D-032).",
-            "scope": "Two fixed cases, constant internal powers. No hardware evidence.",
+            "scope": "Two fixed cases, constant internal powers delivered by the cells. "
+            "No hardware evidence.",
             "energy_residual_limit": 1e-8,
         },
     )

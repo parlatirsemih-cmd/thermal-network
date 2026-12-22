@@ -810,7 +810,8 @@ the critical β of 70.2° at 400 km; β_max = i + 23.44° = 75°). Its choices:
   coatings the hemispherical value is usually a few percent lower). k and c_p
   of 6061-T6 are taken at 293.15 K and held constant; from the same fit c_p is
   7 % lower at −40 °C.
-- **Solar cells.** Hot cases: efficiency η = 0, all absorbed sunlight becomes
+- **Original solar cell rule** (superseded on 2026-12-22, see the amendment
+  on electricity). Hot cases: efficiency η = 0, all absorbed sunlight becomes
   heat. Cold cases: α_eff = α − η, the electrical power leaves the face. The
   stack dissipation is held fixed, so the power taken from the cells is not
   returned to the stack; both choices push towards the extreme.
@@ -1045,6 +1046,82 @@ convergence. Keep one node per panel for the example's system sweep.
 Refine locally before interpreting component temperatures or small margins.
 See [temperature maps](docs/images/cubesat_panel.png). No hardware
 measurements enter these checks.
+
+**Amendment to D-020 (2026-12-22) — the electricity balance.**
+
+*Fault.* The old solar cell rule did not conserve energy in either kind of
+case. In the cold case of the battery (`cold_olr`, β = 0°, 1800 s) the cells
+removed 5.42 W from the panels while the stack and the battery dissipated
+2.30 W: 3.12 W vanished. In the hot cases all absorbed sunlight became heat in
+the panels and the 2.30 W dissipated inside came on top, from nowhere. The
+energy check of the last orbit could not see this, because it compares the
+heat put into the network with the heat radiated, not with the sunlight.
+The cold case was found in an outside review, the hot one while checking it.
+
+*Decision.* The cells deliver what is used inside, in every case. With the
+orbit-average load P and the mean sunlight on the cells, direct and
+reflected,
+
+```math
+f = \frac{P}{\overline{Q}_{\mathrm{cells}}} \le \eta, \qquad
+\alpha_{\mathrm{eff}} = \alpha - f
+```
+
+Heat into the spacecraft is then the absorbed sunlight plus Earth IR, for
+any load: electricity only moves heat from the panels to the units. The
+efficiency η = 0.25 is now just the upper limit. A load above it is an error,
+since such an orbit cannot repeat.
+
+*Assumptions.* Output that nobody uses stays in the cells as heat. The battery
+stores and returns energy without loss. f is constant over the orbit, so the
+panels give up heat in proportion to their sunlight. Power radiated by an
+antenna is part of the load and leaves the model.
+
+*Alternatives.*
+
+- *Keep both old rules as deliberate margins.* They are not margins on an
+  input but an energy error, about 6 K cold and 3 K hot at the battery, and
+  would hide the margins that requirements ask for.
+- *Always run the cells at η and heat a shunt with the surplus.* Describes
+  other power systems. It needs a shunt location, which the example lacks.
+- *Let f follow the load and the state of charge in time.* Needs a battery
+  model. The panels would shift within an orbit, the average would not.
+
+*New envelope* (`python examples/cubesat_3u.py`, 570 initial and 140 added
+runs, conservative averaging rule, °C). "Old" is the envelope of the
+2026-12-19 amendment.
+
+| Node | Min old | Min new | Max old | Max new | Margins cold / hot (K) |
+|---|---:|---:|---:|---:|---:|
+| +x | −37.3 | −32.4 | 39.6 | 37.1 | +7.6 / +47.9 |
+| −x | −38.1 | −33.1 | 41.9 | 39.4 | +6.9 / +45.6 |
+| ±y | −45.0 | −40.6 | 65.1 | 61.6 | −0.6 / +23.4 |
+| +z | −47.0 | −42.6 | 50.3 | 44.8 | −2.6 / +40.2 |
+| −z | −42.4 | −38.0 | 47.6 | 44.9 | +2.0 / +40.1 |
+| stack | −30.8 | −26.0 | 43.7 | 41.1 | −6.0 / +8.9 |
+| battery | −18.1 | −12.0 | 44.8 | 42.2 | −12.0 / −2.2 |
+
+The battery still exceeds both illustrative limits. All minima are at β = 0°.
+The +x face and the stack now have theirs in cold_combined instead of
+cold_olr. The +z maximum moves to |β| = 30.703°, the other maxima stay at
+|β| = 70.218°. The time-step estimate at P/180 is 0.14 K. The slowest mode is
+6816 s and the averaging times are unchanged. A separately written
+second-order solution with its own loads gives −12.05 and 42.22 °C for the
+battery in its two setting cases.
+
+*Repeated studies.* The closed interior against the six historical links
+(`experiments/cubesat_face_radiation.py`) changes the envelope by at most
+2.18 K (+z maximum), battery −0.60 K cold and +0.24 K hot. For the split +y
+panel (`experiments/cubesat_node_count.py`):
+
+| Grid | Cold mean min °C | Cold cell min °C | Hot mean max °C | Hot cell max °C | Largest simultaneous spread, cold / hot K |
+|---|---:|---:|---:|---:|---:|
+| 1×1 | −40.666 | −40.666 | 61.586 | 61.586 | 0 / 0 |
+| 2×2 | −40.337 | −40.676 | 60.233 | 60.317 | 1.853 / 1.744 |
+| 4×4 | −40.202 | −41.066 | 59.808 | 61.553 | 3.247 / 5.044 |
+
+*Not covered.* Hot and cold cases still share one load of 2.3 W, and only
+nadir pointing is swept.
 
 ---
 
@@ -1683,6 +1760,23 @@ changed the signed shifts for these two outputs by under 0.0004 K.
 The study covers two cases only. The mission envelope, other operating
 modes, component limits and model discrepancy require separate evidence.
 
+**Amendment (2026-12-22): electricity balance.** The cells now deliver the
+2.3 W used inside in both cases (D-020), so the solar α loses 0.106 in the
+cold and 0.039 in the hot case instead of 0.25 and 0. Same command, seed 817,
+256 paired draws, zero failures:
+
+| Case and output | Nominal (K) | Linear u (K) | Sample std (K) | P05 / P50 / P95 (K) |
+|---|---:|---:|---:|---|
+| cold_olr, β = 0°, minimum | 261.116 | 1.152 | 1.181 | 259.214 / 261.109 / 262.924 |
+| hot_olr, β = −70.218°, maximum | 315.364 | 1.260 | 1.279 | 313.151 / 315.265 / 317.319 |
+
+From 128 to 256 samples the P95 values moved by +0.200 K (cold) and +0.207 K
+(hot). 360 → 720 steps changed the two nominal extrema by −0.0091 and
++0.0013 K, the other ray seed by less than 0.001 K. The spread hardly
+changes; the centres move by +6.1 and −2.6 K, more than twice the standard
+uncertainty. The study could not show this, because the balance was not one
+of its inputs.
+
 ---
 
 ## D-033 Transient plate reference
@@ -2150,6 +2244,12 @@ the two startup orbits the battery is still 9.6 K from its periodic state,
 so the temperatures of those orbits describe startup only. Illustrative
 inputs, no requirements assessment.
 
+**Amendment (2026-12-22).** The cells of the mission example deliver its
+average electrical draw, including the power sent to the ground (D-020). The
+battery is then 11.9 K from its periodic state after the two startup orbits.
+Over the eighth orbit it changes by 0.057 K and is 0.103 K away. The
+conclusions stay.
+
 ## D-039 Thermostatic heaters
 
 Date: 2026-12-22.
@@ -2226,3 +2326,24 @@ are illustrative.
 
 Only two selected cases were run. The other β angles and environments
 still need the full sweep before any claim about the envelope.
+
+**Amendment (2026-12-22): the heater's electricity.** The cells deliver the
+heater's power as well (D-020). Its average draw depends on the temperatures
+and these on the draw, so the study repeats each run until the average
+changes by 0.02 W or less. Same settings as above:
+
+| Case | Heater | Battery (°C) | Coldest stack (°C) | Wh per orbit |
+|---|---|---:|---:|---:|
+| Cold, β = 0° | none | −12.04 to −8.33 | −26.41 | 0 |
+| Cold, β = 0° | thermostat | 1.82 to 5.30 | −25.06 | 0.972 |
+| Cold, β = 0° | stuck on | 20.74 to 24.13 | −22.90 | 2.314 |
+| Hot, β = −70.218° | none or thermostat | 41.64 to 42.22 | 34.06 | 0 |
+| Hot, β = −70.218° | stuck on | 73.48 to 74.03 | 35.96 | 2.314 |
+
+- The heater needs 0.97 instead of 1.29 Wh per orbit, with a duty cycle of
+  0.42. The battery passes in the cold case, the hot case fails by 2.2 K.
+- 0.5 W is still too little (−1.1 °C). From 1.0 to 3.0 W the average is 0.94
+  to 0.98 Wh.
+- With 1.5 W single orbits range from 0.89 to 1.03 Wh. With 3.0 W the
+  pattern now repeats every orbit: whether it does depends on the case.
+- Stuck on in the hot case, the battery reaches 74 °C.

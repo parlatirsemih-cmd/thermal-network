@@ -36,20 +36,49 @@ def test_unit_tables_combine_to_the_direct_loads(case: str) -> None:
     """The linear combination of the four unit tables equals orbital_loads
     called with the real surfaces and environment."""
     orbit = CircularOrbit(ALTITUDE, 40.0)
-    cold = case.startswith("cold")
     env = design_environments(DATA["inclination"].value, 896.0)[case]
-    combined = cubesat.case_table(cubesat.unit_tables(orbit), env, cold)
-    direct = orbital_loads(orbit, cubesat.outer_surfaces(cold), env, orbit.period)
+    units = cubesat.unit_tables(orbit)
+    combined = cubesat.case_table(units, env)
+    electric = cubesat.electric_fraction(units, env, cubesat.LOAD_W)
+    direct = orbital_loads(orbit, cubesat.outer_surfaces(electric=electric), env, orbit.period)
     np.testing.assert_array_equal(combined.times, direct.times)
     for k, name in enumerate(direct.names):
         i = combined.names.index(name)
         np.testing.assert_allclose(combined.values[i], direct.values[k], rtol=1e-12, atol=1e-12)
 
 
+@pytest.mark.parametrize("case", ["hot_olr", "cold_olr"])
+def test_cells_deliver_exactly_the_electricity_used_inside(case: str) -> None:
+    """Heat into the spacecraft = absorbed sunlight + Earth IR, whatever the
+    load: electricity only moves heat from the panels to the units."""
+    orbit = CircularOrbit(ALTITUDE, 0.0)
+    env = design_environments(DATA["inclination"].value, 1800.0)[case]
+    units = cubesat.unit_tables(orbit)
+    absorbed = orbital_loads(orbit, cubesat.outer_surfaces(), env, orbit.period)
+    total = absorbed.mean(0.0, orbit.period).sum()
+    for load in (0.0, 0.59, cubesat.LOAD_W, 4.25):
+        table = cubesat.case_table(units, env, load_w=load)
+        assert table.mean(0.0, orbit.period).sum() + load == pytest.approx(total, rel=1e-12)
+    model = cubesat.build(dict.fromkeys(cubesat.NODES, 280.0))
+    assert model.loads().sum() == pytest.approx(cubesat.LOAD_W)
+
+
+def test_a_load_above_the_cell_output_is_an_error() -> None:
+    orbit = CircularOrbit(ALTITUDE, 0.0)
+    env = design_environments(DATA["inclination"].value, 1800.0)["cold_olr"]
+    units = cubesat.unit_tables(orbit)
+    limit = DATA["cell_efficiency"].value * cubesat.cell_sunlight(units, env)
+    assert limit == pytest.approx(5.42, abs=0.01)
+    assert cubesat.electric_fraction(units, env, limit) == pytest.approx(0.25)
+    for load in (-0.1, 1.01 * limit):
+        with pytest.raises(ValueError, match="cells can deliver"):
+            cubesat.case_table(units, env, load_w=load)
+
+
 def test_periodic_state_and_energy_consistency() -> None:
     orbit = CircularOrbit(ALTITUDE, 0.0)
     env = design_environments(DATA["inclination"].value, 128.0)["hot_albedo"]
-    table = cubesat.case_table(cubesat.unit_tables(orbit), env, cold=False)
+    table = cubesat.case_table(cubesat.unit_tables(orbit), env)
     run = cubesat.periodic_run(table, orbit.period, 180)
     assert run.orbits < cubesat.MAX_ORBITS
     assert abs(run.energy_residual) < 1e-10
@@ -61,7 +90,7 @@ def test_mirror_beta_swaps_the_plus_and_minus_y_faces() -> None:
     runs = {}
     for beta in (30.0, -30.0):
         orbit = CircularOrbit(ALTITUDE, beta)
-        table = cubesat.case_table(cubesat.unit_tables(orbit), env, cold=False)
+        table = cubesat.case_table(cubesat.unit_tables(orbit), env)
         runs[beta] = cubesat.periodic_run(table, orbit.period, 180).T
     mirror = [cubesat.NODES.index(n.replace("+y", "*").replace("-y", "+y").replace("*", "-y"))
               for n in cubesat.NODES]  # fmt: skip
@@ -113,7 +142,7 @@ def test_a_run_without_periodic_state_is_an_error(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(cubesat, "MAX_ORBITS", 1)
     orbit = CircularOrbit(ALTITUDE, 0.0)
     env = design_environments(DATA["inclination"].value, 128.0)["hot_albedo"]
-    table = cubesat.case_table(cubesat.unit_tables(orbit), env, cold=False)
+    table = cubesat.case_table(cubesat.unit_tables(orbit), env)
     with pytest.raises(RuntimeError, match="no periodic state"):
         cubesat.periodic_run(table, orbit.period, 180)
 

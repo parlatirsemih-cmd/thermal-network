@@ -41,13 +41,25 @@ def scenario(orbit: CircularOrbit) -> MissionCase:
     )
 
 
+def mean_draw(case: MissionCase) -> float:
+    """Orbit-average electrical draw [W], which the cells have to deliver."""
+    ends = [*(m.start_s for m in case.modes[1:]), case.period_s]
+    return (
+        sum(
+            (m.electrical_w or 0.0) * (end - m.start_s)
+            for m, end in zip(case.modes, ends, strict=True)
+        )
+        / case.period_s
+    )
+
+
 def main() -> None:
     orbit = CircularOrbit(value("altitude"), 0.0)
     a, olr = MEANS[inclination_band(value("inclination"))]
     env = Environment(SOLAR_MEAN, olr, a, source_altitude=SOURCE_ALTITUDE, sza_correction=True)
-    table = case_table(unit_tables(orbit), env, cold=False)
     model = build(dict.fromkeys(NODES, 280.0))
     case = scenario(orbit)
+    table = case_table(unit_tables(orbit), env, load_w=mean_draw(case))
     print("3U startup, beta = 0 deg, T0 = 280 K, illustrative inputs only.")
     print("Two orbits from a uniform start. No requirements assessment.")
     for steps in (360, 720, 1440):

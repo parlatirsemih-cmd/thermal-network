@@ -20,10 +20,11 @@ from thermal_network import orbital_loads  # noqa: E402
 def test_optics_enter_both_loads_and_emission(case):
     x = cube.ThermalInputs(alpha=0.84, eps=0.80, G=0.046, C=231)
     orbit = cube.CircularOrbit(400e3, study.CASES[case])
-    cold = case.startswith("cold")
     env = cube.design_environments(51.6, 1800)[case]
-    combined = cube.case_table(cube.unit_tables(orbit), env, cold, params=x)
-    surfaces = cube.outer_surfaces(cold, x)
+    units = cube.unit_tables(orbit)
+    combined = cube.case_table(units, env, params=x)
+    electric = cube.electric_fraction(units, env, cube.LOAD_W)
+    surfaces = cube.outer_surfaces(x, electric)
     direct = orbital_loads(orbit, surfaces, env, orbit.period)
     np.testing.assert_array_equal(combined.times, direct.times)
     np.testing.assert_allclose(combined.values, direct.values, rtol=1e-12, atol=1e-12)
@@ -32,7 +33,7 @@ def test_optics_enter_both_loads_and_emission(case):
     assert [g.G for g in model.conductors if "battery" in (g.a, g.b)] == [0.046]
     for s in surfaces:
         if s.node in cube.LONG:
-            assert s.absorptivity == pytest.approx(0.84 - (0.25 if cold else 0))
+            assert s.absorptivity == pytest.approx(0.84 - electric)
             assert s.emissivity == 0.80
         else:
             assert s.emissivity == cube.value("end_eps")
@@ -67,10 +68,11 @@ def test_check_units_and_full_support(tmp_path, monkeypatch):
         study.save_settings(tmp_path, 8, 2, 90)
 
 
-def test_nominal_reproduces_step7():
+def test_nominal_battery_minimum():
+    """Regression only: a changed model shows up here, a wrong one does not."""
     result = study.response("cold_olr", steps=720)(study.NOMINAL)
     assert len(result) == 16
-    assert result["battery_min_K"] == pytest.approx(255.055095, abs=1e-5)
+    assert result["battery_min_K"] == pytest.approx(261.107119, abs=1e-5)
 
 
 def test_study_pairing_and_exports(tmp_path, monkeypatch):

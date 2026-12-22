@@ -71,7 +71,7 @@ def test_only_exterior_sees_space_and_no_legacy_links() -> None:
     assert len(legacy_links()) == 6
     assert not set(links).intersection(legacy_links())
     exterior = [(r.a, r.R) for r in m.radiative_links if r.b == "space"]
-    assert exterior == [(s.node, s.emissivity * s.area) for s in c.outer_surfaces(False)]
+    assert exterior == [(s.node, s.emissivity * s.area) for s in c.outer_surfaces()]
 
 
 def test_cache_respects_geometry(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -145,14 +145,14 @@ def test_refined_links_match_add_enclosure() -> None:
 
 
 @pytest.mark.parametrize(
-    ("case", "beta", "expected"), [("cold_olr", 0.0, -45.072), ("hot_olr", 70.218, 65.117)]
+    ("case", "beta", "expected"), [("cold_olr", 0.0, -40.666), ("hot_olr", 70.218, 61.586)]
 )
 def test_nominal_panel_extremes(case: str, beta: float, expected: float) -> None:
     """Regression only. The V-20 reference is independent of these temperatures."""
     orbit = c.CircularOrbit(value("altitude"), beta)
     env = c.design_environments(value("inclination"), 128.0)[case]
     cold = case.startswith("cold")
-    table = c.case_table(c.unit_tables(orbit), env, cold)
+    table = c.case_table(c.unit_tables(orbit), env)
     run = c.periodic_run(table, orbit.period, 360)
     panel = run.T[:, c.NODES.index("+y")] - 273.15
     assert (panel.min() if cold else panel.max()) == pytest.approx(expected, abs=0.01)

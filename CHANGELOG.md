@@ -29,6 +29,15 @@ change between minor versions; such changes are listed under **Changed**.
   separate energy totals (D-039, V-28, V-28b).
   `examples/cubesat_heater.py` studies a 3U battery heater.
 
+### Changed
+
+- The cells of the 3U example deliver exactly the electricity used inside,
+  in every case. Before, hot cases turned all sunlight into heat and added
+  the dissipation on top, and cold cases removed 5.4 W while only 2.3 W was
+  used. Battery extremes change from −18.1 and 44.8 °C to −12.0 and 42.2 °C,
+  both still outside the illustrative limits (D-020 amendment). The mission,
+  heater, uncertainty and panel studies are rerun.
+
 ### Fixed
 
 - The README names all nodes of the 3U example that are outside their

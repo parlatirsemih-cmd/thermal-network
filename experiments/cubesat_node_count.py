@@ -65,7 +65,7 @@ def network(n: int, seed: int) -> tuple[tuple[str, ...], c.Builder]:
     q = {"stack": value("stack_power"), "battery": value("battery_power")}
     G = [(a, b, g) for a, b, g in c.conductors() if "+y" not in (a, b)] + panel_conductors(n)
     R = list(interior(n, seed=seed).links)
-    for surface in c.outer_surfaces(cold=False):
+    for surface in c.outer_surfaces():
         names = cells if surface.node == "+y" else (surface.node,)
         R.extend((name, "space", surface.emissivity * surface.area / len(names)) for name in names)
 
@@ -161,7 +161,7 @@ def main(steps: int, seed: int, plot: str | None = None) -> None:
     print("|---|---|---|---|---|---|---|---|---|")
     for case, beta in zip(("cold_olr", "hot_olr"), (0.0, max(c.betas(quick=True))), strict=True):
         orbit = CircularOrbit(value("altitude"), beta)
-        table = c.case_table(c.unit_tables(orbit), envs[case], cold=case.startswith("cold"))
+        table = c.case_table(c.unit_tables(orbit), envs[case])
         extreme = np.min if case.startswith("cold") else np.max
         for n in (1, 2, 4):
             nodes, build = network(n, seed)

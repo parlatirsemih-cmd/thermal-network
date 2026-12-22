@@ -181,7 +181,7 @@ def test_constant_power_3u_regression():
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
     try:
         from cubesat_3u import NODES, build, case_table, unit_tables
-        from cubesat_mission import scenario
+        from cubesat_mission import mean_draw, scenario
     finally:
         sys.path.pop(0)
     from thermal_network import CircularOrbit, Environment
@@ -189,9 +189,7 @@ def test_constant_power_3u_regression():
     orbit = CircularOrbit(400_000, 0)
     p = orbit.period
     model = build(dict.fromkeys(NODES, 280.0))
-    table = case_table(
-        unit_tables(orbit), Environment(1361, 237, 0.3, source_altitude=400_000), False
-    )
+    table = case_table(unit_tables(orbit), Environment(1361, 237, 0.3, source_altitude=400_000))
     # Use a smooth external table for identical grids. The actual orbit has
     # jumps, for which the mission grid must land on entry and exit.
     mean = LoadTable(
@@ -205,4 +203,5 @@ def test_constant_power_3u_regression():
     assert np.all(np.diff(run.t) > 0)
     assert run.t[-1] == 2 * p
     assert [s.mode.name for s in run.spans if s.eclipse] == ["safe", "safe"]
+    assert mean_draw(scenario(orbit)) * 2 * p == pytest.approx(run.electrical_wh * 3600)
     assert run.electrical_wh * 3600 - sum(run.internal_j.values()) == pytest.approx(480)

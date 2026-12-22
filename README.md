@@ -44,11 +44,11 @@ first-order standard uncertainty for the stated input ranges. See
 | Rank uncertain inputs | [Paired 3U study](examples/cubesat_uncertainty.py) | Ranges, failed draws, sample stability |
 | Fit a plate and predict a second run | [Synthetic observations](#synthetic-plate-observations) | Residuals, bounds, parameter correlation |
 
-The full 3U demonstration gives battery extrema of −18.1 °C and 44.8 °C
+The full 3U demonstration gives battery extrema of −12.0 °C and 42.2 °C
 against illustrative limits of 0 to 40 °C under conservative averaging
 (D-020). Both margins are negative. In the cold cases the electronics stack
-(−30.8 °C, limit −20 °C) and the four long faces (−42 to −47 °C, limit
-−40 °C) are also outside their limits. Inspect the inputs and assumptions
+(−26.0 °C, limit −20 °C) and three of the four long faces (−40.6 to
+−42.6 °C, limit −40 °C) are also outside their limits. Inspect the inputs and assumptions
 before using the model as a starting point for another design.
 
 ## Validation at a glance
@@ -231,8 +231,8 @@ balance that does not close raises an error.
 
 `periodic_error` estimates how far the last cycle is from the periodic
 state. A small change from one cycle to the next does not prove
-periodicity: in its eighth orbit the 3U battery changes by 0.043 K and is
-0.077 K away
+periodicity: in its eighth orbit the 3U battery changes by 0.057 K and is
+0.103 K away
 ([D-038](DECISIONS.md#d-038-heat-accounting-and-periodic-state)).
 
 ### Heaters (unreleased)
@@ -265,8 +265,8 @@ Set `fault="on"` or `fault="off"` for a stuck heater. The switching pattern
 often never repeats from orbit to orbit, so average the energy over many
 orbits. `python examples/cubesat_heater.py` does this for a 3U battery in one
 cold and one hot case. In the cold one the heater keeps the battery inside its
-limits for 1.29 Wh per orbit, while the stack stays below its own. It does
-nothing for the hot one, and stuck on would take the battery to 78 °C there.
+limits for 0.97 Wh per orbit, while the stack stays below its own. It does
+nothing for the hot one, and stuck on would take the battery to 74 °C there.
 All inputs are illustrative ([D-039](DECISIONS.md#d-039-thermostatic-heaters)).
 
 ### Model input from YAML
@@ -326,8 +326,8 @@ the stack powers onto one thermal node. See [V-20](VALIDATION.md) for the
 analytic check of facing views.
 
 In the hot case of the +y panel, a 4×4 grid gives a peak panel mean
-1.83 K below the single-node peak. Its hottest cell comes within 0.03 K
-of that peak while temperatures on the panel can differ by 5.21 K.
+1.78 K below the single-node peak. Its hottest cell comes within 0.04 K
+of that peak while temperatures on the panel can differ by 5.04 K.
 The study covers two selected orbits of an illustrative model.
 See [D-020](DECISIONS.md) for assumptions and the full envelope comparison.
 

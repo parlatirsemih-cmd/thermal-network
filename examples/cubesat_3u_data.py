@@ -61,7 +61,7 @@ DATA: dict[str, Datum] = {
     "end_alpha": Datum(0.43, "KAUDER Table 4.4 (p. 43), clear anodize Type 2 Class 1"),
     "end_eps": Datum(0.67, "KAUDER Table 4.4 (p. 43), clear anodize Type 2 Class 1, eps_n"),
     "inner_eps": Datum(0.86, "KAUDER Table 4.4 (p. 43), black anodize with sealer 1.5 mils, eps_n"),
-    "cell_efficiency": Datum(0.25, ILLUSTRATIVE),  # used in cold cases only (D-020)
+    "cell_efficiency": Datum(0.25, ILLUSTRATIVE),  # upper limit of the electrical output (D-020)
     # --- internal units
     "stack_mass": Datum(0.8, ILLUSTRATIVE),  # kg; specific heat taken as aluminium's
     "stack_power": Datum(2.0, ILLUSTRATIVE),  # W

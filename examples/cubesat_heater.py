@@ -1,15 +1,18 @@
 """Illustrative 3U battery heater in the selected cold and hot cases (D-039).
 
-Run from the checkout with python examples/cubesat_heater.py (about two minutes).
+Run from the checkout with python examples/cubesat_heater.py (a few minutes).
 The heater is a design study. Its power, band and sampling are assumptions.
+The cells deliver the heater's electricity too, so its average draw is found
+by repeating the run (D-039).
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 
 import numpy as np
-from cubesat_3u import build, case_table, steady_start, unit_tables
+from cubesat_3u import LOAD_W, build, case_table, steady_start, unit_tables
 from cubesat_3u_data import value
 
 from thermal_network import (
@@ -28,6 +31,7 @@ CASES = {"cold_olr": 0.0, "hot_olr": -70.218}  # beta [deg], as in the uncertain
 AVERAGING = 1800.0  # s
 STARTUP, AVERAGED = 16, 16  # orbits
 ZERO_C = 273.15
+TOL_DRAW = 0.02  # W, accepted change of the average heater draw between two runs
 HEATER = Heater(
     "battery heater",
     node="battery",
@@ -39,23 +43,40 @@ HEATER = Heater(
 )
 
 
-def scenario(name: str) -> tuple[Model, LoadTable, float]:
-    """Model at its orbit-mean steady state, external loads and period."""
+Loads = Callable[[float], LoadTable]
+
+
+def scenario(name: str) -> tuple[Model, Loads, float]:
+    """Model at its orbit-mean steady state, period, and the external loads as
+    a function of the average electrical draw of the heater [W]."""
     orbit = CircularOrbit(value("altitude"), CASES[name])
     env = design_environments(value("inclination"), AVERAGING)[name]
-    table = case_table(unit_tables(orbit), env, cold=name.startswith("cold"))
-    return build(steady_start(table, orbit.period)), table, orbit.period
+    units = unit_tables(orbit)
+
+    def loads(heater_w: float) -> LoadTable:
+        return case_table(units, env, load_w=LOAD_W + heater_w)
+
+    return build(steady_start(loads(0.0), orbit.period)), loads, orbit.period
 
 
 def study(
-    model: Model, table: LoadTable, period: float, heater: Heater, steps: int = 360
+    model: Model, loads: Loads, period: float, heater: Heater, steps: int = 360
 ) -> dict[str, float]:
     """Extremes [degC] and heater energy [Wh per orbit] after the startup orbits."""
     case = MissionCase(period, (MissionMode(0, "constant power"),), repeats=STARTUP + 2 * AVERAGED)
-    run = solve_mission(model, case, period / steps, table, [heater])
-    wh = [
-        heat_flows(model, run, table, k).heater_j[heater.name] / 3600 for k in range(case.repeats)
-    ]
+    draw = 0.0 if heater.fault == "off" else heater.power_w
+    for _ in range(10):
+        table = loads(draw)
+        run = solve_mission(model, case, period / steps, table, [heater])
+        wh = [
+            heat_flows(model, run, table, k).heater_j[heater.name] / 3600
+            for k in range(case.repeats)
+        ]
+        previous, draw = draw, float(np.mean(wh[STARTUP:])) * 3600 / period
+        if abs(draw - previous) <= TOL_DRAW:
+            break
+    else:
+        raise RuntimeError("the average heater draw did not settle in 10 runs")
     first = next(s.first for s in run.spans if s.cycle == STARTUP)
     result = {
         "wh": float(np.mean(wh[STARTUP:])),

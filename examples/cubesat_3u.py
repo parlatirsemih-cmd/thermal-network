@@ -145,17 +145,16 @@ class ThermalInputs:
 
 
 DEFAULTS = ThermalInputs()
+LOAD_W = value("stack_power") + value("battery_power")  # electricity used inside
 
 
-def outer_surfaces(cold: bool, params: ThermalInputs = DEFAULTS) -> list[Surface]:
-    """Outer sides. Cold cases: the cells convert a fraction eta of the
-    incident sunlight (direct and albedo) into electricity, so
-    alpha_eff = alpha - eta (D-020). Were eta a fraction of the absorbed
-    light, it would be alpha (1 - eta)."""
-    eta = value("cell_efficiency") if cold else 0.0
+def outer_surfaces(params: ThermalInputs = DEFAULTS, electric: float = 0.0) -> list[Surface]:
+    """Outer sides. ``electric`` is the fraction of the sunlight on the cells
+    (direct and albedo) that leaves them as electricity, so
+    alpha_eff = alpha - electric (``electric_fraction``)."""
     out = []
     for f, n in FACES.items():
-        alpha = params.alpha - eta if f in LONG else value("end_alpha")
+        alpha = params.alpha - electric if f in LONG else value("end_alpha")
         eps = params.eps if f in LONG else value("end_eps")
         out.append(Surface(f, area(f), alpha, eps, n))
     return out
@@ -180,7 +179,7 @@ def build(
         m.add_conductor(a, b, G)
     for a, b, R in internal_radiation(seed=ray_seed):
         m.add_radiative_link(a, b, R)
-    for surface in outer_surfaces(cold=False, params=params):  # R = eps A
+    for surface in outer_surfaces(params):  # R = eps A
         surface.add_to(m)
     return m
 
@@ -220,11 +219,36 @@ def unit_tables(orbit: CircularOrbit) -> UnitTables:
     return UnitTables(solar.times, rows(solar), rows(albedo, solar), rows(sza, solar), rows(ir))
 
 
+def cell_sunlight(u: UnitTables, env: Environment) -> float:
+    """Orbit-average sunlight on all cells, direct and reflected [W]."""
+    rows = {}
+    for f in LONG:
+        reflected = env.albedo * u.albedo[f] + (u.sza[f] if env.sza_correction else 0.0)
+        rows[f] = env.solar_flux * (u.solar[f] + reflected)
+    return float(LoadTable(u.times, rows).mean(0.0, float(u.times[-1])).sum())
+
+
+def electric_fraction(u: UnitTables, env: Environment, load_w: float) -> float:
+    """Fraction of the sunlight on the cells that has to leave as electricity
+    so that the orbit average equals ``load_w`` (D-020). Sunlight the cells
+    could convert but nobody uses stays in them as heat. The battery carries
+    the load through eclipse without losses."""
+    sunlight, eta = cell_sunlight(u, env), value("cell_efficiency")
+    if not 0.0 <= load_w <= eta * sunlight:
+        raise ValueError(
+            f"the load of {load_w:.2f} W must be between 0 and the {eta * sunlight:.2f} W "
+            "that the cells can deliver on orbit average"
+        )
+    return load_w / sunlight
+
+
 def case_table(
-    u: UnitTables, env: Environment, cold: bool, *, params: ThermalInputs = DEFAULTS
+    u: UnitTables, env: Environment, *, params: ThermalInputs = DEFAULTS, load_w: float = LOAD_W
 ) -> LoadTable:
+    """External loads of one case. ``load_w`` is the orbit-average electrical
+    load, which the cells deliver and the panels therefore do not get as heat."""
     loads = {}
-    for s in outer_surfaces(cold, params):
+    for s in outer_surfaces(params, electric_fraction(u, env, load_w)):
         f = s.node
         reflected = env.albedo * u.albedo[f] + (u.sza[f] if env.sza_correction else 0.0)
         loads[f] = s.absorptivity * env.solar_flux * (u.solar[f] + reflected)
@@ -320,7 +344,7 @@ def time_constants(
     of the mean environment of the inclination band (MEANS of the TM)."""
     a, olr = MEANS[inclination_band(value("inclination"))]
     env = Environment(SOLAR_MEAN, olr, a, source_altitude=SOURCE_ALTITUDE, sza_correction=True)
-    T_ss = steady_start(case_table(u, env, cold=False), orbit.period)
+    T_ss = steady_start(case_table(u, env), orbit.period)
     m = build(T_ss)
     T = np.full(len(m.nodes), SPACE_T)
     for n in NODES:
@@ -473,7 +497,7 @@ def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
 
     def run_at(key: Key, n: int) -> Run:
         t_avg, case, b = key
-        table = case_table(unit(b), envs[t_avg][case], cold=case.startswith("cold"))
+        table = case_table(unit(b), envs[t_avg][case])
         return periodic_run(table, P, n)
 
     n_steps = 180
