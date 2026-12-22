@@ -16,6 +16,7 @@ from thermal_network.environment import (
     earth_view_factor,
     orbital_loads,
 )
+from thermal_network.heat_flows import HeatFlows, LinkHeat, NodeHeat, heat_flows, periodic_error
 from thermal_network.loads import LoadTable
 from thermal_network.measurements import Observation, ThermalRun, read_thermal_csv
 from thermal_network.mission import (
@@ -54,6 +55,8 @@ __all__ = [
     "Environment",
     "FitParameter",
     "FitResult",
+    "HeatFlows",
+    "LinkHeat",
     "LoadTable",
     "MissionCase",
     "MissionMode",
@@ -61,6 +64,7 @@ __all__ = [
     "MissionSpan",
     "Model",
     "Node",
+    "NodeHeat",
     "Observation",
     "RadiativeLink",
     "Rectangle",
@@ -78,6 +82,7 @@ __all__ = [
     "evaluate_thermal_run",
     "fit_thermal_run",
     "grey_body_R",
+    "heat_flows",
     "jacobian",
     "linearized_uncertainty",
     "load_model_yaml",
@@ -86,6 +91,7 @@ __all__ = [
     "net_heat",
     "orbital_loads",
     "parallel_rectangles",
+    "periodic_error",
     "perpendicular_rectangles",
     "radiosity_R",
     "read_thermal_csv",

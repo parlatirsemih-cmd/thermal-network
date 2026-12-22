@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-25, R-01a, R-01b and R-02.
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-27, R-01a, R-01b and R-02.
 "Error" is the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -23,6 +23,7 @@ and sampled standard uncertainties to their separate analytic references.
 V-23b repeats the sampling where the exact and linear values differ by 7 %.
 V-24 checks a mixed conduction and enclosure example against implicit derivatives.
 V-25 checks a switched board against its analytic pulse response.
+V-26 compares link heat over a periodic cycle, V-27 the distance from a periodic state.
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
@@ -139,6 +140,8 @@ from models import (  # noqa: E402
     v21_betas,
     v22_powers,
     v23_uncertainty,
+    v26_heat,
+    v27_distance,
     worst_z,
 )
 from r02_plate import compare, nodal, reference  # noqa: E402
@@ -526,6 +529,28 @@ def v25() -> Result:
     return (f"{r.T[peak, 0]:.6f} K at 2.60 s, 2 J", error, f"{error:.3e} K")
 
 
+def v26() -> Result:
+    computed, expected = v26_heat()
+    error = float(np.max(np.abs(computed / expected - 1)))
+    ab, a_sink, b_sink = computed
+    return (
+        f"{ab:.4f} J (a to b), {a_sink:.4f} J (a to sink), {b_sink:.4f} J (b to sink)",
+        error,
+        f"{error:.1e} (relative, worst of 3 links)",
+    )
+
+
+def v27() -> Result:
+    estimate, exact, change = v27_distance()
+    error = abs(estimate - exact)
+    return (
+        f"{estimate:.4f} K from periodic (exact {exact:.4f} K), "
+        f"while the last cycle changed by {change:.4f} K",
+        error,
+        f"{error:.1e} K",
+    )
+
+
 def r01a() -> Result:
     worst, worst_beta, closed_worst = 0.0, 0.0, 0.0
     for beta, (closed, tss) in R01A_TABLE.items():
@@ -641,6 +666,8 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-23b": v23b,
     "V-24": v24,
     "V-25": v25,
+    "V-26": v26,
+    "V-27": v27,
     "R-01a": r01a,
     "R-01b": r01b,
     "R-02": r02,

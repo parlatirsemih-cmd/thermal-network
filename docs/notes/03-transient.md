@@ -196,6 +196,23 @@ move between time samples as the step changes. Check the peak time and
 refine further if the two estimates disagree. Load sampling and convergence
 to a periodic state also need separate checks.
 
+**How far is a run from its periodic state?** Repeat a load cycle of length
+$P$. A small change from one cycle to the next looks like convergence, but it
+is not the distance that is left. For one node with time constant $\tau$ an
+error $e$ shrinks to $re$ over a cycle, with $r = \exp(-P/\tau)$. The cycle
+changes the temperature by $(1-r)e$ only. With $\tau = 10P$ that is 9.5 % of
+the error, so a change of 0.1 K hides about 1 K. For a network, let
+$\mathbf M$ be the product of the linearised time steps
+$(\mathbf C/h - \mathbf J)^{-1}\,\mathbf C/h$ over the cycle. Then
+
+```math
+(\mathbf I - \mathbf M)\,\mathbf e = \mathbf T(P) - \mathbf T(0),
+```
+
+where $\mathbf e$ is the distance of the cycle's start from the periodic state.
+This is exact without radiation and first order in $\mathbf e$ with it.
+`periodic_error` returns it for every node (V-27, D-038).
+
 **A stability trap near 0 K.** Take a node at 300 K with heat capacity
 100 J/K, connected to a 300 K wall by 0.01 W/K. A constant load of −5 W
 gives $T(t) = -200 + 500 \exp(-t/10000)$ in kelvin, with $t$ in seconds.

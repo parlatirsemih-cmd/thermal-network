@@ -1,15 +1,25 @@
-"""Illustrative 3U startup over two orbits, with a switched stack and battery.
+"""Illustrative 3U startup with a switched stack and battery, then a periodic orbit.
 
 Run from the checkout with python examples/cubesat_mission.py.
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 from cubesat_3u import NODES, build, case_table, unit_tables
 from cubesat_3u_data import value
 
-from thermal_network import CircularOrbit, Environment, MissionCase, MissionMode, solve_mission
+from thermal_network import (
+    CircularOrbit,
+    Environment,
+    MissionCase,
+    MissionMode,
+    heat_flows,
+    periodic_error,
+    solve_mission,
+)
 from thermal_network.design_environments import MEANS, SOLAR_MEAN, SOURCE_ALTITUDE, inclination_band
 
 
@@ -39,7 +49,7 @@ def main() -> None:
     model = build(dict.fromkeys(NODES, 280.0))
     case = scenario(orbit)
     print("3U startup, beta = 0 deg, T0 = 280 K, illustrative inputs only.")
-    print("No periodic convergence or requirements assessment.")
+    print("Two orbits from a uniform start. No requirements assessment.")
     for steps in (360, 720, 1440):
         result = solve_mission(model, case, orbit.period / steps, table)
         battery = result.T[:, model.index("battery")]
@@ -64,6 +74,32 @@ def main() -> None:
     print(f"Two orbits: internal heat {sum(result.internal_j.values()):.3f} J")
     if result.electrical_wh is not None:
         print(f"Two orbits: electrical draw {result.electrical_wh:.6f} Wh")
+
+    print("\nRepeat until the last orbit starts within 0.01 K of the periodic state (P/360):")
+    repeats, distance = 1, float("inf")
+    while distance > 0.01:
+        repeats *= 2
+        if repeats > 64:
+            raise RuntimeError("no periodic state within 64 orbits")
+        result = solve_mission(model, replace(case, repeats=repeats), orbit.period / 360, table)
+        errors = periodic_error(model, result)
+        worst = max(errors, key=lambda name: abs(errors[name]))
+        distance = abs(errors[worst])
+        first = next(s.first for s in result.spans if s.cycle == repeats - 1)
+        i = model.index(worst)
+        change = result.T[-1, i] - result.T[first, i]
+        print(
+            f"{repeats:2d} orbits: {worst} {errors[worst]:+.4f} K from periodic, "
+            f"changed {change:+.4f} K over the last orbit"
+        )
+    flows = heat_flows(model, result, table)
+    print("Heat into each node over the last orbit [J]")
+    print("node      internal  external  conduction  radiation    stored")
+    for name, q in flows.nodes.items():
+        parts = (q.internal_j, q.external_j, q.conduction_j, q.radiation_j, q.stored_j)
+        a, b, c, d, e = (round(x, 1) + 0.0 for x in parts)  # + 0.0 turns -0.0 into 0.0
+        print(f"{name:8s} {a:9.1f} {b:9.1f} {c:11.1f} {d:10.1f} {e:9.1f}")
+    print(f"space absorbs {flows.boundary_j['space']:.1f} J")
 
 
 if __name__ == "__main__":

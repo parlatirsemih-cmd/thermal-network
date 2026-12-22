@@ -2057,3 +2057,66 @@ and illustrative power levels. Downlink exports 2 W for 120 s per orbit.
 The 480 J difference between electrical input and internal heat across
 both cycles is intentional. The constant-power example, material inputs
 and negative battery margins of D-036's release baseline remain unchanged.
+
+## D-038 Heat accounting and periodic state
+
+Date: 2026-12-22.
+
+**Question.** Where does the heat go in a mission run, and does the last
+cycle represent repeated operation? Both answers come before heaters and
+requirements: a duty cycle needs a closed energy balance, and an
+unconverged run cannot establish a pass (D-037).
+
+**Heat flows.** `heat_flows` evaluates every link at the end of each time
+step and multiplies by the step length. This is the integral that backward
+Euler itself uses. For node i over a cycle
+
+```math
+C_i\,(T_i^{\mathrm{end}} - T_i^{\mathrm{start}}) = E_{\mathrm{int}} + E_{\mathrm{ext}} + E_{\mathrm{cond}} + E_{\mathrm{rad}}
+```
+
+therefore holds to rounding at any step size. The energies still carry the
+first-order time error of the temperatures, so a closed balance is a
+consistency check and says nothing about the time step. Positive values
+warm the node. Link values are positive from a to b. Boundaries report the
+heat they absorb. At a boundary switch the sample shared by two spans
+holds the new value, so the flows of the earlier span use its own mode.
+
+The function recomputes the flows from the stored temperatures. An
+imbalance above 1e-6 of the total heat handled raises an error. The usual
+cause is a missing load table, which would otherwise give a plausible but
+wrong heat map.
+
+**Periodic state.** `periodic_error` linearises the time steps of the last
+cycle, forms their product M and solves (I − M) e = T(end) − T(start). The
+result e is the distance of the cycle's start from the periodic state for
+every node. The derivation is in
+[note 03](docs/notes/03-transient.md). It is exact without radiation and
+first order in e with it, so confirm a large value by running more cycles.
+A group of nodes without a path to a boundary has no unique periodic state
+and is rejected.
+
+**Alternatives.**
+
+- *Stop when the change per cycle is small.* This is the rule of the
+  constant-power sweep (0.01 K). It understates the distance by the factor
+  1 − r, where r is the fraction of an error kept over a cycle. In the 3U
+  mission the battery changes by 0.043 K over the eighth orbit and is
+  0.077 K from periodic. The 0.01 K rule therefore leaves about 0.02 K
+  there, negligible next to the margins, and the sweep stays unchanged.
+  With τ = 10 P it would leave 0.1 K (V-27).
+- *Estimate r from successive changes.* Cheaper, but the ratio approaches
+  the slowest mode from below and gives one number for all nodes.
+- *Jump to T(start) + e and continue.* Fewer cycles for slow nodes. Not
+  needed yet: the example converges in 16 orbits within seconds.
+
+**Checks.** V-26 compares three link energies in a conductive loop with
+the steady equations of the cycle means, which hold at any step. V-27
+compares the distance of a slow node with the exact exponential. Unit
+tests cover a boundary switch computed by hand, a radiating chain, missing
+loads and the second-order error of the estimate with radiation.
+
+**3U result.** `python examples/cubesat_mission.py` starts at 280 K. After
+the two startup orbits the battery is still 9.6 K from its periodic state,
+so the temperatures of those orbits describe startup only. Illustrative
+inputs, no requirements assessment.

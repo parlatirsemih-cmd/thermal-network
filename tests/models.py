@@ -910,3 +910,69 @@ def v23_uncertainty(b: float = V23_B) -> tuple[float, float, float, float]:
     estimate = linearized_uncertainty(temperature, inputs)["T"]
     mc = monte_carlo(temperature, inputs, samples=V23_N, seed=V23_SEED)
     return float(ref), estimate.u, float(exact), mc.summary()["T"].std
+
+
+# --- V-26: heat through every link of a periodic loop (D-038) ----------------
+
+V26_TOL = 1e-9
+V26_PERIOD = 200.0  # s
+
+
+def v26_heat(dt: float = 25.0) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Return computed and expected heat [J] through a-b, a-sink and b-sink.
+
+    Averaged over a periodic cycle the storage terms vanish, so the mean
+    temperatures of a network without radiation obey the steady equations with
+    the mean loads. This also holds for the discrete solution at any step.
+    """
+    from thermal_network import LoadTable, MissionCase, MissionMode, heat_flows, solve_mission
+
+    ab, a_sink, b_sink = 0.4, 0.2, 0.3
+    m = Model()
+    m.add_node("a", 50.0, 300.0)
+    m.add_node("b", 120.0, 300.0, 0.5)
+    m.add_boundary("sink", 290.0)
+    m.add_conductor("a", "b", ab)
+    m.add_conductor("a", "sink", a_sink)
+    m.add_conductor("b", "sink", b_sink)
+    modes = (MissionMode(0, "off"), MissionMode(20, "on", {"a": 6.0}), MissionMode(50, "off"))
+    ramp = LoadTable([0.0, V26_PERIOD], {"b": [0.0, 4.0]})
+    run = solve_mission(m, MissionCase(V26_PERIOD, modes, repeats=80), dt, ramp)
+    computed = np.array([link.heat_j for link in heat_flows(m, run, ramp).links])
+
+    qa, qb = 6.0 * 30.0 / V26_PERIOD, 0.5 + 2.0  # mean loads [W]
+    det = (ab + a_sink) * (ab + b_sink) - ab**2  # Cramer's rule for the mean rises
+    rise_a = ((ab + b_sink) * qa + ab * qb) / det
+    rise_b = ((ab + a_sink) * qb + ab * qa) / det
+    expected = V26_PERIOD * np.array([ab * (rise_a - rise_b), a_sink * rise_a, b_sink * rise_b])
+    return computed, expected
+
+
+# --- V-27: a slow node far from its periodic state (D-038) -------------------
+
+V27_TOL = 0.001  # K
+
+
+def v27_distance() -> tuple[float, float, float]:
+    """Return estimated distance, exact distance and last-cycle change [K].
+
+    One node with tau = C/G = 10 000 s and a 1000 s cycle: 10 W for 200 s.
+    The periodic state starts each cycle at the rise
+    q/G (exp(-(P - d)/tau) - exp(-P/tau)) / (1 - exp(-P/tau)),
+    and any difference from it decays by exp(-P/tau) per cycle.
+    """
+    from thermal_network import MissionCase, MissionMode, periodic_error, solve_mission
+
+    C, G, q, P, d, cycles = 1000.0, 0.1, 10.0, 1000.0, 200.0, 10
+    m = Model()
+    m.add_node("slow", C, 280.0)
+    m.add_boundary("sink", 280.0)
+    m.add_conductor("slow", "sink", G)
+    case = MissionCase(P, (MissionMode(0, "on", {"slow": q}), MissionMode(d, "off")), (), cycles)
+    run = solve_mission(m, case, 1.0)
+    keep = np.exp(-P * G / C)
+    start = q / G * (np.exp(-(P - d) * G / C) - keep) / (1 - keep)
+    exact = start * keep ** (cycles - 1)
+    first = next(s.first for s in run.spans if s.cycle == cycles - 1)
+    change = float(run.T[-1, 0] - run.T[first, 0])
+    return periodic_error(m, run)["slow"], float(exact), change

@@ -66,6 +66,8 @@ error of a cosine sampled every 30 s, $(\omega \Delta t)^2/12 \approx 1\times10^
 | V-23b | V-23 with a 30 % half-width on G | Seeded sampling where the first-order value is wrong | Exact standard deviation (D-032) | 0.02 relative | sampled 3.72427 K, exact 3.71896 K; linear 3.47179 K is 6.6 % below exact | 1.427e-03 (relative) | pass |
 | V-24 | Heater inside a 280 K spherical shell | Enclosure radiation, support conduction and three input effects | Scalar heat balance and implicit derivatives (D-036) | 1e-6 relative | heater 302.32694 K, standard uncertainty 0.94872 K | 2.384e-07 (relative) | pass |
 | V-25 | Board pulse from 2.35 to 2.60 s | Off-grid switching, internal heat and transient peak | Piecewise exponential response (D-037) | 0.008 K | 280.933198 K at 2.60 s, 2 J | 6.827e-03 K | pass |
+| V-26 | Two nodes and a sink in a conductive loop, pulsed and ramped loads, 200 s cycle, 25 s steps | Heat through every link over a periodic cycle | Steady equations of the cycle means (D-038) | 1e-9 relative | -70.7692 J (a to b), 250.7692 J (a to sink), 429.2308 J (b to sink) | 1.6e-14 (relative, worst of 3 links) | pass |
+| V-27 | One node with τ = 10 cycles, tenth cycle after a cold start | Distance from the periodic state | Exact exponential decay towards the periodic state (D-038) | 0.001 K | 7.8098 K from periodic (exact 7.8094 K), while the last cycle changed by 0.7432 K | 3.7e-04 K | pass |
 
 V-17 convergence (`python experiments/mc_view_factors.py`): for the 3U box
 with N = 10³ … 10⁶ rays per face and ten seeds each, the RMS error over the 30
@@ -154,6 +156,18 @@ by exponential decay with the same 2 s time constant. Check both events,
 2 J of heat and the peak time before testing maximum absolute error over
 the history at a maximum step of 1/32 s. The coarse 1 s test in
 `tests/test_mission.py` checks the same transitions and peak refinement.
+
+V-26 repeats a 200 s cycle 80 times. Node a (50 J/K) receives 6 W for 30 s,
+node b (120 J/K) a constant 0.5 W plus a ramp from 0 to 4 W. Links are
+0.4 W/K between them, 0.2 and 0.3 W/K to a 290 K sink. Storage vanishes
+over a periodic cycle, so the mean temperatures solve the steady equations
+with the mean loads, also for the discrete solution at any step. The two
+links to the sink carry 680 J together, which is the total input.
+
+V-27 heats a 1000 J/K node for 200 s of each 1000 s cycle at 10 W, with a
+0.1 W/K link to the sink. A cycle removes 9.5 % of the distance to the
+periodic state. The change over a cycle is therefore about ten times
+smaller than the distance that remains.
 
 The optional YAML example reproduces the V-03 solution and the transient
 history of the equivalent network built in Python.

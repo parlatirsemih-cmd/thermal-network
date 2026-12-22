@@ -174,11 +174,20 @@ runs. They do not establish temperature accuracy for real hardware.
 Run `python examples/cubesat_mission.py` for two startup orbits with
 standby, payload, safe and downlink modes. The example uses illustrative
 powers and prints the change in peaks as the maximum time step decreases.
-The original [constant-power sweep](examples/cubesat_3u.py) remains the
-reference for hot and cold battery margins.
+It then repeats the orbit until the temperatures are periodic and prints
+the heat into every node. The original
+[constant-power sweep](examples/cubesat_3u.py) remains the reference for
+hot and cold battery margins.
 
 ```python
-from thermal_network import MissionCase, MissionMode, Model, solve_mission
+from thermal_network import (
+    MissionCase,
+    MissionMode,
+    Model,
+    heat_flows,
+    periodic_error,
+    solve_mission,
+)
 
 board = Model()
 board.add_node("board", capacitance=2, T0=280)
@@ -194,6 +203,10 @@ case = MissionCase(
 )
 run = solve_mission(board, case, dt=1 / 32)
 print(run.internal_j["board"], run.electrical_wh, run.T[:, 0].max())
+
+flows = heat_flows(board, run)  # of the last cycle
+print(flows.boundary_j["sink"], flows.nodes["board"].stored_j)  # J
+print(periodic_error(board, run))  # K, at the start of the last cycle
 ```
 
 The board dissipates 2 J. Its electrical input is 2.5 J. The peak is
@@ -208,6 +221,17 @@ The result includes the event samples, so use `run.t` for actual times.
 For each span, `run.t[span.first]` and `run.t[span.last]` bound the active
 mode. See [D-037](DECISIONS.md#d-037-mission-timeline-and-event-handling)
 for repeated cycles, switching conventions and energy accounting.
+
+`heat_flows` integrates the heat through every link and into every node
+over one cycle. Of the board's 2 J, 1.65 J reach the sink within the cycle
+and 0.35 J stay in the board. Pass the same `loads=` as in the run. A
+balance that does not close raises an error.
+
+`periodic_error` estimates how far the last cycle is from the periodic
+state. A small change from one cycle to the next does not prove
+periodicity: in its eighth orbit the 3U battery changes by 0.043 K and is
+0.077 K away
+([D-038](DECISIONS.md#d-038-heat-accounting-and-periodic-state)).
 
 ### Model input from YAML
 

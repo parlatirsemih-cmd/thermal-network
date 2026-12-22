@@ -18,6 +18,10 @@ change between minor versions; such changes are listed under **Changed**.
 - `experiments/s01_bias.py` fits the noiseless plate history and shows how
   much of the parameter error comes from the mesh (D-035 amendment). V-23b
   tests sampling where first-order propagation is 6.6 % low.
+- `heat_flows` integrates conduction, radiation, loads and storage per node
+  and link over one cycle and raises an error if a balance does not close.
+  `periodic_error` estimates each node's distance from the periodic state
+  (D-038, V-26, V-27). The 3U mission example prints both.
 
 ## [0.2.0] - 2026-12-20
 
