@@ -15,6 +15,9 @@ change between minor versions; such changes are listed under **Changed**.
   electrical consumption. Preserve the fixed-step solve_transient API.
 - Add a two-orbit 3U startup example and an analytic off-grid pulse
   check (D-037, V-25).
+- `experiments/s01_bias.py` fits the noiseless plate history and shows how
+  much of the parameter error comes from the mesh (D-035 amendment). V-23b
+  tests sampling where first-order propagation is 6.6 % low.
 
 ## [0.2.0] - 2026-12-20
 

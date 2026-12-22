@@ -878,14 +878,19 @@ def v22_powers() -> tuple[NDArray[np.float64], NDArray[np.float64]]:
 V23_N = 16384
 V23_SEED = 817
 V23_TOL = 0.02
+V23_B = 0.0025  # W/K, 1 % of G: linear and exact std agree to 5e-5
+V23B_B = 0.075  # W/K, 30 % of G: they differ by 7 %, so sampling can tell them apart
 
 
-def v23_uncertainty() -> tuple[float, float, float, float]:
-    """Return analytic linear u, estimated linear u, exact std and sampled std (K)."""
+def v23_uncertainty(b: float = V23_B) -> tuple[float, float, float, float]:
+    """Return analytic linear u, estimated linear u, exact std and sampled std (K).
+
+    ``b`` is the half-width of G [W/K].
+    """
     from thermal_network import UniformInput, linearized_uncertainty, monte_carlo
 
     q, a = 5.0, 0.10
-    g, b = 0.25, 0.0025
+    g = 0.25
     inputs = {
         "Q": UniformInput(q, a, "W", "V-23"),
         "G": UniformInput(g, b, "W/K", "V-23"),

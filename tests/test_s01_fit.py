@@ -27,6 +27,16 @@ def test_identical_model_noiseless_recovery(dataset):
     assert recovered == pytest.approx(truth, rel=study.CONTROL_LIMIT)
 
 
+def test_bias_study_is_zero_when_the_model_made_the_data():
+    from r02_plate import nodal
+    from s01_bias import bias
+
+    result = bias(1, nodal(1, 4).temperature)
+    assert result["rms_truth_K"] == 0
+    assert abs(result["G_percent"]) < 1e-3
+    assert abs(result["eps_percent"]) < 1e-3
+
+
 def test_separated_stages(dataset, monkeypatch):
     folder, out = dataset
     hold = folder / "holdout.csv"

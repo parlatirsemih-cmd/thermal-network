@@ -63,6 +63,7 @@ error of a cosine sampled every 30 s, $(\omega \Delta t)^2/12 \approx 1\times10^
 | V-21 | Circular SSO at 400, 500 and 800 km, six LTANs and six solar longitudes | Inclination and signed β from mean LTAN | J2 advance per revolution and inertial Sun dot orbit normal | 1e-10 deg | 108 cases, -84.272 to 82.970 deg | 4.263e-14 deg | pass |
 | V-22 | Two differently coated faces at ±y on one node, 400 km, β = ±30° | Mean absorbed solar + IR power and emission to space | Illuminated fraction, half-disk Earth view and sum of εA | 1e-12 relative | absorbed 10.429783 / 4.308714 W, emitted 19.290614 W | 2.220e-15 (relative) | pass |
 | V-23 | One node at 280 K + Q/G, independent uniform Q and G | Linear propagation and seeded sampling of the steady solver | Analytic derivatives and exact standard deviation (D-032) | 0.02 relative | linear 0.2581989 K, sampled 0.2572551 K | 3.710e-03 (relative) | pass |
+| V-23b | V-23 with a 30 % half-width on G | Seeded sampling where the first-order value is wrong | Exact standard deviation (D-032) | 0.02 relative | sampled 3.72427 K, exact 3.71896 K; linear 3.47179 K is 6.6 % below exact | 1.427e-03 (relative) | pass |
 | V-24 | Heater inside a 280 K spherical shell | Enclosure radiation, support conduction and three input effects | Scalar heat balance and implicit derivatives (D-036) | 1e-6 relative | heater 302.32694 K, standard uncertainty 0.94872 K | 2.384e-07 (relative) | pass |
 | V-25 | Board pulse from 2.35 to 2.60 s | Off-grid switching, internal heat and transient peak | Piecewise exponential response (D-037) | 0.008 K | 280.933198 K at 2.60 s, 2 J | 6.827e-03 K | pass |
 
@@ -134,6 +135,11 @@ against the latter and the sample standard deviation (16,384 solves,
 PCG64 seed 817) against the former. Report the worse relative error.
 The 2% regression threshold applies to this seeded calculation only.
 A separate unit test checks linear propagation to 1e-6 relative.
+
+In V-23 the exact and first-order references differ by only 5e-5, so the
+case cannot tell which one the sampling follows. V-23b widens b to
+0.075 W/K. The exact standard deviation is then 3.71896 K and the
+first-order value 3.47179 K, a gap more than three times the tolerance.
 
 V-24 compares the heater rise, three signed one-standard-deviation effects
 and combined standard uncertainty against a separate scalar root solve
@@ -352,6 +358,9 @@ within 1e-5 relative error. That test checks the inverse implementation.
 The heater errors cluster in time. Refining only the calibration mesh to
 864 cells at fixed G and ε lowers heater RMS from 0.07675 K to 0.05666 K
 and its one-second correlation from 0.50 to 0.20. Spatial resolution
-contributes to the discrepancy. These results concern one synthetic
-plate, one seed and two excitations. See
+contributes to the discrepancy. Fitting the noiseless FEM history with the
+same 384 cells still gives G −0.72% and ε +1.51%, and −0.40% and +0.63%
+with 864 cells (`python experiments/s01_bias.py --refine`). The mesh error
+is absorbed by the parameters while the RMS stays near 0.03 K. These
+results concern one synthetic plate, one seed and two excitations. See
 [D-035](DECISIONS.md#d-035-bounded-thermal-correlation) for the procedure.

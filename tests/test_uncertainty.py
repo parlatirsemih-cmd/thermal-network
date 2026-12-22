@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 import pytest
-from models import V23_TOL, v23_uncertainty
+from models import V23_TOL, V23B_B, v23_uncertainty
 
 from thermal_network import UniformInput, linearized_uncertainty, monte_carlo
 
@@ -23,6 +23,14 @@ def test_v23_against_two_independent_references():
     assert estimate == pytest.approx(ref, rel=1e-6)
     assert sampled == pytest.approx(exact, rel=V23_TOL)
     assert sampled == pytest.approx(estimate, rel=V23_TOL)
+
+
+def test_v23b_sampling_follows_the_exact_std_not_the_linear_one():
+    ref, estimate, exact, sampled = v23_uncertainty(V23B_B)
+    assert estimate == pytest.approx(ref, rel=1e-3)
+    assert exact / ref == pytest.approx(1.071, abs=1e-3)
+    assert sampled == pytest.approx(exact, rel=V23_TOL)
+    assert abs(sampled / ref - 1) > 2 * V23_TOL
 
 
 def test_signed_effects_and_units():

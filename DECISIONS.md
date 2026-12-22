@@ -1929,6 +1929,24 @@ Recreate the figure with the plot extra after prediction.
 python experiments/s01_plot.py experiments/s01/raw/fit01 --out docs/images/s01_fit.png
 ```
 
+**Amendment, 2026-12-22. Mesh error moves into the parameters.** Fit the
+frozen FEM calibration history itself, without noise, offsets or missing
+rows. The inputs are known, so what remains is the bias of the nodal mesh.
+σ is the noise-only standard deviation of the same fit at 0.05 K.
+
+| Cells | RMS at the FEM inputs (K) | RMS after the fit (K) | G error | ε error |
+|---:|---:|---:|---:|---:|
+| 384 | 0.0307 | 0.0305 | −0.72% (−1.8 σ) | +1.51% (+1.8 σ) |
+| 864 | 0.0144 | 0.0143 | −0.40% (−1.0 σ) | +0.63% (+0.7 σ) |
+
+The fit hardly lowers the residual, yet it moves both parameters. A low
+RMS therefore does not show that the parameters are right. Most of the
++1.95% emissivity error at seed 901 is this bias, not noise. The finer
+mesh roughly halves it. The noise-only standard deviations above are not
+a total uncertainty. Before quoting fitted values, repeat the fit on a
+finer mesh and report the shift. Reproduce with
+`python experiments/s01_bias.py --refine`.
+
 ## D-036 Enclosure example and release checks
 
 2026-12-20 · v0.2.0

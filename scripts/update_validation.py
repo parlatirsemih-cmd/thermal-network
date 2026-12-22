@@ -20,6 +20,7 @@ V-20 reports the largest absolute stack-to-facing-wall view error.
 V-21 reports the worst absolute beta error in degrees and V-22 the worst
 relative error in absorbed or emitted panel power. V-23 compares first-order
 and sampled standard uncertainties to their separate analytic references.
+V-23b repeats the sampling where the exact and linear values differ by 7 %.
 V-24 checks a mixed conduction and enclosure example against implicit derivatives.
 V-25 checks a switched board against its analytic pulse response.
 For V-03 the errors are the worst over all starting guesses. The tolerance is
@@ -97,6 +98,7 @@ from models import (  # noqa: E402
     V18A_SMALL_NS,
     V18B_DT,
     V18B_NS,
+    V23B_B,
     backward_euler_v08,
     box_areas,
     expected_mixed,
@@ -481,6 +483,17 @@ def v23() -> Result:
     return (f"linear {linear:.7f} K, sampled {sampled:.7f} K", error, f"{error:.3e} (relative)")
 
 
+def v23b() -> Result:
+    ref, _, exact, sampled = v23_uncertainty(V23B_B)
+    error = abs(sampled / exact - 1)
+    return (
+        f"sampled {sampled:.5f} K, exact {exact:.5f} K; linear {ref:.5f} K is "
+        f"{100 * (1 - ref / exact):.1f} % below exact",
+        error,
+        f"{error:.3e} (relative)",
+    )
+
+
 def v24() -> Result:
     estimate = linearized_uncertainty(shell_response, shell_inputs, fraction=0.01)["T_K"]
     t, _, effects, u = shell_reference()
@@ -625,6 +638,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-21": v21,
     "V-22": v22,
     "V-23": v23,
+    "V-23b": v23b,
     "V-24": v24,
     "V-25": v25,
     "R-01a": r01a,

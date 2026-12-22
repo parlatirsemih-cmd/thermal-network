@@ -10,6 +10,7 @@ Two kinds of content:
   |---|---|---|
   | `s01_fit.py` | D-035 | Fit a single pulse, predict the held-out profile and audit recovery in separate commands |
   | `s01_residuals.py` | D-035 | Check one-second residual correlations and optionally refine the calibration mesh |
+  | `s01_bias.py` | D-035 amendment | Fit noiseless FEM data to show how far the nodal mesh alone moves the parameters. `--refine` adds 864 cells |
   | `s01_plot.py` | D-035 | Plot the heater history and residuals from both runs (plot extra) |
   | `s01_data.py` | D-034 | Synthetic calibration and holdout files with seeded noise, known offsets and quality flags |
   | `s01_baseline.py` | D-034 | Decompose the calibration residual before fitting |
