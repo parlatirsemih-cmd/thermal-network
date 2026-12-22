@@ -1,8 +1,8 @@
-"""Compare the pre-Step-6 CubeSat to the closed interior (D-020).
+"""Compare the earlier six-link CubeSat to the closed interior (D-020).
 
 Default: rerun the six historical grey-body links and the current model
 with the same exterior, conduction, load and convergence rules. Use
---approx to reproduce the earlier empty-box estimate instead of Step 6.
+--approx to reproduce the earlier empty-box estimate instead of the closed interior.
 
 Historical approximation only:
 View factors, an approximation stated here: the unobstructed view factors of

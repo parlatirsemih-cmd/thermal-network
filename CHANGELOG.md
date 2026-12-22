@@ -7,7 +7,7 @@ change between minor versions; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
-### Step 12 — mission profiles
+### Added
 
 - Add MissionCase, MissionMode and solve_mission for repeated operating
   modes, eclipse intervals, prescribed boundaries and external loads.
@@ -18,7 +18,7 @@ change between minor versions; such changes are listed under **Changed**.
 
 ## [0.2.0] - 2026-12-20
 
-### Step 11 — worked example and release checks
+### Worked example and release checks
 
 - Add notes 06 and 07, a runnable enclosure example and a separate
   scalar reference for its heat balance and signed sensitivities (V-24).
@@ -30,7 +30,7 @@ change between minor versions; such changes are listed under **Changed**.
   Add an installed-wheel CI job with the optional FEM dependency.
   S-01 uses synthetic observations. Hardware correlation remains open.
 
-### Step 10 — bounded thermal correlation
+### Bounded thermal correlation
 
 - Add `FitParameter`, `FitResult`, `Residual`, `fit_thermal_run` and
   `evaluate_thermal_run`. Report active bounds, local identifiability
@@ -39,7 +39,7 @@ change between minor versions; such changes are listed under **Changed**.
   Separate noiseless recovery, synthetic FEM comparison and the
   fixed-parameter mesh check (D-035).
 
-### Step 9 — synthetic plate observations
+### Synthetic plate observations
 
 - Add `read_thermal_csv`, `ThermalRun` and `Observation` for labelled,
   synchronised thermal histories with per-channel quality flags.
@@ -48,7 +48,7 @@ change between minor versions; such changes are listed under **Changed**.
 - The two R-02 implementations now accept one-second heater schedules.
   The original pulse and stored reference remain unchanged.
 
-### Step 8b — separate finite-element comparison
+### Separate finite-element comparison
 
 - R-02 compares a transient plate network with an independently assembled
   scikit-fem solution (D-033). Add a frozen synthetic CSV, a regeneration
@@ -56,7 +56,7 @@ change between minor versions; such changes are listed under **Changed**.
 - The optional `fem` extra enables FEM regeneration. Standard tests and
   the validation table use the stored reference. The solver is unchanged.
 
-### Step 8 — uncertainty and sensitivity
+### Uncertainty and sensitivity
 
 - Add `UniformInput`, `linearized_uncertainty` and `monte_carlo` for independent
   symmetric uniform inputs, with retained failed draws (D-032, V-23).
@@ -64,7 +64,7 @@ change between minor versions; such changes are listed under **Changed**.
   effects, empirical quantiles, CSV/JSON outputs and separate time-step
   and ray-seed checks. The default 3U model retains its original inputs.
 
-### Step 7 — orbit and model inputs
+### Orbit and model inputs
 
 - `CircularOrbit.from_ltan` builds a fixed-β sun-synchronous snapshot from
   altitude, mean LTAN and solar longitude. The helpers `sso_inclination`
@@ -74,7 +74,7 @@ change between minor versions; such changes are listed under **Changed**.
 - `load_model_yaml` reads version 1 networks with the optional `yaml` extra
   (D-031). The `dev` extra includes the reader and its type stubs.
 
-### Step 6b — review of 81e81ba
+### Input guards and distant geometries
 
 - **Changed** — `CircularOrbit` requires at least 100 000 m. Use `400e3` for 400 km.
 - The solvers check the power balance when Newton steps repeatedly hit

@@ -1502,7 +1502,7 @@ seeds to measure scatter after the constraints couple the estimates.
 
 ---
 
-## D-029 Input units, cooling limits and distant geometries (Step 6b)
+## D-029 Input units, cooling limits and distant geometries
 
 **Orbit input.** Require a finite altitude of at least 100 000 m. This
 deliberate domain restriction catches common kilometre inputs. Temperature
@@ -1781,7 +1781,7 @@ Date: 2026-12-20.
 the D-033 FEM calibration history unchanged. Use the same input properties
 and geometry for a separate prediction profile. Neither is hardware data.
 Generate observations in one script and audit the calibration residual
-in another. Parameter estimation and the prediction test belong to Step 10.
+in another. Parameter estimation and the prediction test are separate (D-035).
 
 **Excitation.** The plate begins at 280 K in both runs. Mount and shroud
 remain at 280 K. Intervals are left closed and right open. Both solvers
@@ -1978,23 +1978,24 @@ historical branches and checks that the current model is restored.
 
 ## D-037 Mission timeline and event handling
 
-2026-12-21 · Step 12 · unreleased
+2026-12-21
 
-**Shared data for Steps 12–14.** A run consists of a model with initial
-temperatures and default powers, a MissionCase, optional external loads
-covering one period and a maximum time step. A case supplies the period,
-mode starts, eclipse intervals and repeat count. Each span in MissionResult
+**Shared data for profiles, heaters and requirements.** A run consists of
+a model with initial temperatures and default powers, a MissionCase,
+optional external loads covering one period and a maximum time step. A
+case supplies the period, mode starts, eclipse intervals and repeat
+count. Each span in MissionResult
 identifies a zero-based cycle, mode, shadow flag and endpoint indices into
 the time and temperature arrays. Store time in seconds and temperature
 in kelvin. The end of one span and the start of the next share a sample.
 
-For Step 13, keep heater command, sensor, electrical draw and deposited
-heat separate. For Step 14, associate a limit with a requirement ID,
+For thermostatic heaters, keep heater command, sensor, electrical draw
+and deposited heat separate. For requirements, associate a limit with an ID,
 source, node, applicable modes and operating condition, plus lower and/or
 upper bounds in kelvin. Assess margins, crossings and durations within the
 applicable spans. Equality is allowed at an inclusive limit. Unresolved
 crossings, missing evidence and unconverged runs cannot establish a pass.
-These are interface requirements for later steps. Step 12 reports no
+These are interface requirements for later work. A mission run reports no
 compliance status and assumes no thermostat.
 
 **Power.** Each mode defines absolute internal dissipations on the named
