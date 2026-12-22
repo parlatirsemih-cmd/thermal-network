@@ -2083,9 +2083,12 @@ heat they absorb. At a boundary switch the sample shared by two spans
 holds the new value, so the flows of the earlier span use its own mode.
 
 The function recomputes the flows from the stored temperatures. An
-imbalance above 1e-6 of the total heat handled raises an error. The usual
-cause is a missing load table, which would otherwise give a plausible but
-wrong heat map.
+imbalance above 1e-6 of the local energy scale plus a rounding allowance
+raises an error. The scale sums the magnitudes of incident link transfers
+per step, internal energy inputs per span, net external input and storage
+change at that node. This keeps opposing heat paths from cancelling in the
+tolerance and keeps a high-power node from masking a missing sensor load.
+Cycle balances alone cannot verify the shape or identity of a load table.
 
 **Periodic state.** `periodic_error` linearises the time steps of the last
 cycle, forms their product M and solves (I − M) e = T(end) − T(start). The
@@ -2095,6 +2098,13 @@ every node. The derivation is in
 first order in e with it, so confirm a large value by running more cycles.
 A group of nodes without a path to a boundary has no unique periodic state
 and is rejected.
+
+For purely conductive networks the correction propagates exactly on the
+discrete grid. Reject a periodic temperature below -1e-8 K at any sample
+(the small allowance is for rounding). For a radiative node resting at
+0 K, an uncoupled zero row and column of I − M admit zero correction.
+Other singular estimates raise a diagnostic. Nonlinear estimates and
+between-sample behaviour still need separate feasibility checks.
 
 **Alternatives.**
 
