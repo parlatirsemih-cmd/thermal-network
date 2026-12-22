@@ -13,10 +13,13 @@ import numpy as np
 from thermal_network.loads import LoadTable
 from thermal_network.mission import MissionResult, MissionSpan
 from thermal_network.model import Model
-from thermal_network.solvers import SIGMA, _check_paths_to_boundary, jacobian
+from thermal_network.solvers import SIGMA, TRANSIENT_TOL, _check_paths_to_boundary, jacobian
 
 BALANCE_TOL: float = 1e-6
 """Largest accepted node imbalance, relative to heat handled by that node (D-038)."""
+
+MIN_DECAY: float = 1e-10
+"""Smallest singular value of I - M that periodic_error can resolve (D-038)."""
 
 
 @dataclass(frozen=True)
@@ -172,14 +175,16 @@ def periodic_error(model: Model, result: MissionResult) -> dict[str, float]:
     keeps the fraction r of an error per cycle changes by only (1 - r) of it.
     The estimate solves (I - M) e = T_end - T_start with M the product of the
     linearised time steps, exact for a network without radiation and first
-    order in e otherwise. For conduction alone, reject negative temperatures
-    at the sampled times of the periodic solution. For nonlinear models this
-    estimate alone cannot establish existence or physical feasibility.
+    order in e otherwise. Reject an estimate with negative temperatures at the
+    sampled times. With conduction alone it is the exact periodic solution. For
+    nonlinear models a valid estimate cannot establish existence or physical
+    feasibility.
 
     Raises:
         ValueError: If the nodes do not match the run or a diffusion node has
-            no path to a boundary, the linearised estimate is singular, or
-            the conductive periodic solution drops below zero kelvin.
+            no path to a boundary, some nodes change too little over a cycle
+            to resolve the distance, or the estimated periodic state drops
+            below zero kelvin.
     """
     spans = _cycle(model, result, -1)
     _check_paths_to_boundary(model)
@@ -198,31 +203,39 @@ def periodic_error(model: Model, result: MissionResult) -> dict[str, float]:
     change = (result.T[last] - result.T[first])[free]
     system = np.eye(len(names)) - M
     # A pure radiative node resting at 0 K has zero differential conductance.
-    # Its cycle already repeats. Only pin it when its linearised row and
-    # column are uncoupled, so no change elsewhere is silently discarded.
+    # Its cycle already repeats. Only pin such nodes when they are uncoupled
+    # from all others, so no change elsewhere is silently discarded.
     zero = np.all(result.T[first : last + 1, free] == 0.0, axis=0)
-    isolated = np.all(system == 0.0, axis=0) & np.all(system == 0.0, axis=1)
-    pinned = zero & isolated
-    system[pinned, pinned] = 1.0
-    try:
-        error = np.linalg.solve(system, change)
-    except np.linalg.LinAlgError as exc:
-        raise ValueError("singular periodic estimate: check time scales and coupling") from exc
+    if not np.any(system[np.ix_(zero, ~zero)]) and not np.any(system[np.ix_(~zero, zero)]):
+        system[np.ix_(zero, zero)] = np.eye(int(zero.sum()))
+    decay = float(np.linalg.svd(system, compute_uv=False)[-1])
+    if decay < MIN_DECAY:
+        raise ValueError(
+            "singular periodic estimate: some nodes change too little over one cycle to "
+            "resolve their distance, check time scales and coupling"
+        )
+    error = np.linalg.solve(system, change)
 
-    if not model.radiative_links and np.any(error < 0):
-        # The linear difference evolves homogeneously under identical forcing.
+    if np.any(error < 0):
+        # A small difference evolves homogeneously under identical forcing.
         # Check intermediate samples too, since heating can follow cooling.
-        J = jacobian(model, result.T[first])[block]
+        # Slow decay amplifies the rounding of the temperatures by 1 / decay.
+        peak = float(result.T[first : last + 1, free].max())
+        rounding = 8 * np.finfo(float).eps * peak * (last - first) / decay
         correction = error
         for k in range(first, last + 1):
             if k > first:
                 C_over_h = C / (result.t[k] - result.t[k - 1])
-                correction = np.linalg.solve(np.diag(C_over_h) - J, C_over_h * correction)
+                A = np.diag(C_over_h) - jacobian(model, result.T[k])[block]
+                correction = np.linalg.solve(A, C_over_h * correction)
             predicted = result.T[k, free] + correction
-            if np.any(predicted < -1e-8):
+            if np.any(predicted < -TRANSIENT_TOL - rounding):
                 idx = int(np.argmin(predicted))
+                kind, advice = "solution", "check the loads"
+                if model.radiative_links:
+                    kind, advice = "estimate", "run more cycles or check the loads"
                 raise ValueError(
-                    f"periodic solution below 0 K at node {names[idx]!r}, "
-                    f"t={result.t[k] - result.t[first]:.8g} s: {predicted[idx]:.8g} K"
+                    f"periodic {kind} below 0 K at node {names[idx]!r}, "
+                    f"t={result.t[k] - result.t[first]:.8g} s: {predicted[idx]:.8g} K, {advice}"
                 )
     return dict(zip(names, map(float, error), strict=True))

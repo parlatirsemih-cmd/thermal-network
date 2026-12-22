@@ -2099,12 +2099,21 @@ first order in e with it, so confirm a large value by running more cycles.
 A group of nodes without a path to a boundary has no unique periodic state
 and is rejected.
 
-For purely conductive networks the correction propagates exactly on the
-discrete grid. Reject a periodic temperature below -1e-8 K at any sample
-(the small allowance is for rounding). For a radiative node resting at
-0 K, an uncoupled zero row and column of I − M admit zero correction.
-Other singular estimates raise a diagnostic. Nonlinear estimates and
-between-sample behaviour still need separate feasibility checks.
+Reject a periodic temperature below 0 K at any sample. For purely
+conductive networks the correction propagates exactly on the discrete
+grid, so no physical periodic state exists. With radiation the same check
+applies to the estimate, which cannot be used below 0 K: run more cycles
+or check the loads. One radiative link anywhere must not switch the check
+off, since every spacecraft model has one. The allowance is 1e-6 K, the
+Newton tolerance, plus the rounding of the temperatures divided by the
+smallest singular value of I − M.
+
+Nodes resting at 0 K and uncoupled from all others get zero correction.
+If that singular value is below 1e-10, some nodes change too little over a
+cycle and the function raises an error. Otherwise rounding decides the
+result: a node that loses 1e-14 of its error per cycle would report 0 K
+instead of 20 K. A valid nonlinear estimate and the behaviour between
+samples still need separate feasibility checks.
 
 **Alternatives.**
 

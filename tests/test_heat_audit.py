@@ -77,3 +77,53 @@ def test_zero_kelvin_radiative_equilibrium():
     m.add_radiative_link("plate", "sink", 0.01)
     r = solve_mission(m, fixed(10), 1)
     assert periodic_error(m, r) == {"plate": 0.0}
+
+
+@pytest.mark.parametrize("elsewhere", [False, True])
+def test_radiation_does_not_switch_off_the_zero_kelvin_check(elsewhere):
+    m = Model()
+    m.add_node("cooler", 1000, 300, q=-5)
+    m.add_node("panel", 100, 280, q=5)
+    m.add_boundary("wall", 300)
+    m.add_boundary("space", 3)
+    m.add_conductor("cooler", "wall", 0.01)
+    m.add_radiative_link("panel", "space", 0.02)
+    if not elsewhere:
+        m.add_radiative_link("cooler", "space", 1e-6)
+    r = solve_mission(m, fixed(100), 10)
+    with pytest.raises(ValueError, match="estimate below 0 K at node 'cooler'.*more cycles"):
+        periodic_error(m, r)
+
+
+@pytest.mark.parametrize("G", [1e-2, 1e-3, 1e-4])
+def test_slow_cooling_to_a_zero_kelvin_sink_is_valid(G):
+    """The periodic state is 0 K itself. Rounding may put the estimate just below."""
+    m = Model()
+    m.add_node("part", 1e4, 300)
+    m.add_boundary("sink", 0)
+    m.add_conductor("part", "sink", G)
+    r = solve_mission(m, fixed(10), 0.2)
+    assert periodic_error(m, r)["part"] == pytest.approx(-300, abs=1e-3)
+
+
+def test_distance_lost_in_rounding_is_an_error():
+    m = Model()
+    m.add_node("part", 1e6, 300)
+    m.add_boundary("wall", 280)
+    m.add_conductor("part", "wall", 1e-8)
+    with pytest.raises(ValueError, match="change too little over one cycle"):
+        periodic_error(m, solve_mission(m, fixed(1), 0.1))
+
+
+def test_coupled_nodes_at_rest_at_zero_kelvin():
+    m = Model()
+    m.add_node("a", 1, 0)
+    m.add_node("b", 1, 0)
+    m.add_node("warm", 10, 290)
+    m.add_boundary("space", 0)
+    m.add_boundary("wall", 280)
+    m.add_conductor("a", "b", 0.1)
+    m.add_radiative_link("b", "space", 0.1)
+    m.add_conductor("warm", "wall", 0.5)
+    e = periodic_error(m, solve_mission(m, fixed(10), 1))
+    assert e == {"a": 0, "b": 0, "warm": pytest.approx(-10)}
