@@ -3076,17 +3076,17 @@ limit could ever pass (D-043, D-044). What does the spacecraft have to do?
 |---|---:|---:|---|
 | battery | 0 to 45 | −20 to 60 | GomSpace NanoPower Battery 3500 mAh, DS 1076871, Table 2.1: charging, discharging |
 | payload | −10 to 50 | −10 to 75 | AFRL Table 4.6 (p. 55), called arbitrary there |
-| computer | −25 to 65 | not known | AFRL Table 4.6 |
-| transceiver | −20 to 60 | not known | AFRL Table 4.6 |
-| magnetorquer board | −40 to 70 | not known | AFRL Table 4.6 |
-| long faces | −40 to 125 | not known | AFRL Table 4.6, solar panels |
+| computer | −25 to 65 | not known | ISISPACE product page, same in AFRL Table 4.6 |
+| transceiver | −20 to 60 | not known | same |
+| magnetorquer board | −40 to 70 | not known | same |
+| long faces | −40 to 80 | not known | ISISPACE product page of the solar panels |
 | end faces | −40 to 80 | not known | AFRL Table 4.6, structure |
 
 2. *Attitudes.* It has to operate in nadir pointing and with a long face to the Sun.
    With a long edge or an end to the Sun it only has to survive. This is a rule for
    the operator: do not hold a long edge at the Sun. It would make the battery 8 K
    hotter than nadir pointing (D-044).
-3. *Cells* of 30 % (AFRL p. 27) instead of an assumed 25 %. This changes no
+3. *Cells* of 30 % (ISISPACE, AFRL p. 27) instead of an assumed 25 %. This changes no
    temperature, because only the load leaves the panels as electricity (D-020). It
    changes which orbits can be sustained.
 4. *Survival mode also runs hot*, since a long edge at the Sun is allowed there.
@@ -3100,6 +3100,14 @@ limit could ever pass (D-043, D-044). What does the spacecraft have to do?
 
 The single electronics node of the older examples has no counterpart in these
 sources and keeps its illustrative −20 to 50 °C.
+
+**Amendment: first sources.** The AFRL model is built from ISISPACE products. Their
+product pages give the same limits as AFRL Table 4.6 and the same powers as Table
+4.5 (0.4 W for the computer, 0.48 and 4 W for the transceiver). One value differs:
+the present page of the solar panels allows +80 °C, while the AFRL table has
++125 °C. The lower and newer one applies here. No verdict changes. The company has no
+part in this project, and the results say nothing about its products: outline,
+mounts, coatings and the continuous transmission are assumptions of this example.
 
 **Alternatives.**
 
@@ -3119,7 +3127,7 @@ D-044. The new envelope (°C, margin in K):
 | Part | Hottest operating | Margin | Coldest operating | Margin | Hottest survival | Coldest survival |
 |---|---:|---:|---:|---:|---:|---:|
 | end faces | 40.3 | +39.7 | −35.6 | +4.4 | 44.9 | −64.0 |
-| long faces | 60.7 | +64.3 | −43.6 | −3.6 | 63.5 | −67.3 |
+| long faces | 60.7 | +19.3 | −43.6 | −3.6 | 63.5 | −67.3 |
 | payload | 41.4 | +8.6 | −27.4 | −17.4 | 44.4 | −59.5 |
 | computer | 49.5 | +15.5 | −22.3 | +2.7 | 48.6 | −54.8 |
 | transceiver | 61.2 | −1.2 | −23.6 | −3.6 | 48.0 | −58.0 |
@@ -3144,7 +3152,7 @@ the orbits of the envelope, with the ranges of D-042:
 | transceiver ≥ −20 | −23.6 | −3.6 | 3.8 | −7.4 | 0.20 | fail |
 | magnetorquer board ≤ 70 | 46.6 | +23.4 | 7.4 | +16.0 | 0.10 | pass |
 | magnetorquer board ≥ −40 | −29.0 | +11.0 | 4.5 | +6.5 | 0.35 | pass |
-| long faces ≤ 125 (+y) | 60.7 | +64.3 | 10.4 | +53.9 | 0.15 | pass |
+| long faces ≤ 80 (+y) | 60.7 | +19.3 | 10.4 | +8.9 | 0.15 | pass |
 | long faces ≥ −40 (+z) | −43.7 | −3.7 | 3.7 | −7.4 | 0.76 | fail |
 | end faces ≤ 80 (−x) | 40.3 | +39.7 | 7.0 | +32.7 | 0.11 | pass |
 | end faces ≥ −40 (+x) | −35.7 | +4.3 | 4.0 | +0.4 | 0.49 | unresolved |
@@ -3295,7 +3303,7 @@ above takes its place:
 | transceiver ≥ −20 | −17.0 | +3.0 | heater | +3.0 | 0.26 | pass |
 | magnetorquer board ≤ 70 | 32.6 | +37.4 | 6.2 | +31.2 | 0.07 | pass |
 | magnetorquer board ≥ −40 | −25.6 | +14.4 | 4.1 | +10.3 | 0.22 | pass |
-| long faces (+y) ≤ 125 | 32.9 | +92.1 | 7.4 | +84.7 | 0.04 | pass |
+| long faces (+y) ≤ 80 | 32.9 | +47.1 | 7.4 | +39.7 | 0.04 | pass |
 | long faces (+z) ≥ −40 | −35.5 | +4.5 | 3.2 | +1.3 | 0.22 | pass |
 | end faces (−x) ≤ 80 | 29.4 | +50.6 | 6.1 | +44.5 | 0.17 | pass |
 | end faces (+x) ≥ −40 | −32.5 | +7.5 | 3.3 | +4.1 | 0.14 | pass |
@@ -3371,7 +3379,8 @@ and that the orbits are still extremes.
   raise it.
 - The payload has 0.1 W/K including its cables. This has to be designed and measured.
 - A payload camera or antenna needs an opening. The model has none.
-- 4 mm panels add 0.88 kg of aluminium for thermal reasons alone.
+- 4 mm panels add 0.88 kg of aluminium for thermal reasons alone. The panels of
+  ISISPACE are typically 1.2 to 2.0 mm thick, so these would be a custom part.
 - The network is that of D-044 with all its assumptions.
 
 ## D-048 Warnings for inputs in a likely wrong unit

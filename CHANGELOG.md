@@ -55,7 +55,8 @@ change between minor versions; such changes are listed under **Changed**.
 
 - The 3U example uses published temperature limits and cells of 30 %. It has to
   operate in two attitudes and to survive in five. Whether the cells carry an
-  orbit is judged with the environment of a whole orbit (D-046).
+  orbit is judged with the environment of a whole orbit. The limits of the electronics
+  and the solar panels come from ISISPACE product pages (D-046).
 - The cells of the 3U example deliver exactly the electricity used inside,
   in every case. Before, hot cases turned all sunlight into heat and added
   the dissipation on top, and cold cases removed 5.4 W while only 2.3 W was

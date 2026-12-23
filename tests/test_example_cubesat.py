@@ -24,7 +24,7 @@ def test_every_value_has_a_source_or_is_marked_illustrative() -> None:
         if datum.source != ILLUSTRATIVE:
             assert any(
                 key in datum.source
-                for key in ("AFRL", "DELFT", "GOMSPACE", "KAUDER", "NIST", "IAU")
+                for key in ("AFRL", "DELFT", "GOMSPACE", "ISISPACE", "KAUDER", "NIST", "IAU")
             ), name
 
 

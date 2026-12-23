@@ -16,6 +16,15 @@ Sources:
   the row of the electrical power system, which includes the batteries. The
   antenna, 0.04 W, is counted with the transceiver. Table 4.6 (p. 55) gives the
   temperature limits. The guide calls those of the payload arbitrary.
+- ISISPACE: product pages, read on 2026-12-23. The AFRL model is built from products
+  of this company, so they are the first source of its limits. The company has no part
+  in this project.
+  "ISIS On Board Computer" (isispace.nl/?p=2263): -25 to +65 degC, 0.4 W.
+  "VHF uplink/UHF downlink Full Duplex Transceiver" (isispace.nl/?p=2381):
+  -20 to +60 degC, 0.48 W receiving, 4 W transmitting.
+  "iMTQ Magnetorquer Board" (isispace.nl/?p=2384): -40 to +70 degC, 196 g, below 1.2 W.
+  "Satellite Solar Panels" (isispace.nl/product/small-satellite-solar-panels):
+  -40 to +80 degC, cells of 30 %, 1.2 to 2.0 mm thick.
 - GOMSPACE: "NanoPower Battery 3500 mAh", data sheet DS 1076871, revision 1.0.0,
   January 2026, Table 2.1: one lithium-ion cell for small satellites.
 - DELFT: D. Patadia, "Reduced Thermal Modeling and Material Property Database for
@@ -84,7 +93,7 @@ DATA: dict[str, Datum] = {
     "bright_eps": Datum(0.14, "KAUDER Table 4.5 (p. 44), Alodyne Aluminum 6061-T2, eps_n"),
     "foil_eps": Datum(0.03, "KAUDER Table 4.9 (p. 49), 425-3M Aluminum Foil tape, eps_n"),
     # upper limit of the electrical output (D-020, D-046)
-    "cell_efficiency": Datum(0.30, "AFRL p. 27, triple-junction cells of the 3U panel"),
+    "cell_efficiency": Datum(0.30, "ISISPACE, solar panels, and AFRL p. 27"),
     # --- internal units
     "stack_mass": Datum(0.8, ILLUSTRATIVE),  # kg; specific heat taken as aluminium's
     "stack_power": Datum(2.0, ILLUSTRATIVE),  # W
@@ -136,18 +145,18 @@ DATA: dict[str, Datum] = {
     "G_stack_end_face": Datum(0.3, ILLUSTRATIVE),  # stack to each end face (mounting)
     "G_battery_stack": Datum(0.05, ILLUSTRATIVE),  # weak on purpose: a slow mode
     # --- operating limits (D-046) [degC]
-    "limit_long_face": Datum(-40.0, "AFRL Table 4.6, solar panels"),
-    "limit_long_face_max": Datum(125.0, "AFRL Table 4.6, solar panels"),
+    "limit_long_face": Datum(-40.0, "ISISPACE, solar panels, and AFRL Table 4.6"),
+    "limit_long_face_max": Datum(80.0, "ISISPACE, solar panels"),
     "limit_end_face": Datum(-40.0, "AFRL Table 4.6, structure"),
     "limit_end_face_max": Datum(80.0, "AFRL Table 4.6, structure"),
     "limit_payload": Datum(-10.0, "AFRL Table 4.6, payload, chosen arbitrarily there"),
     "limit_payload_max": Datum(50.0, "AFRL Table 4.6, payload, chosen arbitrarily there"),
-    "limit_obc": Datum(-25.0, "AFRL Table 4.6, on-board computer"),
-    "limit_obc_max": Datum(65.0, "AFRL Table 4.6, on-board computer"),
-    "limit_transceiver": Datum(-20.0, "AFRL Table 4.6, transceiver"),
-    "limit_transceiver_max": Datum(60.0, "AFRL Table 4.6, transceiver"),
-    "limit_magnetorquer": Datum(-40.0, "AFRL Table 4.6, magnetorquer"),
-    "limit_magnetorquer_max": Datum(70.0, "AFRL Table 4.6, magnetorquer"),
+    "limit_obc": Datum(-25.0, "ISISPACE, computer, and AFRL Table 4.6"),
+    "limit_obc_max": Datum(65.0, "ISISPACE, computer, and AFRL Table 4.6"),
+    "limit_transceiver": Datum(-20.0, "ISISPACE, transceiver, and AFRL Table 4.6"),
+    "limit_transceiver_max": Datum(60.0, "ISISPACE, transceiver, and AFRL Table 4.6"),
+    "limit_magnetorquer": Datum(-40.0, "ISISPACE, magnetorquer, and AFRL Table 4.6"),
+    "limit_magnetorquer_max": Datum(70.0, "ISISPACE, magnetorquer, and AFRL Table 4.6"),
     "limit_battery": Datum(0.0, "GOMSPACE Table 2.1, charging"),
     "limit_battery_max": Datum(45.0, "GOMSPACE Table 2.1, charging"),
     "limit_stack": Datum(-20.0, ILLUSTRATIVE),  # one node for all electronics
