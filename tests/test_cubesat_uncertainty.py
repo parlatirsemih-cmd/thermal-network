@@ -86,7 +86,7 @@ def test_the_nominal_run_is_the_run_of_the_case_list(case: str) -> None:
     mode, attitude, key = study.SETTING[case]
     run = cases.solve(mode, attitude, key, steps=90)
     assert run is not None
-    ours = study.response(case, steps=90)(study.NOMINAL)
+    ours = study.response(study.SETTING[case], steps=90)(study.NOMINAL)
     for j, name in enumerate(cube.NODES):
         assert ours[name + "_min_K"] == pytest.approx(run.T[:, j].min(), abs=1e-9)
         assert ours[name + "_max_K"] == pytest.approx(run.T[:, j].max(), abs=1e-9)
@@ -123,7 +123,9 @@ def test_a_power_range_changes_heat_and_electricity_together(
     monkeypatch.setattr(cube, "case_table", spy)
     monkeypatch.setattr(cube, "periodic_run", stop)
     with pytest.raises(RuntimeError, match="enough"):
-        study.response("cold operating", steps=90)(study.NOMINAL | {"stack_power": 1.1})
+        study.response(study.SETTING["cold operating"], steps=90)(
+            study.NOMINAL | {"stack_power": 1.1}
+        )
     power = study.COLD.power
     assert seen["used"] == pytest.approx(1.1 * power["stack"] + power["battery"])
     assert seen["delivered"] == pytest.approx(seen["used"])
@@ -173,10 +175,13 @@ def test_range_shifts_use_both_ends_and_combine_as_a_root_sum_of_squares() -> No
 def test_study_pairing_and_exports(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     offset = {"hot operating": 40.0, "cold operating": 0.0, "survival": -30.0}
 
-    def cheap(case, *, steps, ray_seed=study.RAY_SEED):
+    def cheap(orbit, *, steps, ray_seed=study.RAY_SEED):
         def run(x):
             return {
-                f"{name}_{side}_K": 280 + x["battery_resistance"] + offset[case] + 1 / steps
+                f"{name}_{side}_K": 280
+                + x["battery_resistance"]
+                + offset[orbit[0].name]
+                + 1 / steps
                 for name in cube.NODES
                 for side in ("min", "max")
             }

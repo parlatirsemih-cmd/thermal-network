@@ -32,6 +32,12 @@ change between minor versions; such changes are listed under **Changed**.
   attitudes and three power modes, and marks orbits on which the cells cannot
   deliver the load (D-040).
 
+- `Requirement`, `Allowance`, `assess` and `governing_case`: temperature limits
+  per mode or at switch-on, margins with and without an uncertainty allowance,
+  start and duration of every breach, and verdicts that a missing allowance,
+  case or convergence check keeps from passing (D-043, V-29, V-29b).
+  `examples/cubesat_requirements.py` checks the 3U example.
+
 ### Changed
 
 - The cells of the 3U example deliver exactly the electricity used inside,

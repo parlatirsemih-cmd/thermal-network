@@ -2693,3 +2693,125 @@ which would act much like ε), plate conductivity, heat capacity of the panels,
 interior view factors, cell efficiency. Missing physics is not covered: in the
 cold sweep of D-020 the electricity balance and the battery radiation moved
 the battery by 6.1 and 5.4 K, more than all inputs together here.
+
+## D-043 Requirements, margins and verdicts
+
+Date: 2026-12-23.
+
+**Question.** When may a run be said to meet a temperature requirement? A
+computed extreme inside the limits is not enough: inputs are uncertain (D-042),
+runs can be unconverged (D-038), and orbits can be missing (D-040).
+
+**Decision.** A `Requirement` has an id, a source, a node, inclusive limits and
+the mission modes in which they hold, throughout or only at switch-on.
+`assess` checks it on the computed samples of those modes:
+
+```math
+m = \min(T_{\max,\mathrm{limit}} - \max T,\; \min T - T_{\min,\mathrm{limit}}), \qquad
+m_\delta = m - \delta
+```
+
+δ is the uncertainty allowance. The first line that applies gives the verdict:
+
+| Condition | Verdict |
+|---|---|
+| no limit given | not assessed |
+| m < 0 | fail |
+| no allowance given | not assessed |
+| m_δ < 0 | fail with allowance |
+| no estimate of the numerical error, or m_δ smaller than it | unresolved |
+| otherwise | pass |
+
+- *The user supplies δ* per requirement, with its source. There is no default,
+  because a default would soon be quoted as evidence. Zero is allowed but needs
+  a source as well.
+- *A failure needs no evidence, a pass needs all of it.* The two kinds of
+  failure stay apart: one exists in the nominal model, the other only once the
+  uncertainty is counted.
+- *A requirement without a known limit* can be registered. It then shows up as
+  not assessed instead of being forgotten.
+
+**Numerical error.** It is the sum of two parts.
+
+1. *Time step.* The user passes a second run of the same case in which every
+   step is divided. With the largest step ratio ρ and the largest change d of a
+   node's temperature at equal times, the first-order error of the coarser run
+   is d / (1 − ρ). Two runs cannot show that the order is reached, so the
+   estimate is multiplied by 3. This is the factor of Roache's grid convergence
+   index for two grids
+   ([NPARC tutorial](https://www.grc.nasa.gov/www/wind/valid/tutorial/spatconv.html)).
+   Comparing whole histories leaves no room for errors that cancel in the
+   extremes. A step that is not divided is rejected: a pulse shorter than both
+   steps would change nothing and hide its error.
+2. *Repeated operation.* Unless the run is judged as it is, for example a
+   start-up, add the largest distance of any node from the periodic state
+   (`periodic_error`, D-038). A thermostat may never repeat its pattern. Then
+   compare the extremes of two successive halves of the assessed cycles. If a
+   fraction q of an error survives one half, q / (1 − q) times that change is
+   still to come. Count it if it exceeds the change itself.
+
+No separate tolerance is needed: the error has to fit into the margin that is
+left. A small margin therefore asks for a finer run.
+
+**Breaches.** Start and end of every excursion beyond the limit come from
+linear interpolation between samples. They touch across modes and cycles. The
+verdict uses the samples only. A breach that starts and ends between two samples is
+missed. It can be about h² |T''| / 8 high, of second order in the step.
+
+**Several cases.** `governing_case` takes every case in which the requirement
+has to hold. The worst verdict decides, the smallest margin among equal ones.
+A case without a result, or a mode that was never run, prevents a pass. This
+is how an orbit without enough power (D-040) stays visible.
+
+**Alternatives.**
+
+- *One number, m_δ, and its sign.* Hides which of the failures is certain and
+  whether anything was checked.
+- *A fixed tolerance for convergence, such as 0.1 K.* Too strict for a margin
+  of 20 K and too loose for one of 0.05 K.
+- *Allowance per node.* A node has a hot and a cold limit, and their
+  uncertainties differ, 8.1 and 5.1 K for the 3U battery.
+- *Charge and discharge limits tied to eclipse.* The battery also discharges
+  in sunlight. Define a mode for it instead.
+
+**Choosing δ.** Listed inputs give a computed value (D-042). It does not see
+what was never listed. The handbook's indicative values by project phase cover
+that better. Use the larger of the two. For a node held by a thermostat δ from
+an uncontrolled run does not apply. Its reserve is heater power, so check the
+duty cycle with the worst inputs.
+
+**Checks.** V-29 and V-29b compare margins and breach times with the exact
+periodic solution of one node. The reported numerical error covers the actual
+one at three step sizes and is three times as large, as intended. Unit tests
+cover equality at a limit, several breaches, joins across cycles, modes,
+switch-on, an unsettled slow node, a thermostat that never repeats, a slow
+node next to such a thermostat, undivided steps and missing cases.
+A separately written second-order solution of the 3U gives the same times
+below the limit: 38.0 minutes for the stack, 13.2 for +z and 5.8 for +y.
+
+**3U result.** `python examples/cubesat_requirements.py` checks the operating
+limits in the two orbits that set the envelope of each part, P/360, twelfth
+orbit, δ from the ranges of D-042 in the same orbit. All limits are
+illustrative (°C, K).
+
+| Limit | Reached | Margin | δ | Left | Numerical error | Orbits run | Verdict |
+|---|---:|---:|---:|---:|---:|---|---|
+| battery ≤ 40 | 47.6 | −7.6 | 8.1 | −15.7 | 0.02 | fail | fail |
+| battery ≥ 0 | −18.9 | −18.9 | 5.1 | −24.0 | 0.16 | fail | fail |
+| stack ≤ 50 | 49.8 | +0.2 | 8.0 | −7.7 | 0.02 | fail with allowance | fail with allowance |
+| stack ≥ −20 | −25.8 | −5.8 | 4.1 | −9.9 | 0.20 | fail | fail |
+| long faces ≤ 85 (+y) | 62.3 | +22.7 | 9.8 | +12.9 | 0.11 | pass | not assessed |
+| long faces ≥ −40 (+z) | −42.8 | −2.8 | 3.8 | −6.6 | 0.76 | fail | fail |
+| end faces ≤ 85 (+x) | 46.1 | +38.9 | 7.5 | +31.4 | 0.07 | pass | not assessed |
+| end faces ≥ −40 (−x) | −33.0 | +7.0 | 4.7 | +2.4 | 0.83 | pass | not assessed |
+| battery, stack in survival | | | | | | not assessed | not assessed |
+
+- The battery is above its limit for the whole hot orbit and below it for the
+  whole cold orbit. The stack is too cold for 38 minutes per orbit.
+- The stack's +0.2 K looked like a pass in D-040. Its allowance is 8.0 K.
+- Nothing passes. With an end face to the Sun the cells cannot carry the
+  operating load, so no repeatable orbit exists there. Either the limits
+  exclude that attitude or the battery charge has to be followed in time.
+
+**Limits.** Only temperature limits: no rates of change, no gradients within a
+unit. δ is one number per requirement and case and does not vary in time.

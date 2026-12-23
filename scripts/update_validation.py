@@ -1,6 +1,6 @@
 """Compute the validation cases and fill their rows in VALIDATION.md.
 
-Fills the "Obtained", "Error" and "Status" columns of V-01..V-28, R-01a, R-01b and R-02.
+Fills the "Obtained", "Error" and "Status" columns of V-01..V-29, R-01a, R-01b and R-02.
 "Error" is the largest absolute temperature error over the diffusion nodes, and in
 brackets a relative error:
 
@@ -25,6 +25,7 @@ V-24 checks a mixed conduction and enclosure example against implicit derivative
 V-25 checks a switched board against its analytic pulse response.
 V-26 compares link heat over a periodic cycle, V-27 the distance from a periodic state.
 V-28 checks a sampled thermostat against exact exponentials, V-28b its duty cycle.
+V-29 checks the margins of a periodic temperature, V-29b the times beyond a limit.
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
@@ -101,6 +102,7 @@ from models import (  # noqa: E402
     V18B_DT,
     V18B_NS,
     V23B_B,
+    V29,
     backward_euler_v08,
     box_areas,
     expected_mixed,
@@ -145,6 +147,8 @@ from models import (  # noqa: E402
     v27_distance,
     v28_errors,
     v28b_duty,
+    v29_assessment,
+    v29_exact,
     worst_z,
 )
 from r02_plate import compare, nodal, reference  # noqa: E402
@@ -565,6 +569,29 @@ def v28b() -> Result:
     return f"duty cycle {duty:.5f} (continuous {exact:.5f})", error, f"{error:.1e} (relative)"
 
 
+def v29() -> Result:
+    a = v29_assessment()
+    lower, upper, _ = v29_exact()
+    assert a.margin_lower_k is not None and a.margin_upper_k is not None
+    error = max(abs(a.margin_lower_k - lower), abs(a.margin_upper_k - upper))
+    return (
+        f"{a.margin_lower_k:.3f} K to the lower and {a.margin_upper_k:.3f} K to the upper limit "
+        f"(exact {lower:.3f}, {upper:.3f}), estimated error {a.numerical_k:.3f} K",
+        error,
+        f"{error:.1e} K",
+    )
+
+
+def v29b() -> Result:
+    breaches = np.array(v29_assessment().breaches) - 11 * V29["period"]
+    exact = np.array(v29_exact()[2])
+    if breaches.shape != exact.shape:
+        raise SystemExit(f"V-29b found {len(breaches)} breaches instead of {len(exact)}")
+    error = float(np.abs(breaches - exact).max())
+    text = ", ".join(f"{a:.1f} to {b:.1f}" for a, b in breaches)
+    return f"{text} s", error, f"{error:.2f} s"
+
+
 def r01a() -> Result:
     worst, worst_beta, closed_worst = 0.0, 0.0, 0.0
     for beta, (closed, tss) in R01A_TABLE.items():
@@ -684,6 +711,8 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-27": v27,
     "V-28": v28,
     "V-28b": v28b,
+    "V-29": v29,
+    "V-29b": v29b,
     "R-01a": r01a,
     "R-01b": r01b,
     "R-02": r02,

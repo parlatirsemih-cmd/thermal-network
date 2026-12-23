@@ -42,6 +42,7 @@ first-order standard uncertainty for the stated input ranges. See
 | Run a seasonal orbit example | [SSO panel](examples/sso_panel.py) | LTAN, seasonal angle, step size |
 | Screen a design | [Full 3U sweep](examples/cubesat_3u.py) | Negative margins, cold and hot cases |
 | Compare attitudes and power modes | [3U case list](examples/cubesat_cases.py) | Setting attitude, orbits without enough power |
+| Check temperature limits | [3U requirements](examples/cubesat_requirements.py) | Allowance, missing cases, numerical error |
 | Rank uncertain inputs | [Paired 3U study](examples/cubesat_uncertainty.py) | Ranges, failed draws, sample stability |
 | Fit a plate and predict a second run | [Synthetic observations](#synthetic-plate-observations) | Residuals, bounds, parameter correlation |
 
@@ -277,6 +278,52 @@ limits for 2.8 Wh per orbit, while the stack stays below its own. It does
 nothing for the hot one, and stuck on would take the battery to 58 °C there.
 All inputs are illustrative ([D-039](DECISIONS.md#d-039-thermostatic-heaters),
 [D-041](DECISIONS.md#d-041-the-battery-also-radiates-to-the-stack)).
+
+### Requirements and margins (unreleased)
+
+`assess` checks temperature limits in the modes where they apply. A limit
+passes only with an uncertainty allowance, its source and a second run with
+smaller steps.
+
+```python
+from thermal_network import (
+    Allowance,
+    MissionCase,
+    MissionMode,
+    Model,
+    Requirement,
+    assess,
+    solve_mission,
+)
+
+m = Model()
+m.add_node("board", capacitance=100, T0=290)
+m.add_boundary("frame", 290)
+m.add_conductor("board", "frame", 0.2)
+modes = (MissionMode(0, "idle"), MissionMode(500, "payload", {"board": 4}))
+run, finer = (solve_mission(m, MissionCase(2000, modes, repeats=10), dt) for dt in (10, 5))
+
+limit = Requirement("T-1", "board", "data sheet", lower_k=263, upper_k=313, modes=("payload",))
+allowance = {"T-1": Allowance(5.0, "early design estimate")}
+(result,) = assess(m, run, [limit], allowance, finer=finer, startup_cycles=9)
+print(result.verdict)  # fail with allowance
+print(result.margin_k, result.adjusted_margin_k)  # 3.7 and -1.3 K
+```
+
+| Verdict | Meaning |
+|---|---|
+| pass | Margin left after the allowance and the numerical error |
+| fail | Beyond the limit, with the time and duration of every breach |
+| fail with allowance | Inside the limit, but by less than the allowance |
+| unresolved | Too close for the numerical error, or no finer run |
+| not assessed | No limit, no allowance, or a required case is missing |
+
+`governing_case` combines one requirement over several cases. For a node held
+by a thermostat, look at the heater's duty cycle as well: its temperature
+margin says little about the power left. `python examples/cubesat_requirements.py`
+checks the 3U example. The battery, the stack and three long faces fail. No
+limit passes, because one attitude has no sustainable orbit
+([D-043](DECISIONS.md#d-043-requirements-margins-and-verdicts)).
 
 ### Model input from YAML
 

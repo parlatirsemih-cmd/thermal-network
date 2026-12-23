@@ -9,11 +9,14 @@ from types import MappingProxyType
 from typing import Literal
 
 import numpy as np
+from numpy.typing import NDArray
 
 from thermal_network.loads import LoadTable
 from thermal_network.mission import MissionResult, MissionSpan
 from thermal_network.model import Model
 from thermal_network.solvers import SIGMA, TRANSIENT_TOL, _check_paths_to_boundary, jacobian
+
+Matrix = NDArray[np.float64]
 
 BALANCE_TOL: float = 1e-6
 """Largest accepted node imbalance, relative to heat handled by that node (D-038)."""
@@ -179,6 +182,30 @@ def heat_flows(
     )
 
 
+def _repeats(result: MissionResult) -> bool:
+    """Whether the last two cycles switch the heaters alike. True without thermostats."""
+    if all(heater.fault is not None for heater in result.heaters):
+        return True
+    last = result.spans[-1].cycle
+    patterns = []
+    for cycle in (last, last - 1):
+        spans = [s for s in result.spans if s.cycle == cycle]
+        patterns.append([(s.first - spans[0].first, s.heaters_on) for s in spans])
+    return patterns[0] == patterns[1]
+
+
+def _cycle_map(model: Model, result: MissionResult, first: int, last: int) -> Matrix:
+    """What the linearised steps between two samples leave of a temperature error."""
+    free = ~model.boundary_mask()
+    C = model.capacitances()[free]
+    M = np.eye(len(C))
+    for k in range(first + 1, last + 1):
+        C_over_h = C / (result.t[k] - result.t[k - 1])
+        A = np.diag(C_over_h) - jacobian(model, result.T[k])[np.ix_(free, free)]
+        M = np.linalg.solve(A, C_over_h[:, None] * M)
+    return M
+
+
 def periodic_error(model: Model, result: MissionResult) -> dict[str, float]:
     """Estimated distance of the last cycle from the periodic state [K], per node.
 
@@ -203,16 +230,11 @@ def periodic_error(model: Model, result: MissionResult) -> dict[str, float]:
             below zero kelvin.
     """
     spans = _cycle(model, result, -1)
-    if any(heater.fault is None for heater in result.heaters):
-        patterns = [
-            [(s.first - part[0].first, s.heaters_on) for s in part]
-            for part in (spans, _cycle(model, result, -2) if spans[-1].cycle else [])
-        ]
-        if patterns[0] != patterns[1]:
-            raise ValueError(
-                "the heaters switched differently in the last two cycles: run more cycles. "
-                "If the pattern never repeats, compare averages over several cycles"
-            )
+    if not _repeats(result):
+        raise ValueError(
+            "the heaters switched differently in the last two cycles: run more cycles. "
+            "If the pattern never repeats, compare averages over several cycles"
+        )
     _check_paths_to_boundary(model)
     free = ~model.boundary_mask()
     names = [n.name for n in model.nodes if not n.boundary]
@@ -220,12 +242,8 @@ def periodic_error(model: Model, result: MissionResult) -> dict[str, float]:
         return {}
     block = np.ix_(free, free)
     C = model.capacitances()[free]
-    M = np.eye(len(names))
     first, last = spans[0].first, spans[-1].last
-    for k in range(first + 1, last + 1):
-        C_over_h = C / (result.t[k] - result.t[k - 1])
-        A = np.diag(C_over_h) - jacobian(model, result.T[k])[block]
-        M = np.linalg.solve(A, C_over_h[:, None] * M)
+    M = _cycle_map(model, result, first, last)
     change = (result.T[last] - result.T[first])[free]
     system = np.eye(len(names)) - M
     # A pure radiative node resting at 0 K has zero differential conductance.

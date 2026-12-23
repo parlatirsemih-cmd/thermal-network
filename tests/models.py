@@ -21,7 +21,21 @@ from analytic_solutions import (
 )
 from numpy.typing import NDArray
 
-from thermal_network import SIGMA, LoadTable, Model, net_heat, solve_steady, solve_transient
+from thermal_network import (
+    SIGMA,
+    Assessment,
+    LoadTable,
+    MissionCase,
+    MissionMode,
+    MissionResult,
+    Model,
+    Requirement,
+    assess,
+    net_heat,
+    solve_mission,
+    solve_steady,
+    solve_transient,
+)
 from thermal_network.view_factors import Rectangle
 
 T_SPACE = 3.0  # K, deep-space sink used by the radiative cases
@@ -1038,3 +1052,49 @@ def v28b_duty(sample_s: float = 0.1) -> tuple[float, float]:
     )
     t_on, t_off = np.log(20.0 / 18.0), np.log(32.0 / 30.0)
     return float(on / (last - first)), float(t_on / (t_on + t_off))
+
+
+# --- V-29: margins and breaches of a periodic temperature (D-043) --------------
+
+V29_TOL = 0.05  # K, margins
+V29B_TOL = 1.0  # s, start and end of every breach
+V29 = {"C": 100.0, "G": 0.1, "sink": 280.0, "power": 10.0, "period": 2000.0, "on": 600.0,
+       "lower": 300.0, "upper": 320.0}  # fmt: skip
+
+
+def v29_runs(dt: float = 1.0, repeats: int = 12) -> tuple[Model, MissionResult, MissionResult]:
+    """A node heated for 600 s of every 2000 s, and the same run with half the step."""
+    m = Model()
+    m.add_node("part", V29["C"], V29["sink"])
+    m.add_boundary("sink", V29["sink"])
+    m.add_conductor("part", "sink", V29["G"])
+    modes = (
+        MissionMode(0.0, "on", {"part": V29["power"]}),
+        MissionMode(V29["on"], "off", {"part": 0.0}),
+    )
+    case = MissionCase(V29["period"], modes, repeats=repeats)
+    return m, solve_mission(m, case, dt), solve_mission(m, case, dt / 2)
+
+
+def v29_exact() -> tuple[float, float, list[tuple[float, float]]]:
+    """Margins [K] to the lower and upper limit and the breaches [s] of one cycle.
+
+    With x the rise above the sink and x_inf = P / G the periodic solution is
+    x_inf - (x_inf - x_min) exp(-t / tau) with the heat on and
+    x_max exp(-(t - t_on) / tau) with the heat off.
+    """
+    tau, x_inf = V29["C"] / V29["G"], V29["power"] / V29["G"]
+    on, period = V29["on"], V29["period"]
+    x_max = x_inf * (1.0 - np.exp(-on / tau)) / (1.0 - np.exp(-period / tau))
+    x_min = x_max * np.exp(-(period - on) / tau)
+    low, high = V29["lower"] - V29["sink"], V29["upper"] - V29["sink"]
+    up = [tau * np.log((x_inf - x_min) / (x_inf - x)) for x in (low, high)]
+    down = [on + tau * np.log(x_max / x) for x in (low, high)]
+    breaches = [(0.0, up[0]), (up[1], down[1]), (down[0], period)]
+    return x_min - low, high - x_max, [(float(a), float(b)) for a, b in breaches]
+
+
+def v29_assessment(dt: float = 1.0) -> Assessment:
+    m, run, finer = v29_runs(dt)
+    limits = Requirement("TEMP", "part", "V-29", V29["lower"], V29["upper"])
+    return assess(m, run, [limits], {}, finer=finer, startup_cycles=11)[0]

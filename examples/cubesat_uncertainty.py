@@ -30,7 +30,8 @@ from cubesat_3u_data import DATA, value
 from thermal_network import CircularOrbit, UniformInput, design_environments, monte_carlo
 
 HOT, COLD, SURVIVAL = cases.MODES
-SETTING: dict[str, tuple[cases.Mode, str, cases.Key]] = {
+Orbit = tuple[cases.Mode, str, cases.Key]  # power mode, attitude, environment and beta
+SETTING: dict[str, Orbit] = {
     # the orbits that set the battery's envelope in examples/cubesat_cases.py
     "hot operating": (HOT, "long edge to Sun", (1800.0, "hot_olr", 70.218)),
     "cold operating": (COLD, "nadir", (1800.0, "cold_olr", 0.0)),
@@ -80,9 +81,9 @@ def thermal_inputs(x: Values) -> cube.ThermalInputs:
     )
 
 
-def response(case: str, *, steps: int, ray_seed: int = RAY_SEED) -> Callable[[Values], Values]:
+def response(orbit: Orbit, *, steps: int, ray_seed: int = RAY_SEED) -> Callable[[Values], Values]:
     """Extremes of every node [K]. Only the unit flux tables are shared by the draws."""
-    mode, attitude, (averaging, environment, beta) = SETTING[case]
+    mode, attitude, (averaging, environment, beta) = orbit
     u = cases.units(attitude, beta)
     env = design_environments(value("inclination"), averaging)[environment]
     period = CircularOrbit(value("altitude"), beta).period
@@ -129,7 +130,8 @@ def combined(shifts: dict[str, tuple[Values, Values]], output: str) -> float:
 
 
 def study(case: str, folder: Path, samples: int, seed: int, steps: int) -> bool:
-    evaluate = response(case, steps=steps)
+    orbit = SETTING[case]
+    evaluate = response(orbit, steps=steps)
     mc = monte_carlo(evaluate, INPUTS, samples=samples, seed=seed)
     names = [name + "_" + side + "_K" for name in cube.NODES for side in ("min", "max")]
     stem = case.replace(" ", "_")
@@ -144,8 +146,8 @@ def study(case: str, folder: Path, samples: int, seed: int, steps: int) -> bool:
 
     nominal = evaluate(NOMINAL)
     shifts = range_shifts(evaluate, nominal)
-    refined = response(case, steps=2 * steps)(NOMINAL)
-    other_rays = response(case, steps=steps, ray_seed=RAY_SEED + 1)(NOMINAL)
+    refined = response(orbit, steps=2 * steps)(NOMINAL)
+    other_rays = response(orbit, steps=steps, ray_seed=RAY_SEED + 1)(NOMINAL)
     checkpoints = sorted({samples // 2, samples})
     summaries = {n: mc.summary(count=n) for n in checkpoints}
     reports = {
@@ -161,7 +163,7 @@ def study(case: str, folder: Path, samples: int, seed: int, steps: int) -> bool:
     }
     write_json(folder / f"{stem}.json", reports)
 
-    side = "max" if SETTING[case][0].hot else "min"
+    side = "max" if orbit[0].hot else "min"
     for node in ("battery", "stack"):
         target = f"{node}_{side}_K"
         s = summaries[samples][target]

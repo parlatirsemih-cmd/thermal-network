@@ -37,6 +37,7 @@ from thermal_network.model import (
 )
 from thermal_network.orbit import CircularOrbit, sso_beta_deg, sso_inclination
 from thermal_network.radiosity import add_enclosure, radiosity_R
+from thermal_network.requirements import Allowance, Assessment, Requirement, assess, governing_case
 from thermal_network.solvers import SIGMA, jacobian, net_heat, solve_steady, solve_transient
 from thermal_network.uncertainty import UniformInput, linearized_uncertainty, monte_carlo
 from thermal_network.view_factors import (
@@ -49,6 +50,8 @@ from thermal_network.view_factors import (
 )
 
 __all__ = [
+    "Allowance",
+    "Assessment",
     "Attitude",
     "SIGMA",
     "CircularOrbit",
@@ -70,12 +73,14 @@ __all__ = [
     "Observation",
     "RadiativeLink",
     "Rectangle",
+    "Requirement",
     "Residual",
     "Surface",
     "ThermalRun",
     "UniformInput",
     "add_enclosure",
     "albedo_view_factor",
+    "assess",
     "averaging_time",
     "box_rectangles",
     "box_view_factors",
@@ -83,6 +88,7 @@ __all__ = [
     "earth_view_factor",
     "evaluate_thermal_run",
     "fit_thermal_run",
+    "governing_case",
     "grey_body_R",
     "heat_flows",
     "jacobian",
