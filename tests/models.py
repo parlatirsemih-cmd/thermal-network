@@ -9,6 +9,7 @@ are for unit tests.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import replace
 
@@ -1193,3 +1194,26 @@ def v31_ranges(dt: float = 2.0) -> dict[str, tuple[float, float, float, float]]:
         for name, C in V31_C.items()
         for T in (run.T[:, m.index(name)],)
     }
+
+
+# --- V-32: hemispherical from normal emissivity (D-052) ------------------------
+
+V32_NORMALS = (0.4, 0.5, 0.67, 0.82, 0.88, 0.96, 0.99, 0.999)
+# J. B. Heaney, NASA GSFC, January 1974 (NTRS 19740009173), p. 7: silver coated
+# Teflon of 5 mil at 300 K, near-normal with a reflectometer (accuracy 0.010,
+# typical value of 21 samples) and hemispherical from calorimetry.
+V32B_NORMAL, V32B_CALORIMETRIC = 0.805, 0.76
+
+
+def v32_exact(normal: float) -> float:
+    """Fresnel's equations for a non-metal integrated over the hemisphere in closed form."""
+    r = math.sqrt(1.0 - normal)
+    n = (1.0 + r) / (1.0 - r)
+    n2, n4 = n * n, n**4
+    return (
+        0.5
+        - (3 * n + 1) * (n - 1) / (6 * (n + 1) ** 2)
+        - n2 * (n2 - 1) ** 2 / (n2 + 1) ** 3 * math.log((n - 1) / (n + 1))
+        + 2 * n**3 * (n2 + 2 * n - 1) / ((n2 + 1) * (n4 - 1))
+        - 8 * n4 * (n4 + 1) / ((n2 + 1) * (n4 - 1) ** 2) * math.log(n)
+    )

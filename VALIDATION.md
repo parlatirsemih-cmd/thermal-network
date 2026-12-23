@@ -74,6 +74,8 @@ error of a cosine sampled every 30 s, $(\omega \Delta t)^2/12 \approx 1\times10^
 | V-29b | Same run | Start and end of three breaches, linear between samples | Logarithms of the same exponentials (D-043) | 1.0 s | 0.0 to 85.4, 373.2 to 865.8, 1559.3 to 2000.0 s | 0.27 s | pass |
 | V-30 | V-28 with the heater stuck on, a cutoff opening at 300 K and closing at 296 K, read every 10 s | Cutoff in series with a failed thermostat | Exact exponentials with their own switching decisions (D-045) | 0.02 K | 9 switches at the same readings, at most 300.04 K | 2.8e-03 K | pass |
 | V-31 | Two plates that only radiate, 150 and 2700 J/K, 5.5 W for 3240 s and 0.5 W for 2160 s, 2 s steps | Periodic state found directly | Closed-form heating and cooling times of a radiating plate (D-049) | 0.02 K | thin 257.954 to 298.598 K (exact 257.948, 298.603), thick 279.088 to 281.487 K (exact 279.088, 281.487) | 6.7e-03 K | pass |
+| V-32 | Smooth non-metals with normal emissivities from 0.4 to 0.999 | Hemispherical emissivity from a normal one | Fresnel's equations integrated in closed form (D-052) | 1e-12 | 0.4: 0.4247, 0.5: 0.5142, 0.67: 0.6582, 0.82: 0.7812, 0.88: 0.8317, 0.96: 0.9082, 0.99: 0.9518, 0.999: 0.9825 | 1.3e-15 | pass |
+| V-32b | Silver coated Teflon, 5 mil, 300 K, measured normal emissivity 0.805 ± 0.010 | The same conversion on a real coating | 0.76 from calorimetry, Heaney, NASA GSFC 1974, p. 7 (D-052) | 0.010 (accuracy of the normal value) | 0.769 | 0.009 (1.2%) | pass |
 
 V-17 convergence (`python experiments/mc_view_factors.py`): for the 3U box
 with N = 10³ … 10⁶ rays per face and ten seeds each, the RMS error over the 30
@@ -195,6 +197,16 @@ C dT/dt = q − σRT⁴ has a closed form for the time between two temperatures.
 reference finds the coldest temperature from which the plate, heated for the time
 in sunlight, cools back in exactly the time in eclipse. R is 0.01 m², the sink at
 0 K. The error is that of the time step: it is ten times larger at 20 s.
+
+V-32 checks the integration only: both sides use Fresnel's equations for a smooth,
+opaque surface. V-32b asks whether that is good enough for a real coating. The normal
+value is typical for 21 samples, the calorimetric one comes from other samples of the
+same material. Its tolerance is the stated accuracy of the reflectometer. The film is
+partly transparent and has silver behind it, so Fresnel's equations do not describe it
+exactly. The function follows the published curves of
+NASA/TP-2005-212792, figures 1.1-5 and 1.1-6, within 0.001 for non-metals and 0.002
+for metals (`tests/test_emissivity.py`). No measured pair was found for paint,
+anodize or solar cells.
 
 The optional YAML example reproduces the V-03 solution and the transient
 history of the equivalent network built in Python.

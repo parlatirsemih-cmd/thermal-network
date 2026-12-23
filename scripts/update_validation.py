@@ -28,6 +28,7 @@ V-28 checks a sampled thermostat against exact exponentials, V-28b its duty cycl
 V-29 checks the margins of a periodic temperature, V-29b the times beyond a limit.
 V-30 checks a heater that is stuck on behind its cutoff.
 V-31 compares the periodic state of two radiating plates with a closed form.
+V-32 compares the hemispherical emissivity with a closed form, V-32b with a measurement.
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
@@ -105,6 +106,9 @@ from models import (  # noqa: E402
     V18B_NS,
     V23B_B,
     V29,
+    V32_NORMALS,
+    V32B_CALORIMETRIC,
+    V32B_NORMAL,
     backward_euler_v08,
     box_areas,
     expected_mixed,
@@ -153,6 +157,7 @@ from models import (  # noqa: E402
     v29_exact,
     v30_errors,
     v31_ranges,
+    v32_exact,
     worst_z,
 )
 from r02_plate import compare, nodal, reference  # noqa: E402
@@ -170,6 +175,7 @@ from thermal_network import (  # noqa: E402
     box_view_factors,
     earth_view_factor,
     grey_body_R,
+    hemispherical_emissivity,
     linearized_uncertainty,
     net_heat,
     orbital_loads,
@@ -589,6 +595,19 @@ def v31() -> Result:
     return text, error, f"{error:.1e} K"
 
 
+def v32() -> Result:
+    computed = [hemispherical_emissivity(e) for e in V32_NORMALS]
+    error = max(abs(a - v32_exact(e)) for a, e in zip(computed, V32_NORMALS, strict=True))
+    text = ", ".join(f"{e:g}: {a:.4f}" for e, a in zip(V32_NORMALS, computed, strict=True))
+    return text, error, f"{error:.1e}"
+
+
+def v32b() -> Result:
+    computed = hemispherical_emissivity(V32B_NORMAL)
+    error = abs(computed - V32B_CALORIMETRIC)
+    return f"{computed:.3f}", error, f"{error:.3f} ({error / V32B_CALORIMETRIC:.1%})"
+
+
 def v29() -> Result:
     a = v29_assessment()
     lower, upper, _ = v29_exact()
@@ -735,6 +754,8 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-29b": v29b,
     "V-30": v30,
     "V-31": v31,
+    "V-32": v32,
+    "V-32b": v32b,
     "R-01a": r01a,
     "R-01b": r01b,
     "R-02": r02,

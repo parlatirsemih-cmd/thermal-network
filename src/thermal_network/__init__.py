@@ -10,6 +10,7 @@ from thermal_network.correlation import (
     fit_thermal_run,
 )
 from thermal_network.design_environments import averaging_time, design_environments
+from thermal_network.emissivity import hemispherical_emissivity
 from thermal_network.environment import (
     Environment,
     Surface,
@@ -96,6 +97,7 @@ __all__ = [
     "governing_case",
     "grey_body_R",
     "heat_flows",
+    "hemispherical_emissivity",
     "jacobian",
     "linearized_uncertainty",
     "load_model_yaml",
