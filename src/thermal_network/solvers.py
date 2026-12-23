@@ -39,6 +39,69 @@ TRANSIENT_MAX_ITER: int = 30
 """Newton iterations allowed per transient time step (D-011)."""
 
 
+class _Links:
+    """The links of a model as index and value arrays.
+
+    A solve evaluates the balance in every Newton iteration of every step.
+    Reading the links once, instead of each time, is most of its speed.
+    """
+
+    def __init__(self, model: Model) -> None:
+        self.n = model.n_nodes
+        self.G, self.a, self.b = self._arrays(model, [(c.a, c.b, c.G) for c in model.conductors])
+        radiative = [(r.a, r.b, SIGMA * r.R) for r in model.radiative_links]
+        self.R, self.ra, self.rb = self._arrays(model, radiative)
+        self.conduction = self._operator(self.G, self.a, self.b)
+        self.radiation = self._operator(self.R, self.ra, self.rb)
+
+    @staticmethod
+    def _arrays(
+        model: Model, links: list[tuple[str, str, float]]
+    ) -> tuple[NDArray[np.float64], NDArray[np.intp], NDArray[np.intp]]:
+        return (
+            np.array([value for *_, value in links], dtype=np.float64),
+            np.array([model.index(a) for a, *_ in links], dtype=np.intp),
+            np.array([model.index(b) for _, b, _ in links], dtype=np.intp),
+        )
+
+    def _operator(
+        self, value: NDArray[np.float64], a: NDArray[np.intp], b: NDArray[np.intp]
+    ) -> NDArray[np.float64]:
+        """Matrix L with L @ x = heat into every node for the fluxes value (x_a - x_b)."""
+        L = np.zeros((self.n, self.n), dtype=np.float64)
+        for i, j, sign in ((a, a, -1.0), (b, b, -1.0), (a, b, 1.0), (b, a, 1.0)):
+            np.add.at(L, (i, j), sign * value)
+        return L
+
+    def _check(self, T: NDArray[np.float64]) -> NDArray[np.float64]:
+        T = np.asarray(T, dtype=np.float64)
+        if T.shape != (self.n,):
+            raise ValueError(f"T must have shape ({self.n},), got {T.shape}")
+        return T
+
+    def net_heat(self, loads: NDArray[np.float64], T: NDArray[np.float64]) -> NDArray[np.float64]:
+        T = self._check(T)
+        Q = loads.copy()  # always 0 for boundary nodes
+        # Compute the flux of a link once, from a to b. Add it at one end and
+        # subtract it at the other, so that nothing is lost to rounding.
+        T4 = T**4
+        for value, a, b, x in (
+            (self.G, self.a, self.b, T),
+            (self.R, self.ra, self.rb, T4),
+        ):
+            flux = value * (x[a] - x[b])
+            Q += np.bincount(b, flux, self.n) - np.bincount(a, flux, self.n)
+        # No special case for boundaries: a boundary has no load, so its entry
+        # is the heat that the network sends into it, i.e. the heat it absorbs.
+        return Q
+
+    def jacobian(self, T: NDArray[np.float64]) -> NDArray[np.float64]:
+        # d(flux)/dT_k acts on column k: G for conduction, 4 sigma R T_k^3 for
+        # radiation.
+        T = self._check(T)
+        return np.asarray(self.conduction + self.radiation * (4.0 * T**3), dtype=np.float64)
+
+
 def net_heat(model: Model, T: NDArray[np.float64]) -> NDArray[np.float64]:
     """Net heat flow into every node [W] at temperatures ``T`` [K].
 
@@ -56,32 +119,7 @@ def net_heat(model: Model, T: NDArray[np.float64]) -> NDArray[np.float64]:
     Raises:
         ValueError: If ``T`` does not have shape (n_nodes,).
     """
-    T = np.asarray(T, dtype=np.float64)
-    if T.shape != (model.n_nodes,):
-        raise ValueError(f"T must have shape ({model.n_nodes},), got {T.shape}")
-
-    # Start from the internal loads (always 0 for boundary nodes);
-    # model.loads() returns a new array.
-    Q = model.loads()
-
-    # Each link: compute the flux once, add it at one end, subtract it at the
-    # other. flux_ab is the heat flowing from a to b, i.e. into b.
-    for c in model.conductors:
-        ia, ib = model.index(c.a), model.index(c.b)
-        flux_ab = c.G * (T[ia] - T[ib])
-        Q[ia] -= flux_ab
-        Q[ib] += flux_ab
-
-    for r in model.radiative_links:
-        ia, ib = model.index(r.a), model.index(r.b)
-        flux_ab = SIGMA * r.R * (T[ia] ** 4 - T[ib] ** 4)
-        Q[ia] -= flux_ab
-        Q[ib] += flux_ab
-
-    # No special case for boundaries: a boundary has no load, so its entry is
-    # exactly the sum of the fluxes the network sends into it, i.e. the heat it
-    # absorbs.
-    return Q
+    return _Links(model).net_heat(model.loads(), T)
 
 
 def jacobian(model: Model, T: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -105,33 +143,7 @@ def jacobian(model: Model, T: NDArray[np.float64]) -> NDArray[np.float64]:
     Raises:
         ValueError: If ``T`` does not have shape (n_nodes,).
     """
-    T = np.asarray(T, dtype=np.float64)
-    n = model.n_nodes
-    if T.shape != (n,):
-        raise ValueError(f"T must have shape ({n},), got {T.shape}")
-
-    J = np.zeros((n, n), dtype=np.float64)
-
-    # Same pattern as net_heat. A link carries flux_ab(T_a, T_b) out of a and
-    # into b, so it adds four entries: -/+ d(flux_ab)/dT_a in column a, and
-    # -/+ d(flux_ab)/dT_b in column b.
-    def add_link(ia: int, ib: int, dflux_dTa: float, dflux_dTb: float) -> None:
-        J[ia, ia] -= dflux_dTa
-        J[ib, ia] += dflux_dTa
-        J[ia, ib] -= dflux_dTb
-        J[ib, ib] += dflux_dTb
-
-    for c in model.conductors:
-        # flux_ab = G (T_a - T_b)
-        add_link(model.index(c.a), model.index(c.b), c.G, -c.G)
-
-    for r in model.radiative_links:
-        # flux_ab = sigma R (T_a^4 - T_b^4)
-        ia, ib = model.index(r.a), model.index(r.b)
-        k = 4.0 * SIGMA * r.R
-        add_link(ia, ib, k * T[ia] ** 3, -k * T[ib] ** 3)
-
-    return J
+    return _Links(model).jacobian(T)
 
 
 def solve_steady(
@@ -202,14 +214,15 @@ def solve_steady(
         )
 
     free_idx = np.flatnonzero(free)
+    links, q = _Links(model), model.loads()
     steps: list[float] = []  # max |dT| of each full Newton step, for diagnostics
 
     before_limits = None
     for iteration in range(1, max_iter + 1):
         if iteration == max_iter - 3:
             before_limits = T[free]
-        F = net_heat(model, T)[free]
-        J = jacobian(model, T)[np.ix_(free, free)]
+        F = links.net_heat(q, T)[free]
+        J = links.jacobian(T)[np.ix_(free, free)]
         try:
             # float64 explicitly: older NumPy stubs type solve() as generic floating.
             dT = np.asarray(np.linalg.solve(J, -F), dtype=np.float64)
@@ -469,6 +482,8 @@ def _integrate_uniform(
         history[1:] = T
         return history
 
+    links, q = _Links(model), model.loads()
+    block = np.ix_(free, free)
     C_over_h = model.capacitances()[free] / h
     names = [model.nodes[i].name for i in np.flatnonzero(free)]
 
@@ -482,10 +497,10 @@ def _integrate_uniform(
         for iteration in range(TRANSIENT_MAX_ITER):
             if iteration == TRANSIENT_MAX_ITER - 4:
                 before_limits = T[free]
-            R = C_over_h * (T[free] - T_prev) - net_heat(model, T)[free] - q_table
+            R = C_over_h * (T[free] - T_prev) - links.net_heat(q, T)[free] - q_table
             # C / h - J is strictly column diagonally dominant (the columns of
             # J sum to zero), so it is never singular.
-            A = np.diag(C_over_h) - jacobian(model, T)[np.ix_(free, free)]
+            A = np.diag(C_over_h) - links.jacobian(T)[block]
             dT = np.asarray(np.linalg.solve(A, -R), dtype=np.float64)
             step = float(np.abs(dT).max())
             if step < TRANSIENT_TOL:

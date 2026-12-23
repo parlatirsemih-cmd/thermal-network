@@ -14,7 +14,7 @@ from numpy.typing import NDArray
 from thermal_network.loads import LoadTable
 from thermal_network.mission import MissionResult, MissionSpan
 from thermal_network.model import Model
-from thermal_network.solvers import SIGMA, TRANSIENT_TOL, _check_paths_to_boundary, jacobian
+from thermal_network.solvers import SIGMA, TRANSIENT_TOL, _check_paths_to_boundary, _Links
 
 Matrix = NDArray[np.float64]
 
@@ -198,10 +198,11 @@ def _cycle_map(model: Model, result: MissionResult, first: int, last: int) -> Ma
     """What the linearised steps between two samples leave of a temperature error."""
     free = ~model.boundary_mask()
     C = model.capacitances()[free]
+    links, block = _Links(model), np.ix_(free, free)
     M = np.eye(len(C))
     for k in range(first + 1, last + 1):
         C_over_h = C / (result.t[k] - result.t[k - 1])
-        A = np.diag(C_over_h) - jacobian(model, result.T[k])[np.ix_(free, free)]
+        A = np.diag(C_over_h) - links.jacobian(result.T[k])[block]
         M = np.linalg.solve(A, C_over_h[:, None] * M)
     return M
 
@@ -267,10 +268,11 @@ def periodic_error(model: Model, result: MissionResult) -> dict[str, float]:
         peak = float(result.T[first : last + 1, free].max())
         rounding = 8 * np.finfo(float).eps * peak * (last - first) / decay
         correction = error
+        links = _Links(model)
         for k in range(first, last + 1):
             if k > first:
                 C_over_h = C / (result.t[k] - result.t[k - 1])
-                A = np.diag(C_over_h) - jacobian(model, result.T[k])[block]
+                A = np.diag(C_over_h) - links.jacobian(result.T[k])[block]
                 correction = np.linalg.solve(A, C_over_h * correction)
             predicted = result.T[k, free] + correction
             if np.any(predicted < -TRANSIENT_TOL - rounding):
