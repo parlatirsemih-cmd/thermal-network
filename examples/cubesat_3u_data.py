@@ -74,6 +74,10 @@ DATA: dict[str, Datum] = {
     "battery_mass": Datum(0.25, ILLUSTRATIVE),  # kg
     "battery_specific_heat": Datum(1000.0, ILLUSTRATIVE),  # J/(kg K)
     "battery_power": Datum(0.3, ILLUSTRATIVE),  # W
+    # battery pack inside the stack: its whole surface radiates to the boards (D-041)
+    "battery_side": Datum(0.09, ILLUSTRATIVE),  # m, square pack
+    "battery_thickness": Datum(0.02, ILLUSTRATIVE),  # m
+    "battery_eps_eff": Datum(0.75, ILLUSTRATIVE),  # pack and boards together, view factor 1
     # --- power per operating mode, examples/cubesat_cases.py only (D-040) [W]
     "hot_stack_power": Datum(4.12, "AFRL Table 4.5, hot case operational, 4.25 W in total"),
     "hot_battery_power": Datum(0.13, "AFRL Table 4.5, hot case operational, EPS row"),

@@ -175,4 +175,5 @@ def test_3u_battery_heater_example():
     held = example.study(*setup, example.HEATER, steps=90)
     assert bare["battery_max"] < 0 < held["battery_min"]
     assert held["stack_min"] < -20  # the battery heater does not rescue the stack
+    assert held["wh"] * 3600 < 0.70 * example.HEATER.power_w * setup[2]  # duty cycle
     assert held["wh_first_half"] == pytest.approx(held["wh_second_half"], rel=0.01)

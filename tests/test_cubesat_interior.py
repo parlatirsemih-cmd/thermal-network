@@ -67,7 +67,8 @@ def test_grouped_links_reproduce_surface_powers() -> None:
 def test_only_exterior_sees_space_and_no_legacy_links() -> None:
     m = c.build(dict.fromkeys(c.NODES, 280.0))
     links = [(r.a, r.b, r.R) for r in m.radiative_links if r.b != "space"]
-    assert links == list(interior().links)
+    # the pack radiates to the stack only: 0.75 * (2 * 0.09 * 0.09 + 4 * 0.09 * 0.02) m^2
+    assert links == [*interior().links, ("battery", "stack", pytest.approx(0.01755))]
     assert len(legacy_links()) == 6
     assert not set(links).intersection(legacy_links())
     exterior = [(r.a, r.R) for r in m.radiative_links if r.b == "space"]
@@ -145,7 +146,7 @@ def test_refined_links_match_add_enclosure() -> None:
 
 
 @pytest.mark.parametrize(
-    ("case", "beta", "expected"), [("cold_olr", 0.0, -40.666), ("hot_olr", 70.218, 61.586)]
+    ("case", "beta", "expected"), [("cold_olr", 0.0, -40.715), ("hot_olr", 70.218, 61.600)]
 )
 def test_nominal_panel_extremes(case: str, beta: float, expected: float) -> None:
     """Regression only. The V-20 reference is independent of these temperatures."""

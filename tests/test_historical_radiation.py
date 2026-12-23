@@ -23,6 +23,8 @@ def test_comparison_builds_both_networks(monkeypatch, approx):
 
     monkeypatch.setattr(cube, "main", build_once)
     study.main(quick=True, approx=approx)
-    assert links[0] == study.legacy_links(seed=37)
-    assert links[1] == (study.approximate_links(seed=37) if approx else original(seed=2026))
+    battery = ("battery", "stack", cube.battery_exchange_area())  # the same in both (D-041)
+    assert links[0] == [*study.legacy_links(seed=37), battery]
+    new = study.approximate_links(seed=37) if approx else original(seed=2026)
+    assert links[1] == [*new, battery]
     assert cube.internal_radiation is original

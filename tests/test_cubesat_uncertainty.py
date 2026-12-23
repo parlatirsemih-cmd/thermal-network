@@ -72,7 +72,7 @@ def test_nominal_battery_minimum():
     """Regression only: a changed model shows up here, a wrong one does not."""
     result = study.response("cold_olr", steps=720)(study.NOMINAL)
     assert len(result) == 16
-    assert result["battery_min_K"] == pytest.approx(261.107119, abs=1e-5)
+    assert result["battery_min_K"] == pytest.approx(255.718834, abs=1e-5)
 
 
 def test_study_pairing_and_exports(tmp_path, monkeypatch):

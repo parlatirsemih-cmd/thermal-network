@@ -280,12 +280,15 @@ illustrative; the workflow is the point.
    Enforce closure and reciprocity, then solve the diffuse-grey radiosity
    equations. Each stack face receives different irradiation, even though
    all six have the same temperature. Sum the six heat flows **after**
-   solving for reflections. Only exterior surfaces radiate to space.
+   solving for reflections. Only exterior surfaces radiate to space. The
+   battery exchanges heat with the stack only, through its mount and by
+   radiation. Near 0 °C the radiation is the larger of the two: 0.08 W/K
+   against 0.05 W/K (D-041).
 2. **Time constants.** For each node the local $\tau_i = C_i/|J_{ii}|$
    (chapter 3) picks its averaging time. The slowest *mode* of
    $\mathbf C^{-1}\mathbf J$ says how many orbits the run needs before it
-   becomes periodic. They can differ a lot: the stack alone looks like 792 s,
-   but through the battery the slowest mode is 6816 s.
+   becomes periodic. They can differ a lot: the stack alone looks like 736 s,
+   the battery like 2013 s, but together their slowest mode takes 4993 s.
 3. **Loads are linear in the environment.** A load table for unit solar
    flux, unit albedo and unit OLR is computed once per β; each of the six
    cases is then a weighted sum. Solar cells: the electricity they deliver
@@ -307,7 +310,7 @@ illustrative; the workflow is the point.
    and β and compare $h = P/180$ with $h/2$ and $h/4$. The largest changes
    relative to $h$ are 0.07 K and 0.11 K. Scaling by 2 and 4/3 respectively
    gives two first-order estimates of the error at $h$ (section 3.5).
-   The larger of the two estimates is 0.14 K.
+   The larger of the two estimates is 0.15 K.
    If either estimate reaches 0.5 K, repeat the entire sweep at half
    the step. This checks the selected extremes.
    It does not bound the time error for every orbit.
@@ -319,7 +322,7 @@ illustrative; the workflow is the point.
 This sweep keeps one attitude and one power. Neither is a safe default. With
 a long edge to the Sun two long faces are lit at once, and the battery of the
 example gets 8 K hotter than with nadir pointing. With an end face to the Sun
-the cells see reflected light only: the battery drops to −53 °C on the
+the cells see reflected light only: the battery drops to −54 °C on the
 survival load, and the operating load cannot be sustained at all.
 `examples/cubesat_cases.py` runs these combinations (D-040).
 
@@ -340,7 +343,7 @@ one segment of the joint and half the neighbouring plate in series.
 On a 4×4 grid the peak of the area mean drops by 1.78 K relative to the
 single-node result. The hottest cell is just 0.03 K cooler than that
 single node, yet the instantaneous spread reaches 5.04 K. The coldest cell
-is 0.40 K colder. Compare a component limit with the temperature where
+is 0.38 K colder. Compare a component limit with the temperature where
 the component sits. The 2×2 and 4×4 peaks still differ, so this study
 does not establish spatial convergence.
 

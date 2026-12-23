@@ -40,6 +40,11 @@ change between minor versions; such changes are listed under **Changed**.
   used. Battery extremes change from −18.1 and 44.8 °C to −12.0 and 42.2 °C,
   both still outside the illustrative limits (D-020 amendment). The mission,
   heater, uncertainty and panel studies are rerun.
+- The battery of the 3U example also radiates to the stack, about 0.08 W/K at
+  0 °C on top of the 0.05 W/K mount. Battery extremes of the nadir sweep
+  change from −12.0 and 42.2 °C to −17.4 and 38.6 °C, those of the case list
+  from −15.5 and 49.1 °C to −18.9 and 47.6 °C. The heater example needs 3.0
+  instead of 1.5 W (D-041).
 
 ### Fixed
 

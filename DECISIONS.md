@@ -1123,6 +1123,9 @@ panel (`experiments/cubesat_node_count.py`):
 *Not covered.* Hot and cold cases still share one load of 2.3 W, and only
 nadir pointing is swept.
 
+*Later change.* The battery now also radiates to the stack. D-041 has the
+current numbers of this sweep and of the repeated studies.
+
 ---
 
 ## D-021 Notes site: Zensical with MathJax, published to GitHub Pages — accepted
@@ -2348,6 +2351,9 @@ changes by 0.02 W or less. Same settings as above:
   pattern now repeats every orbit: whether it does depends on the case.
 - Stuck on in the hot case, the battery reaches 74 °C.
 
+**Later change.** With battery radiation 1.5 W are too little and the example
+uses 3.0 W. D-041 has the current numbers.
+
 ## D-040 Case list: attitude and power mode
 
 Date: 2026-12-23.
@@ -2440,7 +2446,140 @@ Envelope over all usable orbits, with margins to the illustrative limits:
 A separately written second-order solution of nine of these cases agrees
 within 0.1 K at the battery.
 
+**Later change.** The battery now also radiates to the stack. D-041 has the
+current tables. The setting attitudes stay the same.
+
 **Limits.** No survival limits are given, so that mode has no margins. Only
 one roll angle per Sun-pointing attitude, no tumbling, no heater and no
 battery charge over time. The cells cover the long faces completely, which
 overstates the power available.
+
+## D-041 The battery also radiates to the stack
+
+Date: 2026-12-23.
+
+**Question.** The battery of the 3U example had one path to the rest of the
+spacecraft, a 0.05 W/K mount. A pack between boards also exchanges heat by
+radiation. Does leaving that out matter?
+
+**Decision.** Add one radiative link between the battery and the stack. Two
+parallel grey surfaces of area A with a small gap exchange
+
+```math
+q = \varepsilon_{\mathrm{eff}} A \, \sigma (T_b^4 - T_s^4), \qquad
+\varepsilon_{\mathrm{eff}} = \frac{1}{1/\varepsilon_1 + 1/\varepsilon_2 - 1}
+```
+
+| Input | Value | Status |
+|---|---:|---|
+| Pack | 90 × 90 × 20 mm | illustrative |
+| A, whole surface | 0.0234 m² | from the pack |
+| ε_eff | 0.75 | illustrative, two surfaces of ε = 0.86 give 0.754 |
+
+Near a temperature T the link acts like 4 σ ε_eff A T³ = 0.081 W/K at 0 °C,
+more than the mount. The two together are 2.6 times the old connection.
+
+**Assumptions.**
+
+- The whole surface sees the stack. The four narrow sides, 31 % of the area,
+  would partly see the panels instead.
+- The pack is wider than the 80 mm block that stands for the stack in the
+  interior geometry. It is only a surface here and does not enter the ray
+  tracing.
+- Pack and stack each have one temperature. The boards next to a warm
+  battery would be warmer than the rest.
+
+**Alternatives.**
+
+- *Raise the mount conductance.* Gives the same number at one temperature, but
+  would hide which part is contact and which is radiation.
+- *Trace rays between the pack and separate boards.* Needs a board layout that
+  the example does not have.
+- *Leave it out as a margin.* It is a margin in one direction only, see below.
+
+**Results.** All 3U studies are repeated. The averaging time of the battery
+stays 1800 s, although its own time constant drops from 5000 s to 2013 s. The
+slowest mode of the network drops from 6816 s to 4993 s.
+
+*Sweep of D-020* (`python examples/cubesat_3u.py`, 710 runs, estimated
+time-step error 0.15 K, °C). "Old" is the envelope of the 2026-12-22 amendment.
+
+| Node | Min old | Min new | Max old | Max new | Margins cold / hot (K) |
+|---|---:|---:|---:|---:|---:|
+| +x | −32.4 | −32.4 | 37.1 | 37.0 | +7.6 / +48.0 |
+| −x | −33.1 | −32.9 | 39.4 | 39.3 | +7.1 / +45.7 |
+| ±y | −40.6 | −40.6 | 61.6 | 61.6 | −0.6 / +23.4 |
+| +z | −42.6 | −42.6 | 44.8 | 45.0 | −2.6 / +40.0 |
+| −z | −38.0 | −38.1 | 44.9 | 44.9 | +1.9 / +40.1 |
+| stack | −26.0 | −25.6 | 41.1 | 40.9 | −5.6 / +9.1 |
+| battery | −12.0 | −17.4 | 42.2 | 38.6 | −17.4 / +1.4 |
+
+*Case list of D-040* (`python examples/cubesat_cases.py`, 1441 orbits,
+estimated time-step error 0.30 K). Most extreme battery temperature (°C):
+
+| Attitude | hot operating | cold operating | survival |
+|---|---:|---:|---:|
+| nadir | 39.9 | −18.9 | −23.2 |
+| long face to the Sun | 28.2 | −6.9 | −10.8 |
+| long edge to the Sun | 47.6 | 6.5 | 3.0 |
+| end face to the Sun | no usable orbit | no usable orbit | −53.7 |
+
+| Node | Hottest (°C) | Margin (K) | Coldest operating (°C) | Margin (K) | Coldest survival (°C) |
+|---|---:|---:|---:|---:|---:|
+| end faces | 46.1 | +38.9 | −32.9 | +7.1 | −60.9 |
+| long faces | 62.3 | +22.7 | −42.7 | −2.7 | −66.4 |
+| stack | 49.8 | +0.2 | −25.7 | −5.7 | −56.0 |
+| battery | 47.6 | −7.6 | −18.9 | −18.9 | −53.7 |
+
+- The battery follows the stack more closely. It loses 5.4 K in the cold case
+  and 3.6 K in the hot case of the nadir sweep. Leaving the link out
+  was therefore pessimistic when hot and optimistic when cold.
+- The setting attitudes and environments of D-040 stay. The coldest survival
+  battery is now at |β| = 56.0°.
+- With nadir pointing and 2.3 W the battery now stays below its upper limit.
+  With the long edge to the Sun it still fails by 7.6 K.
+- A separately written second-order solution of ten battery cases agrees
+  within 0.07 K at the battery.
+
+*Heater of D-039* (`python examples/cubesat_heater.py`). The old 1.5 W are no
+longer enough: always on, the battery still reaches −2.7 °C, because the heat
+now leaves to the stack 2.6 times as easily. The example uses 3.0 W.
+
+| Case | Heater | Battery (°C) | Coldest stack (°C) | Wh per orbit |
+|---|---|---:|---:|---:|
+| Cold, β = 0° | none | −17.41 to −9.56 | −25.93 | 0 |
+| Cold, β = 0° | thermostat | 1.65 to 5.33 | −21.93 | 2.792 |
+| Cold, β = 0° | stuck on | 10.76 to 17.26 | −19.02 | 4.628 |
+| Hot, β = −70.218° | none or thermostat | 36.91 to 38.57 | 34.17 | 0 |
+| Hot, β = −70.218° | stuck on | 56.89 to 58.43 | 37.93 | 4.628 |
+
+- Holding the battery takes 2.79 Wh per orbit instead of 0.97.
+- 2.0 W is on for 82 % of the time and still lets the battery fall to −0.1 °C.
+  2.5 W holds it with a duty cycle of 0.69, 3.0 W with 0.60. The larger
+  size keeps the duty cycle clearly below 70 %, a limit that NASA Goddard's
+  design rules set for heater-controlled elements (GSFC-STD-1000, as quoted
+  in [NTRS 20180004564](https://ntrs.nasa.gov/citations/20180004564)).
+- Stuck on in the hot case, the battery reaches 58 °C. That is 16 K less than
+  before with twice the power, for the same reason.
+
+*Mission example of D-037 and D-038.* After two startup orbits the battery is
+8.6 K from its periodic state instead of 11.9 K. Over the eighth orbit it
+changes by 0.008 K and is 0.012 K away.
+
+*Split +y panel* (`experiments/cubesat_node_count.py`). The largest change
+against D-020 is 0.05 K.
+
+| Grid | Cold mean min °C | Cold cell min °C | Hot mean max °C | Hot cell max °C | Largest simultaneous spread, cold / hot K |
+|---|---:|---:|---:|---:|---:|
+| 1×1 | −40.715 | −40.715 | 61.600 | 61.600 | 0 / 0 |
+| 2×2 | −40.381 | −40.707 | 60.247 | 60.329 | 1.852 / 1.744 |
+| 4×4 | −40.243 | −41.099 | 59.821 | 61.566 | 3.233 / 5.044 |
+
+*Historical six links against the closed interior*
+(`experiments/cubesat_face_radiation.py`), both with the battery link: at most
+2.18 K as before (+z maximum), battery −0.69 K cold and +0.29 K hot.
+
+The uncertainty table of D-032 still describes the model without this link.
+
+**Limits.** None of the three battery inputs comes from a data sheet or a
+measurement. A real pack should replace them first.

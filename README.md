@@ -45,17 +45,17 @@ first-order standard uncertainty for the stated input ranges. See
 | Rank uncertain inputs | [Paired 3U study](examples/cubesat_uncertainty.py) | Ranges, failed draws, sample stability |
 | Fit a plate and predict a second run | [Synthetic observations](#synthetic-plate-observations) | Residuals, bounds, parameter correlation |
 
-The full 3U demonstration gives battery extrema of −12.0 °C and 42.2 °C
+The full 3U demonstration gives battery extrema of −17.4 °C and 38.6 °C
 against illustrative limits of 0 to 40 °C under conservative averaging
-(D-020). Both margins are negative. In the cold cases the electronics stack
-(−26.0 °C, limit −20 °C) and three of the four long faces (−40.6 to
-−42.6 °C, limit −40 °C) are also outside their limits.
+(D-020, D-041). In the cold cases the battery, the electronics stack
+(−25.6 °C, limit −20 °C) and three of the four long faces (−40.6 to
+−42.6 °C, limit −40 °C) are outside their limits.
 
 That sweep keeps nadir pointing and 2.3 W. With other attitudes and published
-powers per mode the battery reaches 49.1 °C hot, −15.5 °C cold and −53.2 °C in
-survival mode (D-040). Orbits on which the cells cannot deliver the load are
-listed and left out. Inspect the inputs and assumptions before using the model
-as a starting point for another design.
+powers per mode the battery reaches 47.6 °C hot, −18.9 °C cold and −53.7 °C in
+survival mode (D-040, D-041), so it is too hot as well. Orbits on which the
+cells cannot deliver the load are listed and left out. Inspect the inputs and
+assumptions before using the model as a starting point for another design.
 
 ## Validation at a glance
 
@@ -237,8 +237,8 @@ balance that does not close raises an error.
 
 `periodic_error` estimates how far the last cycle is from the periodic
 state. A small change from one cycle to the next does not prove
-periodicity: in its eighth orbit the 3U battery changes by 0.057 K and is
-0.103 K away
+periodicity: in its eighth orbit the 3U battery changes by 0.008 K and is
+0.012 K away
 ([D-038](DECISIONS.md#d-038-heat-accounting-and-periodic-state)).
 
 ### Heaters (unreleased)
@@ -271,9 +271,10 @@ Set `fault="on"` or `fault="off"` for a stuck heater. The switching pattern
 often never repeats from orbit to orbit, so average the energy over many
 orbits. `python examples/cubesat_heater.py` does this for a 3U battery in one
 cold and one hot case. In the cold one the heater keeps the battery inside its
-limits for 0.97 Wh per orbit, while the stack stays below its own. It does
-nothing for the hot one, and stuck on would take the battery to 74 °C there.
-All inputs are illustrative ([D-039](DECISIONS.md#d-039-thermostatic-heaters)).
+limits for 2.8 Wh per orbit, while the stack stays below its own. It does
+nothing for the hot one, and stuck on would take the battery to 58 °C there.
+All inputs are illustrative ([D-039](DECISIONS.md#d-039-thermostatic-heaters),
+[D-041](DECISIONS.md#d-041-the-battery-also-radiates-to-the-stack)).
 
 ### Model input from YAML
 

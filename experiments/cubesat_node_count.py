@@ -64,7 +64,7 @@ def network(n: int, seed: int) -> tuple[tuple[str, ...], c.Builder]:
     C.update(dict.fromkeys(cells, C.pop("+y") / (n * n)))
     q = {"stack": value("stack_power"), "battery": value("battery_power")}
     G = [(a, b, g) for a, b, g in c.conductors() if "+y" not in (a, b)] + panel_conductors(n)
-    R = list(interior(n, seed=seed).links)
+    R = [*interior(n, seed=seed).links, ("battery", "stack", c.battery_exchange_area())]
     for surface in c.outer_surfaces():
         names = cells if surface.node == "+y" else (surface.node,)
         R.extend((name, "space", surface.emissivity * surface.area / len(names)) for name in names)

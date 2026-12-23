@@ -1,8 +1,9 @@
 """3U CubeSat in a 400 km, 51.6 deg orbit: hot and cold temperature envelope (D-020).
 
 Nine nodes: six faces (four long faces with body-mounted cells, two clear
-anodized end faces), an electronics stack and a battery. Nadir pointing, body
-axes = local axes (+x ram along the long axis, +y orbit normal, +z zenith).
+anodized end faces), an electronics stack and a battery. The battery exchanges
+heat with the stack only, by conduction and by radiation (D-041). Nadir pointing,
+body axes = local axes (+x ram along the long axis, +y orbit normal, +z zenith).
 Inputs and their sources: examples/cubesat_3u_data.py (many are illustrative).
 
 What the script does:
@@ -129,6 +130,12 @@ def internal_radiation(*, seed: int = 2026) -> list[tuple[str, str, float]]:
     return list(interior(seed=seed).links)
 
 
+def battery_exchange_area() -> float:
+    """Battery to stack: whole surface of the pack times its effective emittance [m^2]."""
+    a, t = value("battery_side"), value("battery_thickness")
+    return value("battery_eps_eff") * (2.0 * a * a + 4.0 * a * t)
+
+
 @dataclass(frozen=True)
 class ThermalInputs:
     """Shared cell coating, battery joint and battery capacity for one spacecraft."""
@@ -181,6 +188,7 @@ def build(
         m.add_conductor(a, b, G)
     for a, b, R in internal_radiation(seed=ray_seed):
         m.add_radiative_link(a, b, R)
+    m.add_radiative_link("battery", "stack", battery_exchange_area())
     for surface in outer_surfaces(params):  # R = eps A
         surface.add_to(m)
     return m

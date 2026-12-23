@@ -27,7 +27,7 @@ from thermal_network import (
     solve_mission,
 )
 
-CASES = {"cold_olr": 0.0, "hot_olr": -70.218}  # beta [deg], as in the uncertainty study
+CASES = {"cold_olr": 0.0, "hot_olr": -70.218}  # beta [deg], the battery's extremes (D-020)
 AVERAGING = 1800.0  # s
 STARTUP, AVERAGED = 16, 16  # orbits
 ZERO_C = 273.15
@@ -36,7 +36,7 @@ HEATER = Heater(
     "battery heater",
     node="battery",
     sensor="battery",
-    power_w=1.5,
+    power_w=3.0,
     on_below_k=ZERO_C + 2.0,
     off_above_k=ZERO_C + 5.0,
     sample_s=60.0,
@@ -98,8 +98,8 @@ def main() -> None:
     setups = {name: scenario(name) for name in CASES}
     variants = [
         ("none", replace(HEATER, fault="off")),
-        ("1.5 W thermostat", HEATER),
-        ("1.5 W stuck on", replace(HEATER, fault="on")),
+        ("3.0 W thermostat", HEATER),
+        ("3.0 W stuck on", replace(HEATER, fault="on")),
     ]
     for name, setup in setups.items():
         for label, heater in variants:
@@ -112,16 +112,18 @@ def main() -> None:
 
     print("\nCold case, orbit averages of two successive blocks of 16 orbits:")
     for label, heater, steps in (
-        ("0.5 W", replace(HEATER, power_w=0.5), 360),
-        ("1.0 W", replace(HEATER, power_w=1.0), 360),
-        ("1.5 W", HEATER, 360),
-        ("1.5 W, P/720", HEATER, 720),
-        ("1.5 W, 10 s", replace(HEATER, sample_s=10.0), 360),
-        ("3.0 W", replace(HEATER, power_w=3.0), 360),
+        ("1.5 W", replace(HEATER, power_w=1.5), 360),
+        ("2.0 W", replace(HEATER, power_w=2.0), 360),
+        ("2.5 W", replace(HEATER, power_w=2.5), 360),
+        ("3.0 W", HEATER, 360),
+        ("3.0 W, P/720", HEATER, 720),
+        ("3.0 W, 10 s", replace(HEATER, sample_s=10.0), 360),
     ):
         r = study(*setups["cold_olr"], heater, steps)
+        duty = r["wh"] * 3600 / (heater.power_w * setups["cold_olr"][2])
         print(
             f"{label:13s} {r['wh_first_half']:.3f}, {r['wh_second_half']:.3f} Wh/orbit, "
+            f"duty {duty:.2f}, "
             f"single orbits {r['wh_lowest']:.3f} to {r['wh_highest']:.3f}, "
             f"battery {r['battery_min']:.2f} to {r['battery_max']:.2f} degC"
         )
