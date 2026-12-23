@@ -72,6 +72,7 @@ error of a cosine sampled every 30 s, $(\omega \Delta t)^2/12 \approx 1\times10^
 | V-28b | Same node, read every 0.1 s | Duty cycle over whole on-off cycles | Continuous sensing, tau ln(20/18) on and tau ln(32/30) off (D-039) | 0.01 relative | duty cycle 0.62013 (continuous 0.62014) | 3.2e-06 (relative) | pass |
 | V-29 | One node, 10 W for 600 s of every 2000 s, limits 300 and 320 K, 1 s steps, twelfth cycle | Margins to both limits of a periodic temperature | Exact periodic exponentials (D-043) | 0.05 K | -7.126 K to the lower and -12.170 K to the upper limit (exact -7.132, -12.181), estimated error 0.033 K | 1.1e-02 K | pass |
 | V-29b | Same run | Start and end of three breaches, linear between samples | Logarithms of the same exponentials (D-043) | 1.0 s | 0.0 to 85.4, 373.2 to 865.8, 1559.3 to 2000.0 s | 0.27 s | pass |
+| V-30 | V-28 with the heater stuck on, a cutoff opening at 300 K and closing at 296 K, read every 10 s | Cutoff in series with a failed thermostat | Exact exponentials with their own switching decisions (D-045) | 0.02 K | 9 switches at the same readings, at most 300.04 K | 2.8e-03 K | pass |
 
 V-17 convergence (`python experiments/mc_view_factors.py`): for the 3U box
 with N = 10³ … 10⁶ rays per face and ten seeds each, the RMS error over the 30
@@ -183,6 +184,10 @@ V-29 uses C = 100 J/K and G = 0.1 W/K to a 280 K sink. The temperature is
 below 300 K at the start and the end of the cycle and above 320 K in between.
 The reported numerical error, estimated from a second run with half the step,
 has to cover the actual error. V-29b times those three breaches.
+
+V-30 starts at 280 K with the heater on. Without the cutoff the node would
+settle at 310 K. The highest temperature passes 300 K by the change over
+one sample at most.
 
 The optional YAML example reproduces the V-03 solution and the transient
 history of the equivalent network built in Python.

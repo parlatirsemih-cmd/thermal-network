@@ -9,6 +9,9 @@ are for unit tests.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import replace
+
 import numpy as np
 from analytic_solutions import (
     fin_adiabatic_tip,
@@ -997,9 +1000,13 @@ def v27_distance() -> tuple[float, float, float]:
 V28_TOL = 0.02  # K
 V28B_TOL = 0.01  # relative duty cycle
 V28 = {"C": 100.0, "G": 0.1, "sink": 260.0, "power": 5.0, "low": 290.0, "high": 292.0}
+V30_TOL = 0.02  # K, the same node with the thermostat stuck on (D-045)
+V30 = {"open": 300.0, "close": 296.0}
 
 
-def v28_run(sample_s: float, period: float, dt: float, T0: float = 280.0):  # type: ignore[no-untyped-def]
+def v28_run(  # type: ignore[no-untyped-def]
+    sample_s: float, period: float, dt: float, T0: float = 280.0, **changes
+):
     """One node with a heater and its own sensor. Returns the mission result."""
     from thermal_network import Heater, MissionCase, MissionMode, solve_mission
 
@@ -1008,22 +1015,46 @@ def v28_run(sample_s: float, period: float, dt: float, T0: float = 280.0):  # ty
     m.add_boundary("sink", V28["sink"])
     m.add_conductor("part", "sink", V28["G"])
     heater = Heater("h", "part", "part", V28["power"], V28["low"], V28["high"], sample_s)
+    heater = replace(heater, **changes)
     return solve_mission(m, MissionCase(period, (MissionMode(0, "hold"),)), dt, heaters=[heater])
 
 
 def v28_errors() -> tuple[float, int]:
+    """Sampled thermostat: largest temperature error [K] and number of switches."""
+    return _switching_errors(
+        v28_run(10.0, 3000.0, 0.5),
+        lambda T, on: T <= V28["low"] or (on and T < V28["high"]),
+        on=False,
+    )
+
+
+def v30_errors() -> tuple[float, int, float]:
+    """A heater stuck on behind its cutoff: error [K], switches and hottest value [K]."""
+    from thermal_network import Cutoff
+
+    cutoff = Cutoff("part", V30["open"], V30["close"])
+    run = v28_run(10.0, 3000.0, 0.5, fault="on", cutoff=cutoff)
+    error, switches = _switching_errors(
+        run, lambda T, on: T < V30["open"] and (on or T <= V30["close"]), on=True
+    )
+    return error, switches, float(run.T[:, 0].max())
+
+
+def _switching_errors(
+    run: MissionResult, rule: Callable[[float, bool], bool], *, on: bool
+) -> tuple[float, int]:
     """Largest temperature error [K] against exact exponentials, number of switches.
 
     Between readings the node relaxes towards 260 K (off) or 310 K (on) with
     tau = C/G = 1000 s. The reference applies the switching rule to its own
     exact temperatures, so a wrong or shifted switch shows up as an error.
     """
-    sample, period = 10.0, 3000.0
-    run = v28_run(sample, period, 0.5)
+    sample = run.heaters[0].sample_s
     tau = V28["C"] / V28["G"]
-    T, on, k, worst, switches = 280.0, False, 0, 0.0, 0
-    for reading in range(int(period / sample)):
-        new = T <= V28["low"] or (on and T < V28["high"])
+    first = on
+    T, k, worst, switches = float(run.T[0, 0]), 0, 0.0, 0
+    for reading in range(round(run.t[-1] / sample)):
+        new = rule(T, on)
         switches += new != on
         on = new
         target = V28["sink"] + (V28["power"] / V28["G"] if on else 0.0)
@@ -1032,8 +1063,9 @@ def v28_errors() -> tuple[float, int]:
             worst = max(worst, abs(float(run.T[k, 0]) - exact))
             k += 1
         T = target + (T - target) * np.exp(-sample / tau)
-    if len(run.spans) != switches:  # it starts by switching on, one span per state
-        raise RuntimeError("V-28 heater switched at other readings than the reference")
+    states = [bool(s.heaters_on) for s in run.spans]  # one span per state
+    if len(states) != switches + (states[0] == first):
+        raise RuntimeError("the heater switched at other readings than the reference")
     return worst, switches
 
 

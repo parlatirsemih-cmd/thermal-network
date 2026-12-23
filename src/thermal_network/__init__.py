@@ -20,6 +20,7 @@ from thermal_network.heat_flows import HeatFlows, LinkHeat, NodeHeat, heat_flows
 from thermal_network.loads import LoadTable
 from thermal_network.measurements import Observation, ThermalRun, read_thermal_csv
 from thermal_network.mission import (
+    Cutoff,
     Heater,
     MissionCase,
     MissionMode,
@@ -56,6 +57,7 @@ __all__ = [
     "SIGMA",
     "CircularOrbit",
     "Conductor",
+    "Cutoff",
     "Environment",
     "FitParameter",
     "FitResult",

@@ -1,4 +1,4 @@
-"""Sampled thermostats, their faults and their energy accounting (D-039)."""
+"""Sampled thermostats, their faults, energy accounting and cutoff (D-039, D-045)."""
 
 import sys
 from dataclasses import replace
@@ -6,9 +6,10 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from models import V28_TOL, V28B_TOL, v28_errors, v28b_duty
+from models import V28_TOL, V28B_TOL, V30_TOL, v28_errors, v28b_duty, v30_errors
 
 from thermal_network import (
+    Cutoff,
     Heater,
     MissionCase,
     MissionMode,
@@ -157,11 +158,71 @@ def test_invalid_heaters(change, message):
         ([replace(HEATER, sensor="nowhere")], "unknown node 'nowhere'"),
         ([replace(HEATER, node="wall")], "'wall' is a boundary"),
         ([replace(HEATER, sample_s=101)], "not read within one cycle"),
+        ([replace(HEATER, cutoff=Cutoff("wall", 300, 290))], "'wall' is a boundary"),
     ],
 )
 def test_heaters_must_fit_the_model(heaters, message):
     with pytest.raises(ValueError, match=message):
         solve_mission(plate(), hold(100), 5, heaters=heaters)
+
+
+def test_v30_a_stuck_heater_cycles_on_its_cutoff():
+    error, switches, hottest = v30_errors()
+    assert error < V30_TOL
+    assert switches > 5
+    assert 300 <= hottest < 300.2  # above the opening temperature by at most one sample
+
+
+def test_cutoff_rule_and_inclusive_limits():
+    c = Cutoff("plate", 300, 290)
+    assert [c.is_closed(T, True) for T in (289, 299, 300)] == [True, True, False]
+    assert [c.is_closed(T, False) for T in (290, 291, 300)] == [True, False, False]
+
+
+def test_cutoff_reads_its_own_sensor_and_protects_against_a_stuck_heater():
+    """The thermostat's sensor lags behind the plate, which carries the cutoff."""
+    m = plate()
+    stuck = replace(HEATER, fault="on", sample_s=5)
+    bare = solve_mission(m, hold(4000), 5, heaters=[stuck])
+    safe = solve_mission(
+        m, hold(4000), 5, heaters=[replace(stuck, cutoff=Cutoff("plate", 300, 295))]
+    )
+    assert bare.T[:, 0].max() > 330
+    assert 300 <= safe.T[:, 0].max() < 300 + 10 * 5 / 200  # one sample at 10 W into 200 J/K
+    np.testing.assert_allclose(safe.T[safe.spans[0].first : safe.spans[0].last, 0],
+                               bare.T[: safe.spans[0].last, 0], atol=1e-9)  # fmt: skip
+    assert safe.heater_j["h"] < bare.heater_j["h"]
+    flows = heat_flows(m, safe)
+    assert flows.heater_j["h"] == pytest.approx(safe.heater_j["h"])
+
+
+def test_a_cutoff_above_the_band_changes_nothing():
+    m = plate()
+    plain = solve_mission(m, hold(3000), 5, heaters=[HEATER])
+    safe = solve_mission(
+        m, hold(3000), 5, heaters=[replace(HEATER, cutoff=Cutoff("plate", 340, 330))]
+    )
+    np.testing.assert_array_equal(plain.T, safe.T)
+
+
+def test_a_stuck_heater_with_a_cutoff_has_no_fixed_pattern():
+    stuck = replace(HEATER, fault="on", cutoff=Cutoff("plate", 300, 295))
+    r = solve_mission(plate(), hold(700, repeats=12), 5, heaters=[stuck])
+    with pytest.raises(ValueError, match="switched differently"):
+        periodic_error(plate(), r)
+
+
+@pytest.mark.parametrize(
+    "make,message",
+    [
+        (lambda: Cutoff("plate", 290, 290), "below open_above_k"),
+        (lambda: Cutoff("plate", float("nan"), 290), "open_above_k"),
+        (lambda: replace(HEATER, cutoff=Cutoff("sensor", 287, 280)), "above off_above_k"),
+    ],
+)
+def test_invalid_cutoffs(make, message):
+    with pytest.raises(ValueError, match=message):
+        make()
 
 
 def test_3u_battery_heater_example():

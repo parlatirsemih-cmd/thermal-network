@@ -183,8 +183,8 @@ def heat_flows(
 
 
 def _repeats(result: MissionResult) -> bool:
-    """Whether the last two cycles switch the heaters alike. True without thermostats."""
-    if all(heater.fault is not None for heater in result.heaters):
+    """Whether the last two cycles switch the heaters alike. True if none can switch."""
+    if all(h.fault == "off" or (h.fault == "on" and h.cutoff is None) for h in result.heaters):
         return True
     last = result.spans[-1].cycle
     patterns = []

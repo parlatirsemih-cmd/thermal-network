@@ -26,6 +26,7 @@ V-25 checks a switched board against its analytic pulse response.
 V-26 compares link heat over a periodic cycle, V-27 the distance from a periodic state.
 V-28 checks a sampled thermostat against exact exponentials, V-28b its duty cycle.
 V-29 checks the margins of a periodic temperature, V-29b the times beyond a limit.
+V-30 checks a heater that is stuck on behind its cutoff.
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
@@ -149,6 +150,7 @@ from models import (  # noqa: E402
     v28b_duty,
     v29_assessment,
     v29_exact,
+    v30_errors,
     worst_z,
 )
 from r02_plate import compare, nodal, reference  # noqa: E402
@@ -569,6 +571,12 @@ def v28b() -> Result:
     return f"duty cycle {duty:.5f} (continuous {exact:.5f})", error, f"{error:.1e} (relative)"
 
 
+def v30() -> Result:
+    error, switches, hottest = v30_errors()
+    result = f"{switches} switches at the same readings, at most {hottest:.2f} K"
+    return result, error, f"{error:.1e} K"
+
+
 def v29() -> Result:
     a = v29_assessment()
     lower, upper, _ = v29_exact()
@@ -713,6 +721,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-28b": v28b,
     "V-29": v29,
     "V-29b": v29b,
+    "V-30": v30,
     "R-01a": r01a,
     "R-01b": r01b,
     "R-02": r02,

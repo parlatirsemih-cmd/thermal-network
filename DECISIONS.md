@@ -3006,3 +3006,50 @@ temperature: a component on a board is hotter than the board. Transmission is
 continuous. The limits of −20 and 50 °C are the same illustrative ones for all
 units. The power values and masses belong to the AFRL model, the outline and the
 panels to this example, so this is no model of a real spacecraft.
+
+## D-045 Over-temperature cutoff of a heater
+
+Date: 2026-12-23.
+
+**Question.** A heater that is stuck on is the most severe result of D-039. What
+stops it, and how does the model describe that?
+
+**Decision.** A `Heater` can carry a `Cutoff`: a second switch in series, with its
+own sensor node and two temperatures. With u the command of the thermostat and c
+the state of the cutoff, the node receives P u c, and at every reading k
+
+```math
+c_k = \begin{cases} 0 & T_c \ge T_{\mathrm{open}} \\ 1 & T_c \le T_{\mathrm{close}} \\ c_{k-1} & \text{otherwise} \end{cases}
+```
+
+The rule does not use u or the thermostat's sensor, so no fault of the
+thermostat can keep the heater powered above the opening temperature.
+
+**It closes again after cooling**, like a bimetal thermostat. The heating goes on
+after the fault, now between the two temperatures of the cutoff.
+
+**Alternatives.**
+
+- *A fuse that opens once.* It ends the overheating for good. The next cold case
+  then has no heater at all, which one fault should not cause.
+- *Only a small heater.* The temperature with the heater stuck on is then the only
+  protection, and a small heater may not hold the cold case.
+- *Find the exact switching time.* A bimetal switch reacts at once, the model only
+  at the readings of its heater. The temperature passes the opening value by the
+  change over one sample, which a short sample keeps small. This keeps the time
+  grid of D-039.
+
+**Consequences.**
+
+- On the same sensor node the cutoff has to open above the band of the
+  thermostat, otherwise it would act as the thermostat.
+- `heaters_on` of a span lists the heaters that receive power. Energy counts only
+  then.
+- A heater that is stuck on behind a cutoff has a rhythm of its own. As with a
+  thermostat, there may be no periodic state.
+- The cutoff can fail too. Stuck open is `fault="off"`. Both switches stuck closed
+  are two faults and need a third measure.
+
+**Checks.** V-30 follows a stuck heater against exact exponentials with their own
+switching decisions. Tests cover a sensor of its own, inclusive limits, a cutoff
+that never opens and the energy account.

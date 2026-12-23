@@ -1,4 +1,4 @@
-"""Operating modes and heaters on a repeated mission timeline (D-037, D-039)."""
+"""Operating modes and heaters on a repeated mission timeline (D-037, D-039, D-045)."""
 
 from __future__ import annotations
 
@@ -56,6 +56,34 @@ class MissionMode:
 
 
 @dataclass(frozen=True)
+class Cutoff:
+    """Over-temperature switch in series with a heater, with its own sensor (D-045).
+
+    It opens at or above open_above_k, closes again at or below close_below_k
+    and starts closed. It knows nothing of the thermostat, so it also protects
+    against a heater that is stuck on. The state is updated at the readings of
+    its heater. A real bimetal switch reacts at once, so choose sample_s short
+    enough that the temperature changes little over one sample.
+    """
+
+    sensor: str
+    open_above_k: float
+    close_below_k: float
+
+    def __post_init__(self) -> None:
+        for label in ("open_above_k", "close_below_k"):
+            _positive(getattr(self, label), label)
+        if self.close_below_k >= self.open_above_k:
+            raise ValueError("close_below_k must be below open_above_k")
+
+    def is_closed(self, sensor_k: float, closed: bool) -> bool:
+        """New state for a sensor reading [K] and the present state."""
+        if sensor_k >= self.open_above_k:
+            return False
+        return closed or sensor_k <= self.close_below_k
+
+
+@dataclass(frozen=True)
 class Heater:
     """Resistive heater on one node, switched by a sampled thermostat (D-039).
 
@@ -65,7 +93,8 @@ class Heater:
     holds until the next reading, so temperatures can leave the band by the
     change over one sample. All electrical power becomes heat in the node.
 
-    fault="on" or "off" models a heater stuck in that state.
+    fault="on" or "off" models a heater stuck in that state. An optional
+    cutoff interrupts the power independently of thermostat and fault.
     """
 
     name: str
@@ -77,6 +106,7 @@ class Heater:
     sample_s: float
     initially_on: bool = False
     fault: Literal["on", "off"] | None = None
+    cutoff: Cutoff | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
@@ -87,6 +117,9 @@ class Heater:
             raise ValueError("on_below_k must be below off_above_k")
         if self.fault not in (None, "on", "off"):
             raise ValueError("fault must be None, 'on' or 'off'")
+        c = self.cutoff
+        if c is not None and c.sensor == self.sensor and c.open_above_k <= self.off_above_k:
+            raise ValueError("the cutoff must open above off_above_k on the same sensor node")
 
     def command(self, sensor_k: float, on: bool) -> bool:
         """New command for a sensor reading [K] and the present command."""
@@ -134,7 +167,7 @@ class MissionCase:
 
 @dataclass(frozen=True)
 class MissionSpan:
-    """Intervals [t[first], t[last]) share one mode, eclipse state and heater command.
+    """Intervals [t[first], t[last]) share one mode, eclipse state and powered heaters.
 
     Both endpoints are available for diffusion temperatures. At a shared
     endpoint the boundary sample belongs to the new span.
@@ -243,9 +276,8 @@ def solve_mission(
     heaters = tuple(heaters)
     if len({h.name for h in heaters}) != len(heaters):
         raise ValueError("heater names must be unique")
-    sensors = []
     for h in heaters:
-        for name in (h.node, h.sensor):
+        for name in (h.node, h.sensor, *([h.cutoff.sensor] if h.cutoff else ())):
             try:
                 boundary = model.nodes[model.index(name)].boundary
             except KeyError:
@@ -254,7 +286,6 @@ def solve_mission(
                 raise ValueError(f"heater {h.name!r} needs diffusion nodes, {name!r} is a boundary")
         if h.sample_s > case.period_s:
             raise ValueError(f"heater {h.name!r} is not read within one cycle")
-        sensors.append(model.index(h.sensor))
     if loads is not None and (loads.t_start > 0 or loads.t_end < case.period_s):
         raise ValueError("external loads must cover one full period")
     timeline = _timeline(case, loads, dt, heaters)
@@ -263,6 +294,7 @@ def solve_mission(
     history = np.empty((n + 1, model.n_nodes))
     spans: list[MissionSpan] = []
     on = [h.initially_on for h in heaters]
+    closed = [True] * len(heaters)
     heater_j = {h.name: 0.0 for h in heaters}
     energy = {node.name: 0.0 for node in model.nodes if not node.boundary}
     electrical: float | None = 0.0
@@ -273,8 +305,12 @@ def solve_mission(
         for part in timeline:
             grid, mode = part.grid, part.mode
             for j in part.read:
-                on[j] = heaters[j].command(float(state[sensors[j]]), on[j])
-            active = [h for h, command in zip(heaters, on, strict=True) if command]
+                h = heaters[j]
+                on[j] = h.command(float(state[model.index(h.sensor)]), on[j])
+                if h.cutoff is not None:
+                    reading = float(state[model.index(h.cutoff.sensor)])
+                    closed[j] = h.cutoff.is_closed(reading, closed[j])
+            active = [h for j, h in enumerate(heaters) if on[j] and closed[j]]
             names_on = tuple(h.name for h in active)
             base = [
                 replace(node, T0=mode.boundary_k.get(node.name, node.T0))

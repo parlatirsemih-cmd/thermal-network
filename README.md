@@ -272,7 +272,10 @@ print(run.T[:, 0].min(), run.T[:, 0].max())  # close to 275 and 278 K
 print(run.heater_j["h1"] / 3600)  # Wh
 ```
 
-Set `fault="on"` or `fault="off"` for a stuck heater. The switching pattern
+Set `fault="on"` or `fault="off"` for a stuck heater. A `Cutoff` with its own
+sensor interrupts the power whatever the thermostat does:
+`Heater(..., cutoff=Cutoff("battery", open_above_k=303, close_below_k=298))`
+([D-045](DECISIONS.md#d-045-over-temperature-cutoff-of-a-heater)). The switching pattern
 often never repeats from orbit to orbit, so average the energy over many
 orbits. `python examples/cubesat_heater.py` does this for a 3U battery in one
 cold and one hot case. In the cold one the heater keeps the battery inside its
