@@ -1,0 +1,93 @@
+"""The 3U network with a split stack against the one with a single node (D-044)."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
+import cubesat_3u as cube  # noqa: E402
+import cubesat_boards as boards  # noqa: E402
+import cubesat_cases as cases  # noqa: E402
+from cubesat_3u_data import value  # noqa: E402
+from cubesat_interior import interior  # noqa: E402
+
+from thermal_network import SIGMA, CircularOrbit, design_environments, net_heat  # noqa: E402
+
+LENGTHS = tuple((unit, value(f"{unit}_length")) for unit in boards.UNITS)
+POWER = cases.MODES[0].power
+
+
+def test_the_split_keeps_the_totals() -> None:
+    one, split = cube.capacitances(), boards.capacitances()
+    assert sum(split.values()) == pytest.approx(sum(one.values()))
+    assert split["payload"] / split["obc"] == pytest.approx(1.000 / 0.096)
+    whole, parts = interior().links, interior(units=LENGTHS).links
+
+    def to_stack(links: tuple[tuple[str, str, float], ...], face: str) -> float:
+        return sum(R for a, b, R in links if a == face and b not in cube.FACES)
+
+    for face in cube.FACES:
+        assert to_stack(parts, face) == pytest.approx(to_stack(whole, face), rel=0.01)
+    mounts = [
+        link for link in boards.conductors() if link[0] in cube.END and link[1] in boards.UNITS
+    ]
+    assert mounts == [("-x", "payload", 0.3), ("+x", "magnetorquer", 0.3)]
+
+
+def test_the_sides_of_the_units_add_up_to_the_sides_of_the_stack() -> None:
+    """Views from coplanar strips, weighted with their area, give the view of the whole side."""
+    F, parts = interior().F, interior(units=LENGTHS).F
+    share = np.array([length for _, length in LENGTHS]) / value("stack_length")
+    for side in range(4):
+        strips = parts[[8 + 4 * unit + side for unit in range(4)], :6]
+        np.testing.assert_allclose(share @ strips, F[8 + side, :6], atol=3e-3)
+    assert not parts[6:, 6:].any()  # convex
+    # the strip at the end sees more of the end wall than the one next to it
+    assert parts[8 + 4 * 3, 0] > 2 * parts[8 + 4 * 2, 0]
+
+
+def test_stiff_gaps_give_back_the_single_node() -> None:
+    """Same orbit, all units tied together: the network of cubesat_3u.py."""
+    orbit = CircularOrbit(400e3, 20.0)
+    env = design_environments(51.6, 1800.0)["cold_olr"]
+    table = cube.case_table(cube.unit_tables(orbit), env, load_w=sum(POWER.values()))
+    stiff = boards.Inputs(G_boards=1e4)
+    split = cube.periodic_run(
+        table, orbit.period, 180, nodes=boards.NODES,
+        builder=lambda T0, q: boards.build(T0, q, power=POWER, params=stiff),
+    )  # fmt: skip
+    total = {"stack": sum(POWER[u] for u in boards.UNITS), "battery": POWER["battery"]}
+    one = cube.periodic_run(
+        table, orbit.period, 180, builder=lambda T0, q: cube.build(T0, q, power=total)
+    )
+    np.testing.assert_allclose(split.T[:, :6], one.T[:, :6], atol=0.05)
+    for unit in boards.UNITS:
+        np.testing.assert_allclose(split.T[:, boards.NODES.index(unit)], one.T[:, 6], atol=0.05)
+    np.testing.assert_allclose(split.T[:, -1], one.T[:, 7], atol=0.05)
+
+
+def test_heat_between_neighbours() -> None:
+    """Only the transceiver is warm: hand sums over its two gaps and the panels."""
+    T = dict.fromkeys(boards.NODES, 300.0) | {"transceiver": 330.0}
+    m = boards.build(T, power={})
+    q = dict(zip([n.name for n in m.nodes], net_heat(m, m.initial_temperatures()), strict=True))
+    emission = SIGMA * (330.0**4 - 300.0**4)
+    # 0.04 W/K and two grey plates of 9 x 9 cm with emittance 0.9
+    gap = 0.04 * 30.0 + 0.09**2 / (2 / 0.9 - 1) * emission
+    links = {frozenset((a, b)): R for a, b, R in interior(units=LENGTHS).links}
+    for unit in ("obc", "magnetorquer"):
+        around = links[frozenset(("transceiver", unit))] * emission
+        assert q[unit] == pytest.approx(gap + around)
+    assert q["payload"] < 0.2 * gap  # around the battery, by radiation only
+    assert q["battery"] == pytest.approx(0.0, abs=1e-12)
+
+
+def test_units_must_fill_the_stack() -> None:
+    with pytest.raises(ValueError, match="length of the stack"):
+        interior(units=(("a", 0.1), ("b", 0.1)))
+    with pytest.raises(ValueError, match="G_boards"):
+        boards.Inputs(G_boards=0.0)

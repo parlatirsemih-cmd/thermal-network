@@ -1,4 +1,4 @@
-"""3U battery uncertainty in the three cases that set its envelope (D-032, D-042).
+"""3U battery uncertainty in the three cases that set its envelope (D-042, D-044).
 
     python examples/cubesat_uncertainty.py --out NEW_DIRECTORY [--samples 256]
 
@@ -24,21 +24,23 @@ from functools import partial
 from pathlib import Path
 
 import cubesat_3u as cube
+import cubesat_boards as boards
 import cubesat_cases as cases
 from cubesat_3u_data import DATA, value
 
 from thermal_network import CircularOrbit, UniformInput, design_environments, monte_carlo
 
-HOT, COLD, SURVIVAL = cases.MODES
+HOT, TRANSMIT, COLD, SURVIVAL = cases.MODES
 Orbit = tuple[cases.Mode, str, cases.Key]  # power mode, attitude, environment and beta
 SETTING: dict[str, Orbit] = {
     # the orbits that set the battery's envelope in examples/cubesat_cases.py
-    "hot operating": (HOT, "long edge to Sun", (1800.0, "hot_olr", 70.218)),
+    "hot transmit": (TRANSMIT, "long edge to Sun", (1800.0, "hot_olr", -70.218)),
     "cold operating": (COLD, "nadir", (1800.0, "cold_olr", 0.0)),
-    "survival": (SURVIVAL, "end face to Sun", (1800.0, "cold_olr", 56.016)),
+    "survival": (SURVIVAL, "+x end to Sun", (1800.0, "cold_olr", 60.288)),
 }
 RAY_SEED = 2026
 ECSS = "ECSS-E-HB-31-03A, Table 6-2: "
+DELFT = "D. Patadia, TU Delft 2026, section 5.4: 0.01 to 0.1 W/K, cut to a symmetric range"
 
 
 def _factor(half_width: float, row: str) -> UniformInput:
@@ -58,6 +60,7 @@ INPUTS = {
     "edge_resistance": _factor(0.50, "contact resistance by similarity"),
     "stack_resistance": _factor(0.50, "contact resistance by similarity"),
     "battery_resistance": _factor(0.50, "contact resistance by similarity"),
+    "board_conductance": UniformInput(DATA["G_boards"].value, 0.03, "W/K", DELFT),
     "battery_view": _factor(0.50, "shape factor, complex geometry"),
     "stack_capacity": _factor(0.25, "thermal capacity of equipment"),
     "battery_capacity": _factor(0.25, "thermal capacity of equipment"),
@@ -68,9 +71,9 @@ NOMINAL = {name: p.nominal for name, p in INPUTS.items()}
 Values = dict[str, float]
 
 
-def thermal_inputs(x: Values) -> cube.ThermalInputs:
-    d = cube.DEFAULTS
-    return cube.ThermalInputs(
+def thermal_inputs(x: Values) -> boards.Inputs:
+    d = boards.DEFAULTS
+    return boards.Inputs(
         **{k: x[k] for k in ("cell_alpha", "end_alpha", "cell_eps", "end_eps", "inner_eps")},
         edge_joints=1.0 / x["edge_resistance"],
         G_mount=d.G_mount / x["stack_resistance"],
@@ -78,6 +81,7 @@ def thermal_inputs(x: Values) -> cube.ThermalInputs:
         R_battery=d.R_battery * x["battery_view"],
         C_stack=d.C_stack * x["stack_capacity"],
         C_battery=d.C_battery * x["battery_capacity"],
+        G_boards=x["board_conductance"],
     )
 
 
@@ -90,14 +94,15 @@ def response(orbit: Orbit, *, steps: int, ray_seed: int = RAY_SEED) -> Callable[
 
     def evaluate(x: Values) -> Values:
         params = thermal_inputs(x)
-        power = {node: mode.power[node] * x[node + "_power"] for node in ("stack", "battery")}
+        power = {unit: mode.power[unit] * x["stack_power"] for unit in boards.UNITS}
+        power["battery"] = mode.power["battery"] * x["battery_power"]
         table = cube.case_table(u, env, params=params, load_w=sum(power.values()))
-        builder = partial(cube.build, params=params, ray_seed=ray_seed, power=power)
-        run = cube.periodic_run(table, period, steps, builder=builder)
+        builder = partial(boards.build, params=params, ray_seed=ray_seed, power=power)
+        run = cube.periodic_run(table, period, steps, nodes=boards.NODES, builder=builder)
         if not abs(run.energy_residual) < 1e-8:
             raise RuntimeError(f"energy balance residual {run.energy_residual!r}")
         out = {}
-        for j, name in enumerate(cube.NODES):
+        for j, name in enumerate(boards.NODES):
             out[name + "_min_K"] = float(run.T[:, j].min())
             out[name + "_max_K"] = float(run.T[:, j].max())
         return out
@@ -133,7 +138,7 @@ def study(case: str, folder: Path, samples: int, seed: int, steps: int) -> bool:
     orbit = SETTING[case]
     evaluate = response(orbit, steps=steps)
     mc = monte_carlo(evaluate, INPUTS, samples=samples, seed=seed)
-    names = [name + "_" + side + "_K" for name in cube.NODES for side in ("min", "max")]
+    names = [name + "_" + side + "_K" for name in boards.NODES for side in ("min", "max")]
     stem = case.replace(" ", "_")
     with (folder / f"{stem}.csv").open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=["draw", *INPUTS, *names, "error"])
@@ -164,7 +169,8 @@ def study(case: str, folder: Path, samples: int, seed: int, steps: int) -> bool:
     write_json(folder / f"{stem}.json", reports)
 
     side = "max" if orbit[0].hot else "min"
-    for node in ("battery", "stack"):
+    pick = max if side == "max" else min
+    for node in ("battery", pick(boards.UNITS, key=lambda unit: nominal[f"{unit}_{side}_K"])):
         target = f"{node}_{side}_K"
         s = summaries[samples][target]
         print(

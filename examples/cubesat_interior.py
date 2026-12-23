@@ -19,7 +19,7 @@ Matrix = NDArray[np.float64]
 
 @dataclass(frozen=True)
 class Interior:
-    names: tuple[str, ...]  # one per rectangle, stack occurs six times
+    names: tuple[str, ...]  # one per rectangle, a node can own several
     surfaces: tuple[Rectangle, ...]
     F: Matrix
     links: tuple[Link, ...]
@@ -32,14 +32,15 @@ def panel_names(n: int) -> tuple[str, ...]:
     return ("+y",) if n == 1 else tuple(f"+y[{i},{j}]" for i, j in product(range(n), repeat=2))
 
 
-def _symmetrise(F: Matrix, n: int) -> Matrix:
+def _symmetrise(F: Matrix, n: int, lengths: tuple[float, ...]) -> Matrix:
     """Average over isometries of this particular mesh, before assigning loads."""
-    # The first six entries of the unsplit mesh and the last six are both
-    # in BOX_FACES order. Only x and z flips preserve a refined +y face.
+    # The unsplit shell is in BOX_FACES order. The stack follows with its two
+    # ends and then four sides per unit. Only x and z flips preserve a refined
+    # +y face, and an x flip needs a stack that is its own mirror image.
     total = np.zeros_like(F)
     count = 0
     for flip_x, flip_y, flip_z, swap_yz in product((False, True), repeat=4):
-        if n > 1 and (flip_y or swap_yz):
+        if (n > 1 and (flip_y or swap_yz)) or (flip_x and lengths != lengths[::-1]):
             continue
         x, y, z = [0, 1], [2, 3], [4, 5]
         if flip_x:
@@ -59,20 +60,34 @@ def _symmetrise(F: Matrix, n: int) -> Matrix:
             if flip_z:
                 grid = grid[:, ::-1]
             shell = x + grid.ravel().tolist() + [i + n * n - 1 for i in p[3:]]
-        idx = shell + [len(shell) + i for i in p]
+        order = range(len(lengths))[:: -1 if flip_x else 1]
+        stack = x + [4 * unit + side for unit in order for side in p[2:]]
+        idx = shell + [len(shell) + i for i in stack]
         total += F[np.ix_(idx, idx)]
         count += 1
     return total / count
 
 
 def interior(
-    n: int = 1, *, rays: int = 200_000, seed: int = 2026, eps: float | None = None
+    n: int = 1,
+    *,
+    rays: int = 200_000,
+    seed: int = 2026,
+    eps: float | None = None,
+    units: tuple[tuple[str, float], ...] | None = None,
 ) -> Interior:
-    """Cache by physical inputs and sampling settings across all orbit solves."""
+    """Cache by physical inputs and sampling settings across all orbit solves.
+
+    units splits the stack along x into nodes with (name, length), from -x to
+    +x. They have to add up to the stack's length. Default: one node "stack".
+    """
+    units = units or (("stack", value("stack_length")),)
+    if abs(sum(length for _, length in units) - value("stack_length")) > 1e-9:
+        raise ValueError("the units must add up to the length of the stack")
     return _assemble(
         value("length"),
         value("width"),
-        value("stack_length"),
+        units,
         value("stack_size"),
         value("inner_eps") if eps is None else eps,
         n,
@@ -83,12 +98,21 @@ def interior(
 
 @lru_cache(maxsize=8)
 def _views(
-    L: float, W: float, length: float, size: float, n: int, rays: int, seed: int
+    L: float,
+    W: float,
+    units: tuple[tuple[str, float], ...],
+    size: float,
+    n: int,
+    rays: int,
+    seed: int,
 ) -> tuple[tuple[str, ...], tuple[Rectangle, ...], Matrix]:
     """Surfaces and view factors. They do not depend on the emittance."""
-    if not (0 < length < L and 0 < size < W):
+    lengths = tuple(length for _, length in units)
+    length = sum(lengths)
+    if not (min(lengths) > 0 and length < L and 0 < size < W):
         raise ValueError("stack must fit strictly inside the shell")
-    names = (*BOX_FACES[:2], *panel_names(n), *BOX_FACES[3:], *("stack",) * 6)
+    sides = [name for name, _ in units for _ in range(4)]
+    names = (*BOX_FACES[:2], *panel_names(n), *BOX_FACES[3:], units[-1][0], units[0][0], *sides)
     shell = box_rectangles(L, W, W)
     if n > 1:
         dx, dz = L / n, W / n
@@ -98,27 +122,37 @@ def _views(
         ]
     # Swap u and v so the convex, opaque stack emits outwards.
     a, b = (L - length) / 2, (W - size) / 2
-    for face in box_rectangles(length, size, size):
+    faces = [(face, 0.0) for face in box_rectangles(length, size, size)[:2]]
+    for i, part in enumerate(lengths):
+        faces += [(face, sum(lengths[:i])) for face in box_rectangles(part, size, size)[2:]]
+    for face, start in faces:
         x, y, z = face.origin
-        shell.append(Rectangle((x + a, y + b, z + b), face.v, face.u))
+        shell.append(Rectangle((x + a + start, y + b, z + b), face.v, face.u))
     F = monte_carlo_view_factors(shell, rays, seed=seed, enforce="closed")
-    F = _symmetrise(F, n)
+    F = _symmetrise(F, n, lengths)
     F.setflags(write=False)
     return names, tuple(shell), F
 
 
 @lru_cache(maxsize=8)
 def _assemble(
-    L: float, W: float, length: float, size: float, eps: float, n: int, rays: int, seed: int
+    L: float,
+    W: float,
+    units: tuple[tuple[str, float], ...],
+    size: float,
+    eps: float,
+    n: int,
+    rays: int,
+    seed: int,
 ) -> Interior:
-    names, shell, F = _views(L, W, length, size, n, rays, seed)
+    names, shell, F = _views(L, W, units, size, n, rays, seed)
     areas = [f.area for f in shell]
     R, escape = radiosity_R(areas, np.full(len(names), eps), F)
     if np.any(escape):
         raise RuntimeError("interior has a radiative path to space")
-    # Stack faces have a common temperature but generally different irradiation.
-    # Combine their powers only after solving for every surface's radiosity.
-    nodes = (*names[:-6], "stack")
+    # The faces of a unit have a common temperature but generally different
+    # irradiation. Combine their powers only after solving for every radiosity.
+    nodes = tuple(dict.fromkeys(names[: 5 + n * n])) + tuple(name for name, _ in units)
     incidence = np.equal.outer(names, nodes).astype(float)
     links_R = incidence.T @ R @ incidence
     links = tuple(

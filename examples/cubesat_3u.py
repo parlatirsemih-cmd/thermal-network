@@ -365,22 +365,26 @@ def _energy_residual(
 
 
 def time_constants(
-    orbit: CircularOrbit, u: UnitTables
+    orbit: CircularOrbit,
+    u: UnitTables,
+    *,
+    nodes: tuple[str, ...] = NODES,
+    builder: Builder = build,
 ) -> tuple[dict[str, float], NDArray[np.float64]]:
     """Local tau_i = C_i / |J_ii| and modal time constants, at the steady state
     of the mean environment of the inclination band (MEANS of the TM)."""
     a, olr = MEANS[inclination_band(value("inclination"))]
     env = Environment(SOLAR_MEAN, olr, a, source_altitude=SOURCE_ALTITUDE, sza_correction=True)
-    T_ss = steady_start(case_table(u, env), orbit.period)
-    m = build(T_ss)
+    T_ss = steady_start(case_table(u, env), orbit.period, nodes=nodes, builder=builder)
+    m = builder(T_ss, None)
     T = np.full(len(m.nodes), SPACE_T)
-    for n in NODES:
+    for n in nodes:
         T[m.index(n)] = T_ss[n]
     J = jacobian(m, T)
-    free = [m.index(n) for n in NODES]
+    free = [m.index(n) for n in nodes]
     J_ff = J[np.ix_(free, free)]
     C = np.array([m.nodes[i].capacitance for i in free])
-    local = {n: float(C[k] / abs(J_ff[k, k])) for k, n in enumerate(NODES)}
+    local = {n: float(C[k] / abs(J_ff[k, k])) for k, n in enumerate(nodes)}
     modal = np.sort(-1.0 / np.linalg.eigvals(J_ff / C[:, None]).real)[::-1]
     return local, modal
 

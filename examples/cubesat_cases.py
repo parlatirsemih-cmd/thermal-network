@@ -1,9 +1,11 @@
 """3U CubeSat over environment, beta, attitude and power mode (D-040).
 
 The sweep of cubesat_3u.py keeps nadir pointing and one power for all cases.
-Here each power mode runs with its own environments and with four attitudes:
+Here each power mode runs with its own environments and with five attitudes, and
+the electronics stack is split into four units (cubesat_boards.py):
 
     hot operating    hot environments    hottest value of every node
+    hot transmit     hot environments    hottest value of every node
     cold operating   cold environments   coldest value of every node
     survival         cold environments   coldest value of every node
 
@@ -12,11 +14,13 @@ is not repeatable: the battery drains, and the temperatures depend on how long
 that lasts. Such orbits are counted and left out of the envelope. Left out does
 not mean harmless.
 
-Only beta >= 0 is run. The network is symmetric, so -beta gives the same stack
-and battery and swaps opposite faces. The table therefore gives the more extreme
-of two opposite faces.
+The two ends of the stack differ. It therefore matters which end points at the
+Sun, and with a long side to the Sun also the sign of beta, because it decides
+which end the Earth warms. Both are run. In the other attitudes -beta only swaps
+opposite faces, so beta >= 0 is enough and the table gives the more extreme of
+two opposite faces.
 
-Run:  python examples/cubesat_cases.py [--quick]   (about twelve minutes, quick: two)
+Run:  python examples/cubesat_cases.py [--quick]   (about twenty minutes, quick: two)
 """
 
 from __future__ import annotations
@@ -30,6 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import cubesat_3u as cube  # noqa: E402
+import cubesat_boards as boards  # noqa: E402
 from cubesat_3u_data import value  # noqa: E402
 
 from thermal_network import (  # noqa: E402
@@ -45,12 +50,22 @@ ATTITUDES: dict[str, Callable[[CircularOrbit], Attitude]] = {
     "nadir": lambda orbit: Attitude.nadir(),
     "long face to Sun": lambda orbit: Attitude.sun_pointing(orbit, (0, 0, 1), (1, 0, 0)),
     "long edge to Sun": lambda orbit: Attitude.sun_pointing(orbit, (0, 1, 1), (1, 0, 0)),
-    "end face to Sun": lambda orbit: Attitude.sun_pointing(orbit, (1, 0, 0), (0, 1, 0)),
+    "+x end to Sun": lambda orbit: Attitude.sun_pointing(orbit, (1, 0, 0), (0, 1, 0)),
+    "-x end to Sun": lambda orbit: Attitude.sun_pointing(orbit, (-1, 0, 0), (0, 1, 0)),
 }
-PARTS = {"end faces": ("+x", "-x"), "long faces": cube.LONG, "stack": ("stack",),
-         "battery": ("battery",)}  # fmt: skip
-LIMITS = {"end faces": "limit_face", "long faces": "limit_face", "stack": "limit_stack",
-          "battery": "limit_battery"}  # fmt: skip
+BOTH_SIGNS = ("long face to Sun", "long edge to Sun")  # of beta
+PARTS = {
+    "end faces": cube.END,
+    "long faces": cube.LONG,
+    **{unit: (unit,) for unit in boards.UNITS},
+    "battery": ("battery",),
+}
+LIMITS = {
+    "end faces": "limit_face",
+    "long faces": "limit_face",
+    **dict.fromkeys(boards.UNITS, "limit_stack"),
+    "battery": "limit_battery",
+}
 
 
 @dataclass(frozen=True)
@@ -67,11 +82,12 @@ class Mode:
 
 
 def _power(prefix: str) -> dict[str, float]:
-    return {n: value(f"{prefix}_{n}_power") for n in ("stack", "battery")}
+    return {n: value(f"{prefix}_{n}_power") for n in (*boards.UNITS, "battery")}
 
 
 MODES = (
     Mode("hot operating", HOT, True, _power("hot")),
+    Mode("hot transmit", HOT, True, _power("transmit")),
     Mode("cold operating", COLD, False, _power("cold")),
     Mode("survival", COLD, False, _power("survival"), has_limits=False),
 )
@@ -100,7 +116,7 @@ class Sweep:
 
 
 def temperature(run: cube.Run, node: str, hot: bool) -> float:
-    column = run.T[:, cube.NODES.index(node)]
+    column = run.T[:, boards.NODES.index(node)]
     return float(column.max() if hot else column.min()) - 273.15
 
 
@@ -126,7 +142,8 @@ def solve(mode: Mode, attitude: str, key: Key, steps: int = 180) -> cube.Run | N
         return None
     table = cube.case_table(u, env, load_w=mode.load_w)
     period = CircularOrbit(value("altitude"), beta).period
-    return cube.periodic_run(table, period, steps, builder=partial(cube.build, power=mode.power))
+    builder = partial(boards.build, power=mode.power)
+    return cube.periodic_run(table, period, steps, nodes=boards.NODES, builder=builder)
 
 
 def sweep(
@@ -181,9 +198,10 @@ def part_extreme(result: Sweep, part: str) -> tuple[float, Key] | None:
 
 def main(quick: bool = False) -> dict[tuple[str, str], Sweep]:
     orbit = CircularOrbit(value("altitude"), 0.0)
-    local, _ = cube.time_constants(orbit, units("nadir", 0.0))
-    averaging = {n: averaging_time(local[n]) for n in cube.NODES}
-    betas = sorted({abs(b) for b in cube.betas(quick)})
+    builder = partial(boards.build, power=MODES[0].power)
+    local, _ = cube.time_constants(orbit, units("nadir", 0.0), nodes=boards.NODES, builder=builder)
+    averaging = {n: averaging_time(local[n]) for n in boards.NODES}
+    betas = cube.betas(quick)
     if quick:
         print("PREVIEW ONLY: few beta angles, no refinement and no time-step check.")
 
@@ -191,7 +209,8 @@ def main(quick: bool = False) -> dict[tuple[str, str], Sweep]:
     error = 0.0
     for mode in MODES:
         for attitude in ATTITUDES:
-            result = sweep(mode, attitude, averaging, betas, refine=not quick)
+            grid = [b for b in betas if b >= 0 or attitude in BOTH_SIGNS]
+            result = sweep(mode, attitude, averaging, grid, refine=not quick)
             results[mode.name, attitude] = result
             if not quick:
                 error = max(error, step_error(result))
@@ -217,7 +236,7 @@ def main(quick: bool = False) -> dict[tuple[str, str], Sweep]:
                     f"\n{attitude}: on the orbits left out the cells deliver {min(weak):.2f} to "
                     f"{max(weak):.2f} W, {mode.load_w:.2f} W are needed."
                 )
-        print(f"\n{'Envelope':10s}  {'T [degC]':>8s}  {'margin [K]':>10s}  set by")
+        print(f"\n{'Envelope':12s}  {'T [degC]':>8s}  {'margin [K]':>10s}  set by")
         for part in PARTS:
             found = [
                 (*e, attitude)
@@ -231,8 +250,8 @@ def main(quick: bool = False) -> dict[tuple[str, str], Sweep]:
                 margin = f"{limit - T if mode.hot else T - limit:+.1f}"
             else:
                 margin = "no limit"
-            source = f"{attitude}, {key[1]}, |beta| = {key[2]:g} deg"
-            print(f"{part:10s}  {T:8.1f}  {margin:>10s}  {source}")
+            source = f"{attitude}, {key[1]}, beta = {key[2]:g} deg"
+            print(f"{part:12s}  {T:8.1f}  {margin:>10s}  {source}")
     runs = sum(len(r.runs) for r in results.values())
     print(f"\n{runs} orbits." + ("" if quick else f" Estimated time-step error {error:.2f} K."))
     return results

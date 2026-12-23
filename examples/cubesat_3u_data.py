@@ -11,9 +11,14 @@ Sources:
   the hemispherical emittance, an approximation (for dielectric coatings the
   hemispherical value is typically a few percent lower).
 - AFRL: I. Foster, "Small Satellite Thermal Modeling Guide", Air Force Research
-  Laboratory, July 2022 (DTIC AD1170386), Table 4.5 (p. 54), heat loads of a 3U
-  CubeSat. The battery node gets the row of the electrical power system, which
-  includes the batteries, the stack gets the sum of all other rows.
+  Laboratory, July 2022 (DTIC AD1170386), a 3U CubeSat. Table 4.5 (p. 55) gives
+  the heat loads per unit, Table 3.21 (p. 44) the masses. The battery node gets
+  the row of the electrical power system, which includes the batteries. The
+  antenna, 0.04 W, is counted with the transceiver.
+- DELFT: D. Patadia, "Reduced Thermal Modeling and Material Property Database for
+  CubeSat Thermal Analysis", MSc thesis, TU Delft, April 2026, section 5.4
+  (pp. 56-59): heat flow between two boards in vacuum. 0.04 W/K for four
+  spacers and one connector together, 0.01 to 0.1 W/K with the measurement errors.
 - NIST: NIST Cryogenic Materials Property Database, "6061-T6 Aluminum"
   (trc.nist.gov/cryogenics/materials), log-polynomial fits valid 4-300 K;
   curve-fit error 0.5 % (conductivity) and 5 % (specific heat). Evaluated at
@@ -78,13 +83,39 @@ DATA: dict[str, Datum] = {
     "battery_side": Datum(0.09, ILLUSTRATIVE),  # m, square pack
     "battery_thickness": Datum(0.02, ILLUSTRATIVE),  # m
     "battery_eps_eff": Datum(0.75, ILLUSTRATIVE),  # pack and boards together, view factor 1
-    # --- power per operating mode, examples/cubesat_cases.py only (D-040) [W]
-    "hot_stack_power": Datum(4.12, "AFRL Table 4.5, hot case operational, 4.25 W in total"),
-    "hot_battery_power": Datum(0.13, "AFRL Table 4.5, hot case operational, EPS row"),
-    "cold_stack_power": Datum(2.12, "AFRL Table 4.5, cold case operational, 2.25 W in total"),
-    "cold_battery_power": Datum(0.13, "AFRL Table 4.5, cold case operational, EPS row"),
-    "survival_stack_power": Datum(0.58, "AFRL Table 4.5, cold case survival, 0.59 W in total"),
-    "survival_battery_power": Datum(0.01, "AFRL Table 4.5, cold case survival, EPS row"),
+    # --- the stack as four units, examples/cubesat_boards.py (D-044)
+    "payload_length": Datum(0.13, ILLUSTRATIVE),  # m along x, adds up to stack_length
+    "obc_length": Datum(0.04, ILLUSTRATIVE),
+    "transceiver_length": Datum(0.04, ILLUSTRATIVE),
+    "magnetorquer_length": Datum(0.04, ILLUSTRATIVE),
+    "payload_mass": Datum(1.000, "AFRL Table 3.21"),  # kg, only the proportions are used
+    "obc_mass": Datum(0.096, "AFRL Table 3.21"),
+    "transceiver_mass": Datum(0.078, "AFRL Table 3.21"),
+    "magnetorquer_mass": Datum(0.196, "AFRL Table 3.21"),
+    "board_side": Datum(0.09, "AFRL p. 33, transceiver board of 9 x 9 cm"),  # m
+    "board_eps": Datum(0.90, "AFRL Table 3.23 (p. 45), PCB 4.6 % Cu"),
+    "G_boards": Datum(0.04, "DELFT section 5.4, spacers and connector of one gap"),  # W/K
+    # --- power per unit and operating mode (D-040, D-044) [W]
+    "hot_payload_power": Datum(2.00, "AFRL Table 4.5, hot operational, 4.25 W in total"),
+    "hot_obc_power": Datum(0.40, "AFRL Table 4.5, hot operational"),
+    "hot_transceiver_power": Datum(0.52, "AFRL Table 4.5, hot operational, with the antenna"),
+    "hot_magnetorquer_power": Datum(1.20, "AFRL Table 4.5, hot operational"),
+    "hot_battery_power": Datum(0.13, "AFRL Table 4.5, hot operational, EPS row"),
+    "transmit_payload_power": Datum(0.00, "AFRL Table 4.5, hot transmit, 5.77 W in total"),
+    "transmit_obc_power": Datum(0.40, "AFRL Table 4.5, hot transmit"),
+    "transmit_transceiver_power": Datum(4.04, "AFRL Table 4.5, hot transmit, with the antenna"),
+    "transmit_magnetorquer_power": Datum(1.20, "AFRL Table 4.5, hot transmit"),
+    "transmit_battery_power": Datum(0.13, "AFRL Table 4.5, hot transmit, EPS row"),
+    "cold_payload_power": Datum(0.00, "AFRL Table 4.5, cold operational, 2.25 W in total"),
+    "cold_obc_power": Datum(0.40, "AFRL Table 4.5, cold operational"),
+    "cold_transceiver_power": Datum(0.52, "AFRL Table 4.5, cold operational, with the antenna"),
+    "cold_magnetorquer_power": Datum(1.20, "AFRL Table 4.5, cold operational"),
+    "cold_battery_power": Datum(0.13, "AFRL Table 4.5, cold operational, EPS row"),
+    "survival_payload_power": Datum(0.00, "AFRL Table 4.5, cold survival, 0.59 W in total"),
+    "survival_obc_power": Datum(0.40, "AFRL Table 4.5, cold survival"),
+    "survival_transceiver_power": Datum(0.00, "AFRL Table 4.5, cold survival"),
+    "survival_magnetorquer_power": Datum(0.18, "AFRL Table 4.5, cold survival"),
+    "survival_battery_power": Datum(0.01, "AFRL Table 4.5, cold survival, EPS row"),
     # --- conductances [W/K]
     "G_contact_long_edge": Datum(0.5, ILLUSTRATIVE),  # joint along a 0.34 m edge
     "G_contact_short_edge": Datum(0.15, ILLUSTRATIVE),  # joint along a 0.10 m edge

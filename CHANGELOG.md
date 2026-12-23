@@ -37,6 +37,10 @@ change between minor versions; such changes are listed under **Changed**.
   start and duration of every breach, and verdicts that a missing allowance,
   case or convergence check keeps from passing (D-043, V-29, V-29b).
   `examples/cubesat_requirements.py` checks the 3U example.
+- `examples/cubesat_boards.py` splits the electronics stack of the 3U example
+  into payload, computer, transceiver and magnetorquer board (D-044). The
+  transceiver reaches 65.6 °C while transmitting, where one node for the whole
+  stack gives 49.2 °C.
 
 ### Changed
 
@@ -55,6 +59,12 @@ change between minor versions; such changes are listed under **Changed**.
   battery's envelope, with 13 inputs and the ranges of the ECSS thermal
   analysis handbook, and combines full range shifts as well as samples. They
   give about ±8 K hot and ±5 K cold (D-042). The result files changed.
+- The case list, the uncertainty study and the requirements of the 3U example use
+  the split stack, the hot transmit mode that was missing, and both signs of β
+  where they differ (D-044). Battery extremes of the case list change from −18.9
+  and 47.6 °C to −18.5 and 49.8 °C.
+- The solvers read the links of a model once per solve instead of in every
+  Newton iteration. Results are the same to rounding.
 
 ### Fixed
 

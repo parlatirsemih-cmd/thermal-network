@@ -42,6 +42,7 @@ first-order standard uncertainty for the stated input ranges. See
 | Run a seasonal orbit example | [SSO panel](examples/sso_panel.py) | LTAN, seasonal angle, step size |
 | Screen a design | [Full 3U sweep](examples/cubesat_3u.py) | Negative margins, cold and hot cases |
 | Compare attitudes and power modes | [3U case list](examples/cubesat_cases.py) | Setting attitude, orbits without enough power |
+| Find the hottest board | [3U stack as four units](examples/cubesat_boards.py) | Conductance between boards, transmit mode |
 | Check temperature limits | [3U requirements](examples/cubesat_requirements.py) | Allowance, missing cases, numerical error |
 | Rank uncertain inputs | [Paired 3U study](examples/cubesat_uncertainty.py) | Ranges, failed draws, sample stability |
 | Fit a plate and predict a second run | [Synthetic observations](#synthetic-plate-observations) | Residuals, bounds, parameter correlation |
@@ -53,12 +54,13 @@ against illustrative limits of 0 to 40 °C under conservative averaging
 −42.6 °C, limit −40 °C) are outside their limits.
 
 That sweep keeps nadir pointing and 2.3 W. With other attitudes and published
-powers per mode the battery reaches 47.6 °C hot, −18.9 °C cold and −53.7 °C in
-survival mode (D-040, D-041), so it is too hot as well. Orbits on which the
-cells cannot deliver the load are listed and left out. Ranges from the ECSS
-thermal analysis handbook on 13 inputs shift these values by about ±8 K hot and
-±5 K cold (D-042). Inspect the inputs and assumptions before using the model as
-a starting point for another design.
+powers per mode the battery reaches 49.8 °C hot, −18.5 °C cold and −55.2 °C in
+survival mode, so it is too hot as well (D-040, D-044). Here the electronics
+stack is split into four units. The transceiver reaches 67.6 °C while it
+transmits, against a limit of 50 °C. Orbits on which the cells cannot deliver
+the load are listed and left out. Published ranges on 14 inputs shift the
+battery by about ±8 K hot and ±5 K cold (D-042, D-044). Inspect the inputs and
+assumptions before using the model as a starting point for another design.
 
 ## Validation at a glance
 
@@ -321,9 +323,11 @@ print(result.margin_k, result.adjusted_margin_k)  # 3.7 and -1.3 K
 `governing_case` combines one requirement over several cases. For a node held
 by a thermostat, look at the heater's duty cycle as well: its temperature
 margin says little about the power left. `python examples/cubesat_requirements.py`
-checks the 3U example. The battery, the stack and three long faces fail. No
-limit passes, because one attitude has no sustainable orbit
-([D-043](DECISIONS.md#d-043-requirements-margins-and-verdicts)).
+checks the 3U example. The battery, all four electronics units and three long
+faces fail. No limit passes, because no orbit with an end face to the Sun can
+sustain the load
+([D-043](DECISIONS.md#d-043-requirements-margins-and-verdicts),
+[D-044](DECISIONS.md#d-044-the-electronics-stack-as-four-units)).
 
 ### Model input from YAML
 
@@ -503,13 +507,13 @@ For the 3U battery study use a fresh output directory for each run.
 python examples/cubesat_uncertainty.py --out experiments/uq/raw/run01 --samples 256 --seed 817
 ```
 
-This runs the three orbits that set the battery's envelope (hot operating,
-cold operating, survival) with the same draws of 13 inputs, about ten minutes.
-The ranges are those of the ECSS thermal analysis handbook. It also moves each
+This runs the three orbits that set the battery's envelope (hot transmit,
+cold operating, survival) with the same draws of 14 inputs, about five minutes.
+Most ranges are those of the ECSS thermal analysis handbook. It also moves each
 input to both ends of its range and repeats the nominal case with half the
 time step and with other rays. For a smoke test use `--samples 8 --steps 90`
 in another directory. Open `settings.json` for assumptions, each case CSV for
-the paired inputs and all eight nodes' periodic extrema in K, and each case
+the paired inputs and all eleven nodes' periodic extrema in K, and each case
 JSON for the range shifts and P05/P50/P95. Compare the last doubling and
 repeat with another seed before using the tails. The intervals describe the
 assumed ranges in three fixed orbits. They exclude numerical bias, missing

@@ -322,9 +322,16 @@ illustrative; the workflow is the point.
 This sweep keeps one attitude and one power. Neither is a safe default. With
 a long edge to the Sun two long faces are lit at once, and the battery of the
 example gets 8 K hotter than with nadir pointing. With an end face to the Sun
-the cells see reflected light only: the battery drops to −54 °C on the
+the cells see reflected light only: the battery drops to −55 °C on the
 survival load, and the operating load cannot be sustained at all.
 `examples/cubesat_cases.py` runs these combinations (D-040).
+
+One node for a whole stack returns its average. That is close to every board as
+long as the power is spread out. It is not once a single board takes most of it.
+While the example transmits, the transceiver is 16 K hotter than the single
+node says (`examples/cubesat_boards.py`, D-044). Heat leaves an inner board
+through a few spacers only, here 0.04 W/K, so split a stack before you trust
+the margin of a board.
 
 The original six pairwise links accounted for only 72.4 % of the stack's
 outgoing view. The closed enclosure accounts for the full area by

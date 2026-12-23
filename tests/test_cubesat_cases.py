@@ -10,16 +10,17 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
 import cubesat_3u as cube  # noqa: E402
+import cubesat_boards as boards  # noqa: E402
 import cubesat_cases as study  # noqa: E402
 
 from thermal_network import CircularOrbit, design_environments, orbital_loads  # noqa: E402
 
-HOT, COLD, SURVIVAL = study.MODES
+HOT, TRANSMIT, COLD, SURVIVAL = study.MODES
 
 
 def test_power_modes_add_up_to_the_published_totals() -> None:
-    assert [round(m.load_w, 12) for m in study.MODES] == [4.25, 2.25, 0.59]
-    model = cube.build(dict.fromkeys(cube.NODES, 280.0), power=SURVIVAL.power)
+    assert [round(m.load_w, 12) for m in study.MODES] == [4.25, 5.77, 2.25, 0.59]
+    model = boards.build(dict.fromkeys(boards.NODES, 280.0), power=SURVIVAL.power)
     assert model.loads().sum() == pytest.approx(0.59)
 
 
@@ -47,20 +48,18 @@ def test_cells_turned_away_from_the_sun_carry_only_the_survival_load() -> None:
     """End face to the Sun: the cells see reflected sunlight only."""
     key = (1800.0, "cold_olr", 0.0)
     env = design_environments(51.6, 1800.0)["cold_olr"]
-    assert cube.cell_output(study.units("end face to Sun", 0.0), env) == pytest.approx(
-        1.44, abs=0.01
-    )
-    assert study.solve(COLD, "end face to Sun", key) is None
-    run = study.solve(SURVIVAL, "end face to Sun", key)
+    assert cube.cell_output(study.units("+x end to Sun", 0.0), env) == pytest.approx(1.44, abs=0.01)
+    assert study.solve(COLD, "+x end to Sun", key) is None
+    run = study.solve(SURVIVAL, "+x end to Sun", key)
     assert run is not None and abs(run.energy_residual) < 1e-10
 
 
-@pytest.mark.parametrize("attitude", study.ATTITUDES)
+@pytest.mark.parametrize("attitude", [a for a in study.ATTITUDES if a not in study.BOTH_SIGNS])
 def test_the_sign_of_beta_only_swaps_opposite_faces(attitude: str) -> None:
-    """The case list runs beta >= 0 only."""
+    """The case list runs beta >= 0 only in these attitudes."""
     runs = [study.solve(SURVIVAL, attitude, (1800.0, "cold_olr", b)) for b in (30.0, -30.0)]
     a, b = (run.T for run in runs if run is not None)
-    np.testing.assert_allclose(a[:, 6:], b[:, 6:], atol=2e-3)  # stack, battery
+    np.testing.assert_allclose(a[:, 6:], b[:, 6:], atol=2e-3)  # units, battery
     for pair in ((0, 1), (2, 3), (4, 5)):
         ends = [sorted(T[:, k].min() for k in pair) for T in (a, b)]
         np.testing.assert_allclose(ends[0], ends[1], atol=2e-3)
@@ -74,7 +73,7 @@ def test_refinement_follows_an_extreme_to_the_edge_of_enough_power(
     def fake(mode: study.Mode, attitude: str, key: study.Key, steps: int = 180) -> cube.Run | None:
         if key[2] > 31.3:
             return None
-        return cube.Run(np.zeros(1), np.full((1, len(cube.NODES)), 300.0 - key[2]), 1, 0.0)
+        return cube.Run(np.zeros(1), np.full((1, len(boards.NODES)), 300.0 - key[2]), 1, 0.0)
 
     monkeypatch.setattr(study, "solve", fake)
     result = study.sweep(COLD, "nadir", {"battery": 1800.0}, [0.0, 15.0, 30.0, 45.0])

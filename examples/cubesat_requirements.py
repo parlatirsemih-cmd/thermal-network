@@ -2,10 +2,11 @@
 
     python examples/cubesat_requirements.py   (about two minutes)
 
-Every operating limit is checked in the hot and in the cold orbit that set the
-envelope of its part in examples/cubesat_cases.py. The uncertainty allowance is
-computed for the same orbit from the ranges of D-042. The attitude in which the
-cells cannot deliver the operating load counts as a missing result.
+Every operating limit is checked in the orbits that set the envelope of its part
+in examples/cubesat_cases.py, one for each operating mode. A single node of a
+part can be a little more extreme elsewhere. The uncertainty allowance is
+computed for the same orbit from the ranges of D-042 and D-044. The attitudes in
+which the cells cannot deliver the operating load count as missing results.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from __future__ import annotations
 from functools import partial
 
 import cubesat_3u as cube
+import cubesat_boards as boards
 import cubesat_cases as cases
 import cubesat_uncertainty as study
 from cubesat_3u_data import DATA, value
@@ -30,29 +32,29 @@ from thermal_network import (
     solve_mission,
 )
 
-HOT, COLD, SURVIVAL = cases.MODES
+HOT, TRANSMIT, COLD, SURVIVAL = cases.MODES
 ORBITS = 12  # the last one is assessed
 ZERO_C = 273.15
-SETTING: dict[str, tuple[study.Orbit, study.Orbit]] = {
-    # part: the orbits with its hottest and its coldest operating temperature
-    "battery": (
-        (HOT, "long edge to Sun", (1800.0, "hot_olr", 70.218)),
-        (COLD, "nadir", (1800.0, "cold_olr", 0.0)),
-    ),
-    "stack": (
-        (HOT, "long edge to Sun", (128.0, "hot_olr", 70.218)),
-        (COLD, "nadir", (128.0, "cold_combined", 0.0)),
-    ),
-    "long faces": (
-        (HOT, "long edge to Sun", (128.0, "hot_olr", 70.218)),
-        (COLD, "nadir", (128.0, "cold_olr", 0.0)),
-    ),
-    "end faces": (
-        (HOT, "long edge to Sun", (16.0, "hot_olr", 70.218)),
-        (COLD, "nadir", (16.0, "cold_olr", 0.0)),
-    ),
+ENDS = ("+x end to Sun", "-x end to Sun")  # no orbit there carries an operating load
+OPERATING = (HOT.name, TRANSMIT.name, COLD.name)
+
+
+def _setting(averaging: float, hot_beta: float, cold: str) -> tuple[study.Orbit, ...]:
+    """The orbits with the hottest value in both hot modes and with the coldest value."""
+    hot = ("long edge to Sun", (averaging, "hot_olr", hot_beta))
+    return ((HOT, *hot), (TRANSMIT, *hot), (COLD, "nadir", (averaging, cold, 0.0)))
+
+
+SETTING: dict[str, tuple[study.Orbit, ...]] = {
+    # from the envelopes that examples/cubesat_cases.py prints
+    "battery": _setting(1800.0, -70.218, "cold_olr"),
+    "payload": _setting(896.0, -70.218, "cold_olr"),
+    "obc": _setting(128.0, 70.218, "cold_combined"),
+    "transceiver": _setting(128.0, 70.218, "cold_combined"),
+    "magnetorquer": _setting(128.0, 70.218, "cold_olr"),
+    "long faces": _setting(128.0, 70.218, "cold_olr"),
+    "end faces": _setting(16.0, 70.218, "cold_olr"),
 }
-OPERATING = (HOT.name, COLD.name)
 
 
 def requirements(part: str) -> list[Requirement]:
@@ -66,7 +68,7 @@ def requirements(part: str) -> list[Requirement]:
             Requirement(f"MAX {node}", node, source, upper_k=high, modes=OPERATING),
             Requirement(f"MIN {node}", node, source, lower_k=low, modes=OPERATING),
         ]
-        if part in ("battery", "stack"):
+        if part not in ("end faces", "long faces"):
             unknown = "no survival limit available"
             out.append(Requirement(f"SURVIVAL {node}", node, unknown, modes=(SURVIVAL.name,)))
     return out
@@ -76,7 +78,7 @@ def allowances(orbit: study.Orbit, wanted: list[Requirement]) -> dict[str, Allow
     """Range shifts of D-042 in this orbit, for the extreme that each limit is about."""
     evaluate = study.response(orbit, steps=90)
     shifts = study.range_shifts(evaluate, evaluate(study.NOMINAL))
-    source = "13 inputs with ECSS-E-HB-31-03A ranges (D-042)"
+    source = "14 inputs, mostly with ECSS-E-HB-31-03A ranges (D-042, D-044)"
     out = {}
     for r in wanted:
         side = "min" if r.upper_k is None else "max"
@@ -95,8 +97,8 @@ def check(
     env = design_environments(value("inclination"), averaging)[environment]
     table = cube.case_table(cases.units(attitude, beta), env, load_w=mode.load_w)
     period = CircularOrbit(value("altitude"), beta).period
-    builder = partial(cube.build, power=mode.power)
-    model = builder(cube.steady_start(table, period, builder=builder))
+    builder = partial(boards.build, power=mode.power)
+    model = builder(cube.steady_start(table, period, nodes=boards.NODES, builder=builder))
     case = MissionCase(period, (MissionMode(0.0, mode.name),), repeats=ORBITS)
     run, finer = (solve_mission(model, case, period / n, table) for n in (steps, 2 * steps))
     given = allowances(orbit, wanted) if mode is not SURVIVAL else {}
@@ -107,17 +109,13 @@ def check(
 def assess_part(part: str, steps: int = 360) -> list[tuple[str | None, Assessment, Assessment]]:
     """Governing case of every requirement: its name, its own result and the verdict overall."""
     wanted = requirements(part)
-    hot, cold = SETTING[part]
-    orbits = {
-        "hot, long edge to Sun": hot,
-        "cold, nadir": cold,
-        "hot, end face to Sun": (HOT, "end face to Sun", hot[2]),
-        "cold, end face to Sun": (COLD, "end face to Sun", cold[2]),
-    }
+    orbits = {f"{orbit[0].name}, {orbit[1]}": orbit for orbit in SETTING[part]}
+    for mode in (HOT, TRANSMIT, COLD):
+        key = next(orbit[2] for orbit in SETTING[part] if orbit[0].hot is mode.hot)
+        orbits |= {f"{mode.name}, {end}": (mode, end, key) for end in ENDS}
+    if part not in ("end faces", "long faces"):
+        orbits["survival, +x end to Sun"] = study.SETTING["survival"]
     results = {name: check(orbit, wanted, steps) for name, orbit in orbits.items()}
-    if part in ("battery", "stack"):
-        orbit = (SURVIVAL, "end face to Sun", study.SETTING["survival"][2])
-        results["survival, end face to Sun"] = check(orbit, wanted, steps)
     out = []
     for r in wanted:
         by_case = {name: found[r.id] for name, found in results.items()}

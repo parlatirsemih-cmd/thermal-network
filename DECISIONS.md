@@ -2449,8 +2449,9 @@ Envelope over all usable orbits, with margins to the illustrative limits:
 A separately written second-order solution of nine of these cases agrees
 within 0.1 K at the battery.
 
-**Later change.** The battery now also radiates to the stack. D-041 has the
-current tables. The setting attitudes stay the same.
+**Later change.** The battery now also radiates to the stack (D-041). D-044
+splits the stack into four units and adds the hot transmit mode, which was
+missing here, and −β. It has the current tables.
 
 **Limits.** No survival limits are given, so that mode has no margins. Only
 one roll angle per Sun-pointing attitude, no tumbling, no heater and no
@@ -2582,6 +2583,9 @@ against D-020 is 0.05 K.
 (`experiments/cubesat_face_radiation.py`), both with the battery link: at most
 2.18 K as before (+z maximum), battery −0.69 K cold and +0.29 K hot.
 
+**Later change.** The case list now has a split stack. D-044 has its current
+tables. The nadir sweep, heater, mission and panel results stay.
+
 **Limits.** None of the three battery inputs comes from a data sheet or a
 measurement. A real pack should replace them first.
 
@@ -2686,6 +2690,9 @@ The separately written second-order solution gives the shifts of both
 absorptivities and of the radiative area within 0.02 K in all three cases.
 A test compares each nominal run with the case list and checks that its orbit
 is still an extreme in β.
+
+**Later change.** D-044 repeats the study with a split stack, the hot transmit
+orbit and the conductance between boards as a 14th input.
 
 **Limits.** Three fixed orbits: another draw could have its extreme at another
 β or attitude. Not varied: effective radiating area (±5 % in the same table,
@@ -2813,5 +2820,189 @@ illustrative (°C, K).
   operating load, so no repeatable orbit exists there. Either the limits
   exclude that attitude or the battery charge has to be followed in time.
 
+**Later change.** D-044 repeats this table with four electronics units and the
+hot transmit mode.
+
 **Limits.** Only temperature limits: no rates of change, no gradients within a
 unit. δ is one number per requirement and case and does not vary in time.
+
+
+## D-044 The electronics stack as four units
+
+Date: 2026-12-23.
+
+**Question.** One node stood for all electronics of the 3U example. It gives an
+average. Which board is the hottest, and by how much?
+
+**Decision.** `examples/cubesat_boards.py` splits the stack into the units of the
+AFRL model (D-040), from −x to +x: payload, battery, on-board computer,
+transceiver, magnetorquer board. The case list (D-040), the uncertainty study
+(D-042) and the requirements (D-043) use this network. The sweep of D-020 and
+the panel, heater and mission examples keep the single node.
+
+The heat capacity of the stack, its two mounts and its outline stay, so only
+the split makes the difference. Two neighbouring units i and j exchange
+
+```math
+q_{ij} = G\,(T_i - T_j) + \frac{\sigma A}{2/\varepsilon - 1}\,(T_i^4 - T_j^4)
+```
+
+| Input | Value | Source |
+|---|---:|---|
+| Power per unit and mode | 20 values | AFRL Table 4.5 (p. 55), antenna with the transceiver |
+| Share of the heat capacity | masses 1.000 / 0.096 / 0.078 / 0.196 kg | AFRL Table 3.21 (p. 44) |
+| G per gap | 0.04 W/K | D. Patadia, *Reduced Thermal Modeling and Material Property Database for CubeSat Thermal Analysis*, MSc thesis, TU Delft, April 2026, section 5.4 |
+| Facing sides | 90 × 90 mm, ε = 0.90 | AFRL p. 33 and Table 3.23 |
+| Lengths along x | 130, 40, 40, 40 mm | illustrative |
+| Order of the units | see above | illustrative, AFRL only puts the transceiver on the computer |
+
+- *Battery.* Half of its mount and half of its surface go to the payload and to
+  the computer (D-041). It blocks the view between them. The spacers pass by.
+- *Panels.* Rays are traced again with the sides of the stack cut into four. A
+  unit at the end sees more of the end wall than one in the middle.
+
+**Which conductance between boards?** Two published sources seem to
+disagree. ESA measured mostly 0.037 to 0.062 W/K for one stack of spacers (Hager
+et al., ICES-2019-335, quoted here from a later paper), which gives 0.15 to
+0.25 W/K for four corners. The thesis finds 0.04 W/K for the whole gap with four
+spacers and a connector, with a range of 0.01 to 0.1 W/K. The
+first covers the metal only. The second runs from board to board, so it can
+include the way through the thin board to its corners. That is the quantity a
+network with one node per board needs. Take 0.04 and vary it.
+
+**Alternatives.**
+
+- *Ten equal boards with most of the power on one.* Tried in the review. The
+  distribution would be invented, and it alone sets the result.
+- *Every unit bolted to the structure* (AFRL: 1.04 W/K each). That is a
+  design choice. It belongs in a design study, not in the baseline.
+- *Transmitting only during a pass.* More realistic, but the length of a pass is
+  another assumption. The steady state is an upper bound.
+
+**A power mode was missing.** Table 4.5 also has a hot transmit case: 4.0 W in
+the transceiver, none in the payload, 5.77 W in total. D-040 left it out. It is
+now the fourth mode of the case list, as a steady state like in the source.
+
+**The stack is no longer symmetric.** Which end points at the Sun now matters,
+and with a long side to the Sun also the sign of β. The case list runs both.
+
+**Split against single node.** `python examples/cubesat_boards.py`, 1800 s
+environments, °C:
+
+| Mode | Single node | Payload | Computer | Transceiver | Magnetorquer | Battery, before / after |
+|---|---:|---:|---:|---:|---:|---:|
+| hot operating | 47.5 | 47.2 | 49.6 | 50.1 | 47.9 | 47.6 / 48.6 |
+| hot transmit | 49.2 | 44.3 | 54.2 | 65.6 | 51.9 | 49.3 / 49.6 |
+| cold operating | −26.0 | −28.1 | −22.3 | −24.0 | −29.5 | −18.9 / −18.5 |
+| survival | −56.0 | −59.4 | −54.8 | −56.5 | −58.4 | −53.7 / −55.1 |
+
+- In normal operation the average hides 2.6 K. While transmitting it hides
+  16 K.
+- With G from 0.01 to 0.2 W/K the transceiver goes from 68.8 to 58.1 °C while
+  transmitting. The other units move by at most 3.2 K in the hot modes.
+
+**Case list.** `python examples/cubesat_cases.py`, 4011 orbits, estimated
+time-step error 0.43 K. Most extreme battery temperature per attitude (°C):
+
+| Attitude | hot operating | hot transmit | cold operating | survival |
+|---|---:|---:|---:|---:|
+| nadir | 40.8 | 41.8 | −18.5 | −21.7 |
+| long face to the Sun | 29.5 | 30.7 | −5.8 | −8.6 |
+| long edge to the Sun | 48.9 | 49.8 | 8.1 | 5.6 |
+| +x end to the Sun | no usable orbit | no usable orbit | no usable orbit | −55.2 |
+| −x end to the Sun | no usable orbit | no usable orbit | no usable orbit | −50.7 |
+
+Envelope with margins to the illustrative limits:
+
+| Node | Hottest (°C) | Margin (K) | Mode | Coldest operating (°C) | Margin (K) | Coldest survival (°C) |
+|---|---:|---:|---|---:|---:|---:|
+| end faces | 48.5 | +36.5 | transmit | −35.6 | +4.4 | −64.0 |
+| long faces | 62.5 | +22.5 | operating | −43.6 | −3.6 | −67.3 |
+| payload | 48.8 | +1.2 | operating | −27.4 | −7.4 | −59.5 |
+| computer | 56.4 | −6.4 | transmit | −22.3 | −2.3 | −54.8 |
+| transceiver | 67.6 | −17.6 | transmit | −23.6 | −3.6 | −58.0 |
+| magnetorquer board | 54.3 | −4.3 | transmit | −28.9 | −8.9 | −62.2 |
+| battery | 49.8 | −9.8 | transmit | −18.5 | −18.5 | −55.2 |
+
+- The single node was 0.2 K inside its upper limit (D-041). Three of the four
+  units are beyond it, also without the transmit mode: by 1.8, 2.4 and 0.3 K.
+- The light boards follow faster than the whole stack. Computer, transceiver and
+  magnetorquer board take the more extreme 128 s environments, the payload those
+  of 896 s. This makes the transceiver 2 K hotter than in the table above.
+- The long edge to the Sun still sets all hot values and nadir pointing all cold
+  operating values. The sign of β changes the hottest magnetorquer board by 2.6 K.
+- In survival mode the end that looks away from the Sun is the cold one. The
+  payload and the battery are coldest with +x to the Sun, the magnetorquer board
+  with −x to the Sun.
+- While transmitting, four nadir orbits lack power as well, with 5.46 to 5.52 W
+  against 5.77 W.
+
+**Uncertainty.** The study of D-042 now runs the hot transmit orbit at
+β = −70.218° instead of hot operation, and survival at 60.288°. New input: G
+between boards, 0.04 ± 0.03 W/K, the range of the thesis cut to a symmetric one.
+The power range applies to all four units together.
+`--samples 256 --seed 817`, zero failures, °C:
+
+| Case | Node | Nominal | Range shifts combined (K) | Sample std (K) | P05 / P50 / P95 |
+|---|---|---:|---:|---:|---|
+| hot transmit, maximum | battery | 49.8 | 7.9 | 4.31 | 43.4 / 50.8 / 56.8 |
+| | transceiver | 64.7 | 8.3 | 4.44 | 57.8 / 65.6 / 71.9 |
+| cold operating, minimum | battery | −18.5 | 5.0 | 2.59 | −22.5 / −18.4 / −14.0 |
+| | magnetorquer board | −29.6 | 4.3 | 2.18 | −32.9 / −29.5 / −26.1 |
+| survival, minimum | battery | −55.2 | 4.0 | 2.27 | −58.9 / −55.2 / −51.4 |
+| | payload | −59.4 | 3.8 | 2.12 | −63.0 / −59.5 / −56.1 |
+
+- G between boards shifts the transceiver by +3.4 / −2.3 K while transmitting and
+  the battery by at most 0.6 K in any case. In the hot orbit the absorptivity of
+  the cells stays the largest input for both.
+- In every draw the battery is too hot and too cold, and the transceiver too hot
+  while transmitting. The payload, not dissipating then, still exceeds 50 °C in
+  21 % of the draws.
+- These are the battery's orbits. The other nodes can be more extreme elsewhere.
+- A second seed (818) moves the percentiles by at most 1.5 K. Half the time step
+  changes the nominal values by at most 0.051 K.
+
+**Requirements.** `python examples/cubesat_requirements.py` as in D-043, with both
+hot modes and both ends to the Sun (°C, K):
+
+| Limit | Reached | Margin | δ | Left | Numerical error | Orbits run | Verdict |
+|---|---:|---:|---:|---:|---:|---|---|
+| battery ≤ 40 | 49.8 | −9.8 | 7.9 | −17.8 | 0.02 | fail | fail |
+| battery ≥ 0 | −18.5 | −18.5 | 5.0 | −23.6 | 0.14 | fail | fail |
+| payload ≤ 50 | 48.8 | +1.2 | 8.0 | −6.8 | 0.02 | fail with allowance | fail with allowance |
+| payload ≥ −20 | −27.4 | −7.4 | 5.0 | −12.4 | 0.23 | fail | fail |
+| computer ≤ 50 | 56.4 | −6.4 | 7.8 | −14.2 | 0.02 | fail | fail |
+| computer ≥ −20 | −22.3 | −2.3 | 4.2 | −6.5 | 0.11 | fail | fail |
+| transceiver ≤ 50 | 67.6 | −17.6 | 8.0 | −25.7 | 0.04 | fail | fail |
+| transceiver ≥ −20 | −23.6 | −3.6 | 3.8 | −7.4 | 0.20 | fail | fail |
+| magnetorquer board ≤ 50 | 54.3 | −4.3 | 7.8 | −12.1 | 0.07 | fail | fail |
+| magnetorquer board ≥ −20 | −29.0 | −9.0 | 4.5 | −13.5 | 0.35 | fail | fail |
+| long faces ≤ 85 (+y) | 62.5 | +22.5 | 9.8 | +12.7 | 0.12 | pass | not assessed |
+| long faces ≥ −40 (+z) | −43.7 | −3.7 | 3.7 | −7.4 | 0.76 | fail | fail |
+| end faces ≤ 85 (+x) | 48.5 | +36.5 | 7.4 | +29.1 | 0.09 | pass | not assessed |
+| end faces ≥ −40 (+x) | −35.7 | +4.3 | 4.0 | +0.4 | 0.49 | unresolved | not assessed |
+
+- Every operating limit of the electronics fails, seven of eight already without
+  allowance.
+- The end faces keep 0.4 K after the allowance when cold. The numerical error is
+  0.49 K, so this needs a smaller time step before anything can be said.
+- Every limit is checked in the most extreme orbit of its part. A single face can
+  have its own extreme elsewhere: the −x end is hotter at the other sign of β.
+
+**Checks.**
+
+- *Same network.* With all gaps at 10⁴ W/K the units and the battery
+  reproduce the single node within 0.05 K (tested). The view factors of the
+  coplanar strips add up to those of the whole side within 0.003.
+- *Separate solution.* A separately written network with its own rays and a
+  second-order time integration agrees within 0.05 K at every node in all 22
+  orbits used above. It takes the external loads from this package.
+- *Old results.* The interior of the single node is unchanged to the last bit.
+- Tests compare the orbits of both studies with their neighbours in β, with −β
+  and with the other environments.
+
+**Limits.** Order and lengths of the units are illustrative. A unit is one
+temperature: a component on a board is hotter than the board. Transmission is
+continuous. The limits of −20 and 50 °C are the same illustrative ones for all
+units. The power values and masses belong to the AFRL model, the outline and the
+panels to this example, so this is no model of a real spacecraft.
