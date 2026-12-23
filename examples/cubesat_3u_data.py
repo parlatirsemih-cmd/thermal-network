@@ -14,7 +14,7 @@ Sources:
   Laboratory, July 2022 (DTIC AD1170386), a 3U CubeSat. Table 4.5 (p. 55) gives
   the heat loads per unit, Table 3.21 (p. 44) the masses. The battery node gets
   the row of the electrical power system, which includes the batteries. The
-  antenna, 0.04 W, is counted with the transceiver. Table 4.6 (p. 54) gives the
+  antenna, 0.04 W, is counted with the transceiver. Table 4.6 (p. 55) gives the
   temperature limits. The guide calls those of the payload arbitrary.
 - GOMSPACE: "NanoPower Battery 3500 mAh", data sheet DS 1076871, revision 1.0.0,
   January 2026, Table 2.1: one lithium-ion cell for small satellites.

@@ -3075,7 +3075,7 @@ limit could ever pass (D-043, D-044). What does the spacecraft have to do?
 | Part | Operating | Survival | Source |
 |---|---:|---:|---|
 | battery | 0 to 45 | −20 to 60 | GomSpace NanoPower Battery 3500 mAh, DS 1076871, Table 2.1: charging, discharging |
-| payload | −10 to 50 | −10 to 75 | AFRL Table 4.6 (p. 54), called arbitrary there |
+| payload | −10 to 50 | −10 to 75 | AFRL Table 4.6 (p. 55), called arbitrary there |
 | computer | −25 to 65 | not known | AFRL Table 4.6 |
 | transceiver | −20 to 60 | not known | AFRL Table 4.6 |
 | magnetorquer board | −40 to 70 | not known | AFRL Table 4.6 |

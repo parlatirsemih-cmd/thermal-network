@@ -147,8 +147,6 @@ def test_the_selected_design_passes_where_the_baseline_fails() -> None:
 def test_the_orbits_set_the_envelope_of_the_selected_design(part: str, i: int) -> None:
     """Heaters off. No other environment and no step of 1 degree in beta is more extreme."""
     mode, attitude, key = study.SETTING[part][i]
-    if attitude != "nadir":
-        pytest.skip("not the coldest usable orbit once the heaters need power")
     averaging, environment, beta = key
 
     def extreme(key: cases.Key) -> float:
@@ -158,7 +156,7 @@ def test_the_orbits_set_the_envelope_of_the_selected_design(part: str, i: int) -
         return max(T) if mode.hot else -min(T)
 
     others = [(averaging, name, beta) for name in mode.cases if name != environment]
-    others += [(averaging, environment, b) for b in (abs(beta - 1.0), beta + 1.0)]
+    others += [(averaging, environment, b) for b in (beta - 1.0, beta + 1.0)]
     assert extreme(key) > max(map(extreme, others)) - 0.02
     times = cases.averaging_times(study.SELECTED)
     assert {times[node] for node in cases.PARTS[part]} == {averaging}
