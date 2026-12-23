@@ -15,11 +15,11 @@ import cubesat_cases as study  # noqa: E402
 
 from thermal_network import CircularOrbit, design_environments, orbital_loads  # noqa: E402
 
-HOT, TRANSMIT, COLD, SURVIVAL = study.MODES
+HOT, TRANSMIT, COLD, HOT_SURVIVAL, SURVIVAL = study.MODES
 
 
 def test_power_modes_add_up_to_the_published_totals() -> None:
-    assert [round(m.load_w, 12) for m in study.MODES] == [4.25, 5.77, 2.25, 0.59]
+    assert [round(m.load_w, 12) for m in study.MODES] == [4.25, 5.77, 2.25, 0.59, 0.59]
     model = boards.build(dict.fromkeys(boards.NODES, 280.0), power=SURVIVAL.power)
     assert model.loads().sum() == pytest.approx(0.59)
 
@@ -48,7 +48,7 @@ def test_cells_turned_away_from_the_sun_carry_only_the_survival_load() -> None:
     """End face to the Sun: the cells see reflected sunlight only."""
     key = (1800.0, "cold_olr", 0.0)
     env = design_environments(51.6, 1800.0)["cold_olr"]
-    assert cube.cell_output(study.units("+x end to Sun", 0.0), env) == pytest.approx(1.44, abs=0.01)
+    assert cube.cell_output(study.units("+x end to Sun", 0.0), env) == pytest.approx(1.73, abs=0.01)
     assert study.solve(COLD, "+x end to Sun", key) is None
     run = study.solve(SURVIVAL, "+x end to Sun", key)
     assert run is not None and abs(run.energy_residual) < 1e-10
@@ -70,7 +70,9 @@ def test_refinement_follows_an_extreme_to_the_edge_of_enough_power(
 ) -> None:
     """Fake orbits that get colder with beta and lack power above 31.3 deg."""
 
-    def fake(mode: study.Mode, attitude: str, key: study.Key, steps: int = 180) -> cube.Run | None:
+    def fake(
+        mode: study.Mode, attitude: str, key: study.Key, steps: int = 180, design: object = None
+    ) -> cube.Run | None:
         if key[2] > 31.3:
             return None
         return cube.Run(np.zeros(1), np.full((1, len(boards.NODES)), 300.0 - key[2]), 1, 0.0)
@@ -83,6 +85,39 @@ def test_refinement_follows_an_extreme_to_the_edge_of_enough_power(
 
 
 def test_a_mode_without_any_usable_orbit_has_no_extreme(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(study, "solve", lambda *args: None)
+    monkeypatch.setattr(study, "solve", lambda *args, **kwargs: None)
     result = study.sweep(HOT, "nadir", {"battery": 1800.0}, [0.0, 45.0])
     assert result.extreme("battery") is None and study.step_error(result) == 0.0
+
+
+def test_required_attitudes_and_limits_of_each_mode() -> None:
+    assert HOT.attitudes == TRANSMIT.attitudes == COLD.attitudes == study.OPERATING
+    assert HOT_SURVIVAL.attitudes == SURVIVAL.attitudes == tuple(study.ATTITUDES)
+    assert HOT.limit("battery") == 45 and COLD.limit("battery") == 0
+    assert HOT_SURVIVAL.limit("battery") == 60 and SURVIVAL.limit("battery") == -20
+    assert COLD.limit("long faces") == -40 and SURVIVAL.limit("obc") is None
+
+
+def test_the_battery_covers_a_short_transmission_only() -> None:
+    """With the cells on half of the area no orbit carries 5.77 W for ever."""
+    half = boards.Design(cells=0.5)
+    key = (study.ORBIT_AVERAGE, "hot_olr", 0.0)
+    output = study.cell_output("nadir", key, half)
+    assert output == pytest.approx(0.5 * study.cell_output("nadir", key))
+    assert HOT.load_w > output
+    assert study.cell_load(HOT, "nadir", key, half) is None
+    assert study.cell_load(TRANSMIT, "nadir", key, half) == output
+    assert study.solve(HOT, "nadir", key, 90, half) is None
+    run = study.solve(TRANSMIT, "nadir", key, 90, half)
+    assert run is not None and abs(run.energy_residual) < 1e-10
+
+
+def test_power_is_judged_over_an_orbit_not_in_a_short_extreme() -> None:
+    """A low albedo that lasts 128 s does not empty the battery."""
+    half = boards.Design(cells=0.75)
+    short, average = ((t, "cold_albedo", 0.0) for t in (128.0, study.ORBIT_AVERAGE))
+    low, output = (study.cell_output("nadir", key, half) for key in (short, average))
+    extra = 0.5 * (low + output) - COLD.load_w
+    assert low < COLD.load_w + extra < output
+    assert study.cell_load(COLD, "nadir", short, half, extra) == low
+    assert study.cell_load(COLD, "nadir", short, half, output - COLD.load_w + 0.01) is None

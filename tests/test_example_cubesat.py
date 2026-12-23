@@ -22,9 +22,10 @@ def test_every_value_has_a_source_or_is_marked_illustrative() -> None:
         assert datum.source.strip(), name
         assert np.isfinite(datum.value), name
         if datum.source != ILLUSTRATIVE:
-            assert any(key in datum.source for key in ("AFRL", "DELFT", "KAUDER", "NIST", "IAU")), (
-                name
-            )
+            assert any(
+                key in datum.source
+                for key in ("AFRL", "DELFT", "GOMSPACE", "KAUDER", "NIST", "IAU")
+            ), name
 
 
 def test_nist_fits_at_room_temperature() -> None:
@@ -70,8 +71,8 @@ def test_a_load_above_the_cell_output_is_an_error() -> None:
     env = design_environments(DATA["inclination"].value, 1800.0)["cold_olr"]
     units = cubesat.unit_tables(orbit)
     limit = DATA["cell_efficiency"].value * cubesat.cell_sunlight(units, env)
-    assert limit == pytest.approx(5.42, abs=0.01)
-    assert cubesat.electric_fraction(units, env, limit) == pytest.approx(0.25)
+    assert limit == pytest.approx(6.50, abs=0.01)
+    assert cubesat.electric_fraction(units, env, limit) == pytest.approx(0.30)
     for load in (-0.1, 1.01 * limit):
         with pytest.raises(ValueError, match="cells can deliver"):
             cubesat.case_table(units, env, load_w=load)

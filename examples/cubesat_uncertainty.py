@@ -30,13 +30,13 @@ from cubesat_3u_data import DATA, value
 
 from thermal_network import CircularOrbit, UniformInput, design_environments, monte_carlo
 
-HOT, TRANSMIT, COLD, SURVIVAL = cases.MODES
+HOT, TRANSMIT, COLD, HOT_SURVIVAL, SURVIVAL = cases.MODES
 Orbit = tuple[cases.Mode, str, cases.Key]  # power mode, attitude, environment and beta
 SETTING: dict[str, Orbit] = {
     # the orbits that set the battery's envelope in examples/cubesat_cases.py
-    "hot transmit": (TRANSMIT, "long edge to Sun", (1800.0, "hot_olr", -70.218)),
+    "hot transmit": (TRANSMIT, "nadir", (1800.0, "hot_olr", 70.218)),
     "cold operating": (COLD, "nadir", (1800.0, "cold_olr", 0.0)),
-    "survival": (SURVIVAL, "+x end to Sun", (1800.0, "cold_olr", 60.288)),
+    "cold survival": (SURVIVAL, "+x end to Sun", (1800.0, "cold_olr", 60.288)),
 }
 RAY_SEED = 2026
 ECSS = "ECSS-E-HB-31-03A, Table 6-2: "
@@ -71,32 +71,53 @@ NOMINAL = {name: p.nominal for name, p in INPUTS.items()}
 Values = dict[str, float]
 
 
-def thermal_inputs(x: Values) -> boards.Inputs:
-    d = boards.DEFAULTS
-    return boards.Inputs(
-        **{k: x[k] for k in ("cell_alpha", "end_alpha", "cell_eps", "end_eps", "inner_eps")},
-        edge_joints=1.0 / x["edge_resistance"],
-        G_mount=d.G_mount / x["stack_resistance"],
-        G_battery=d.G_battery / x["battery_resistance"],
-        R_battery=d.R_battery * x["battery_view"],
-        C_stack=d.C_stack * x["stack_capacity"],
-        C_battery=d.C_battery * x["battery_capacity"],
-        G_boards=x["board_conductance"],
-    )
+def inputs_of(design: boards.Design) -> dict[str, UniformInput]:
+    """The same ranges around the nominal values of a design, and those of its coatings."""
+
+    def around(name: str, coating: str, half_width: float, row: str) -> UniformInput:
+        nominal = value(f"{coating}_{name.split('_')[1]}")
+        # a range must stay physical, so a value near 0 or 1 gets a narrower one
+        half_width = min(half_width, 0.99 * nominal, 1.0 - nominal)
+        return UniformInput(nominal, half_width, "1", ECSS + row)
+
+    out = dict(INPUTS)
+    out["end_alpha"] = around("end_alpha", design.end, 0.10, "absorptivity")
+    out["end_eps"] = around("end_eps", design.end, 0.03, "emissivity")
+    out["inner_eps"] = around("inner_eps", design.inner, 0.03, "emissivity")
+    if design.cells < 1:
+        out["rest_alpha"] = around("rest_alpha", design.rest, 0.10, "absorptivity")
+        out["rest_eps"] = around("rest_eps", design.rest, 0.03, "emissivity")
+    if design.battery_foil or design.payload_foil:
+        out["foil_eps"] = around("foil_eps", "foil", 0.03, "emissivity")
+    return out
 
 
-def response(orbit: Orbit, *, steps: int, ray_seed: int = RAY_SEED) -> Callable[[Values], Values]:
-    """Extremes of every node [K]. Only the unit flux tables are shared by the draws."""
+def response(
+    orbit: Orbit,
+    *,
+    steps: int,
+    ray_seed: int = RAY_SEED,
+    design: boards.Design = boards.BASELINE,
+    heat: dict[str, float] | None = None,
+) -> Callable[[Values], Values]:
+    """Extremes of every node [K]. Only the unit flux tables are shared by the draws.
+
+    heat adds a constant heater power [W] per unit, which the cells deliver too.
+    """
+    heat = heat or {}
     mode, attitude, (averaging, environment, beta) = orbit
     u = cases.units(attitude, beta)
     env = design_environments(value("inclination"), averaging)[environment]
     period = CircularOrbit(value("altitude"), beta).period
 
     def evaluate(x: Values) -> Values:
-        params = thermal_inputs(x)
+        params = design.inputs(x)
         power = {unit: mode.power[unit] * x["stack_power"] for unit in boards.UNITS}
         power["battery"] = mode.power["battery"] * x["battery_power"]
-        table = cube.case_table(u, env, params=params, load_w=sum(power.values()))
+        power = {name: P + heat.get(name, 0.0) for name, P in power.items()}
+        # the battery covers what the cells cannot deliver in a short extreme
+        load = min(sum(power.values()), design.cell_output(u, env))
+        table = cube.case_table(u, env, params=params, load_w=load)
         builder = partial(boards.build, params=params, ray_seed=ray_seed, power=power)
         run = cube.periodic_run(table, period, steps, nodes=boards.NODES, builder=builder)
         if not abs(run.energy_residual) < 1e-8:
@@ -111,7 +132,9 @@ def response(orbit: Orbit, *, steps: int, ray_seed: int = RAY_SEED) -> Callable[
 
 
 def range_shifts(
-    evaluate: Callable[[Values], Values], nominal: Values
+    evaluate: Callable[[Values], Values],
+    nominal: Values,
+    inputs: dict[str, UniformInput] | None = None,
 ) -> dict[str, tuple[Values, Values]]:
     """Change of every output with one input at the low and at the high end.
 
@@ -119,13 +142,16 @@ def range_shifts(
     resistance doubles its conductance, 1.5 times the resistance removes a third.
     """
 
+    inputs = inputs or INPUTS
+    centre = {k: p.nominal for k, p in inputs.items()}
+
     def shift(name: str, x: float) -> Values:
-        y = evaluate(NOMINAL | {name: x})
+        y = evaluate(centre | {name: x})
         return {k: y[k] - nominal[k] for k in nominal}
 
     return {
         name: (shift(name, p.nominal - p.half_width), shift(name, p.nominal + p.half_width))
-        for name, p in INPUTS.items()
+        for name, p in inputs.items()
     }
 
 
@@ -203,7 +229,7 @@ def write_json(path: Path, data: object) -> None:
 
 def save_settings(folder: Path, samples: int, seed: int, steps: int) -> None:
     for sign in (-1, 1):  # both corners of the ranges must be physical
-        thermal_inputs({k: p.nominal + sign * p.half_width for k, p in INPUTS.items()})
+        boards.BASELINE.inputs({k: p.nominal + sign * p.half_width for k, p in INPUTS.items()})
     write_json(
         folder / "settings.json",
         {

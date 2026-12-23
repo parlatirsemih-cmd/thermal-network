@@ -48,19 +48,19 @@ first-order standard uncertainty for the stated input ranges. See
 | Fit a plate and predict a second run | [Synthetic observations](#synthetic-plate-observations) | Residuals, bounds, parameter correlation |
 
 The full 3U demonstration gives battery extrema of −17.4 °C and 38.6 °C
-against illustrative limits of 0 to 40 °C under conservative averaging
-(D-020, D-041). In the cold cases the battery, the electronics stack
-(−25.6 °C, limit −20 °C) and three of the four long faces (−40.6 to
-−42.6 °C, limit −40 °C) are outside their limits.
+against published charging limits of 0 to 45 °C under conservative averaging
+(D-020, D-041, D-046). In the cold cases the battery, the electronics stack
+(−25.6 °C, illustrative limit −20 °C) and three of the four long faces (−40.6
+to −42.6 °C, limit −40 °C) are outside their limits.
 
-That sweep keeps nadir pointing and 2.3 W. With other attitudes and published
-powers per mode the battery reaches 49.8 °C hot, −18.5 °C cold and −55.2 °C in
-survival mode, so it is too hot as well (D-040, D-044). Here the electronics
-stack is split into four units. The transceiver reaches 67.6 °C while it
-transmits, against a limit of 50 °C. Orbits on which the cells cannot deliver
-the load are listed and left out. Published ranges on 14 inputs shift the
-battery by about ±8 K hot and ±5 K cold (D-042, D-044). Inspect the inputs and
-assumptions before using the model as a starting point for another design.
+That sweep keeps nadir pointing and 2.3 W. The case list adds attitudes,
+published powers per mode and a stack split into four units. While operating the
+battery then reaches 41.8 °C hot and −18.5 °C cold, and −55.2 °C in survival
+mode. The transceiver reaches 61.2 °C while it transmits, against a limit of
+60 °C (D-040, D-044, D-046). Orbits on which the cells cannot deliver the load
+are listed and left out. Published ranges on 14 inputs shift the battery by
+about ±7 K hot and ±5 K cold (D-042). Inspect the inputs and assumptions before
+using the model as a starting point for another design.
 
 ## Validation at a glance
 
@@ -326,11 +326,10 @@ print(result.margin_k, result.adjusted_margin_k)  # 3.7 and -1.3 K
 `governing_case` combines one requirement over several cases. For a node held
 by a thermostat, look at the heater's duty cycle as well: its temperature
 margin says little about the power left. `python examples/cubesat_requirements.py`
-checks the 3U example. The battery, all four electronics units and three long
-faces fail. No limit passes, because no orbit with an end face to the Sun can
-sustain the load
+checks the 3U example against published limits. The baseline is mainly too cold:
+battery, payload, transceiver and three long faces fail
 ([D-043](DECISIONS.md#d-043-requirements-margins-and-verdicts),
-[D-044](DECISIONS.md#d-044-the-electronics-stack-as-four-units)).
+[D-046](DECISIONS.md#d-046-published-limits-and-required-attitudes-of-the-3u-example)).
 
 ### Model input from YAML
 

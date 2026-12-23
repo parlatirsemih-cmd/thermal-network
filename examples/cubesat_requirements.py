@@ -1,12 +1,13 @@
-"""3U CubeSat against its illustrative limits, with allowance and evidence (D-043).
+"""3U CubeSat against its temperature limits, with allowance and evidence (D-043, D-046).
 
-    python examples/cubesat_requirements.py   (about two minutes)
+    python examples/cubesat_requirements.py   (about three minutes)
 
-Every operating limit is checked in the orbits that set the envelope of its part
-in examples/cubesat_cases.py, one for each operating mode. A single node of a
-part can be a little more extreme elsewhere. The uncertainty allowance is
-computed for the same orbit from the ranges of D-042 and D-044. The attitudes in
-which the cells cannot deliver the operating load count as missing results.
+The baseline has to operate in nadir pointing and with a long face to the Sun. In
+survival mode it has to survive in all five attitudes. Every limit is checked in
+the orbits that set the envelope of its part in examples/cubesat_cases.py, one
+for each power mode. A single node of a part can be a little more extreme
+elsewhere. The uncertainty allowance is computed for the same orbit from the
+ranges of D-042 and D-044.
 """
 
 from __future__ import annotations
@@ -23,145 +24,193 @@ from thermal_network import (
     Allowance,
     Assessment,
     CircularOrbit,
+    LoadTable,
     MissionCase,
     MissionMode,
+    MissionResult,
+    Model,
     Requirement,
     assess,
     design_environments,
     governing_case,
+    heat_flows,
     solve_mission,
 )
 
-HOT, TRANSMIT, COLD, SURVIVAL = cases.MODES
-ORBITS = 12  # the last one is assessed
+HOT, TRANSMIT, COLD, HOT_SURVIVAL, SURVIVAL = cases.MODES
+Setting = dict[str, tuple[study.Orbit, ...]]
+ORBITS = 12  # without thermostats, the last one is assessed
+STARTUP, ASSESSED = 16, 8  # orbits with thermostats
+TOL_DRAW = 0.02  # W, accepted change of the average heater power between two runs
 ZERO_C = 273.15
-ENDS = ("+x end to Sun", "-x end to Sun")  # no orbit there carries an operating load
-OPERATING = (HOT.name, TRANSMIT.name, COLD.name)
 
 
-def _setting(averaging: float, hot_beta: float, cold: str) -> tuple[study.Orbit, ...]:
-    """The orbits with the hottest value in both hot modes and with the coldest value."""
-    hot = ("long edge to Sun", (averaging, "hot_olr", hot_beta))
+def operating(averaging: float, cold: str) -> tuple[study.Orbit, ...]:
+    """Hottest and coldest operating orbits, nadir pointing for every part."""
+    hot = ("nadir", (averaging, "hot_olr", 70.218))
     return ((HOT, *hot), (TRANSMIT, *hot), (COLD, "nadir", (averaging, cold, 0.0)))
 
 
-SETTING: dict[str, tuple[study.Orbit, ...]] = {
+def survival(averaging: float, beta: float) -> tuple[study.Orbit, ...]:
+    edge = ("long edge to Sun", (averaging, "hot_olr", -70.218))
+    return ((HOT_SURVIVAL, *edge), (SURVIVAL, "+x end to Sun", (averaging, "cold_olr", beta)))
+
+
+SETTING: Setting = {
     # from the envelopes that examples/cubesat_cases.py prints
-    "battery": _setting(1800.0, -70.218, "cold_olr"),
-    "payload": _setting(896.0, -70.218, "cold_olr"),
-    "obc": _setting(128.0, 70.218, "cold_combined"),
-    "transceiver": _setting(128.0, 70.218, "cold_combined"),
-    "magnetorquer": _setting(128.0, 70.218, "cold_olr"),
-    "long faces": _setting(128.0, 70.218, "cold_olr"),
-    "end faces": _setting(16.0, 70.218, "cold_olr"),
+    "battery": operating(1800.0, "cold_olr") + survival(1800.0, 60.288),
+    "payload": operating(896.0, "cold_olr") + survival(896.0, 62.016),
+    "obc": operating(128.0, "cold_combined"),
+    "transceiver": operating(128.0, "cold_combined"),
+    "magnetorquer": operating(128.0, "cold_olr"),
+    "long faces": operating(128.0, "cold_olr"),
+    "end faces": operating(16.0, "cold_olr"),
 }
 
 
 def requirements(part: str) -> list[Requirement]:
-    """Both operating limits of every node of a part, and its unknown survival limit."""
-    limit = cases.LIMITS[part]
-    low, high = (value(name) + ZERO_C for name in (limit, limit + "_max"))
-    source = DATA[limit].source
+    """Operating and survival limits of every node of a part, unknown ones included."""
     out = []
-    for node in cases.PARTS[part]:
-        out += [
-            Requirement(f"MAX {node}", node, source, upper_k=high, modes=OPERATING),
-            Requirement(f"MIN {node}", node, source, lower_k=low, modes=OPERATING),
-        ]
-        if part not in ("end faces", "long faces"):
-            unknown = "no survival limit available"
-            out.append(Requirement(f"SURVIVAL {node}", node, unknown, modes=(SURVIVAL.name,)))
+    for prefix, modes in (
+        ("", (HOT.name, TRANSMIT.name, COLD.name)),
+        ("SURVIVAL ", (HOT_SURVIVAL.name, SURVIVAL.name)),
+    ):
+        name = ("survival_" if prefix else "") + cases.LIMITS[part]
+        for node in cases.PARTS[part]:
+            if name in DATA:
+                low, high = (value(n) + ZERO_C for n in (name, name + "_max"))
+                source = DATA[name].source
+                out += [
+                    Requirement(f"{prefix}MAX {node}", node, source, upper_k=high, modes=modes),
+                    Requirement(f"{prefix}MIN {node}", node, source, lower_k=low, modes=modes),
+                ]
+            else:
+                unknown = "no survival limit available"
+                out.append(Requirement(f"{prefix}{node}", node, unknown, modes=modes))
     return out
 
 
-def allowances(orbit: study.Orbit, wanted: list[Requirement]) -> dict[str, Allowance]:
+def simulate(
+    orbit: study.Orbit, design: boards.Design, steps: int
+) -> tuple[Model, MissionResult, LoadTable, dict[str, float]] | None:
+    """Repeat one orbit from its mean state, with the average power [W] of each heater.
+
+    The cells deliver the electricity of the heaters too. Its average is found by
+    repeating the run. None if the cells cannot sustain the orbit.
+    """
+    mode, attitude, key = orbit
+    averaging, environment, beta = key
+    env = design_environments(value("inclination"), averaging)[environment]
+    period = CircularOrbit(value("altitude"), beta).period
+    params = design.inputs()
+    repeats = STARTUP + ASSESSED if design.heaters else ORBITS
+    draw = {h.name: 0.0 for h in design.heaters}
+    model = None
+    for _ in range(10):
+        load = cases.cell_load(mode, attitude, key, design, extra_w=sum(draw.values()))
+        if load is None:
+            return None
+        table = cube.case_table(cases.units(attitude, beta), env, params=params, load_w=load)
+        if model is None:  # keep the start, so that runs with other steps can be compared
+            builder = partial(boards.build, power=mode.power, params=params)
+            model = builder(cube.steady_start(table, period, nodes=boards.NODES, builder=builder))
+        case = MissionCase(period, (MissionMode(0.0, mode.name),), repeats=repeats)
+        run = solve_mission(model, case, period / steps, table, design.heaters)
+        previous = draw
+        cycles = range(STARTUP, repeats)
+        flows = [heat_flows(model, run, table, k) for k in cycles] if design.heaters else []
+        draw = {h: sum(f.heater_j[h] for f in flows) / len(cycles) / period for h in draw}
+        if all(abs(draw[h] - previous[h]) <= TOL_DRAW for h in draw):
+            return model, run, table, draw
+    raise RuntimeError("the average heater power did not settle in 10 runs")
+
+
+def allowances(
+    orbit: study.Orbit, wanted: list[Requirement], design: boards.Design, heat: dict[str, float]
+) -> dict[str, Allowance]:
     """Range shifts of D-042 in this orbit, for the extreme that each limit is about."""
-    evaluate = study.response(orbit, steps=90)
-    shifts = study.range_shifts(evaluate, evaluate(study.NOMINAL))
-    source = "14 inputs, mostly with ECSS-E-HB-31-03A ranges (D-042, D-044)"
+    inputs = study.inputs_of(design)
+    evaluate = study.response(orbit, steps=90, design=design, heat=heat)
+    nominal = evaluate({k: p.nominal for k, p in inputs.items()})
+    shifts = study.range_shifts(evaluate, nominal, inputs)
+    source = f"{len(inputs)} inputs, mostly with ECSS-E-HB-31-03A ranges (D-042, D-044)"
     out = {}
     for r in wanted:
         side = "min" if r.upper_k is None else "max"
         out[r.id] = Allowance(study.combined(shifts, f"{r.node}_{side}_K"), source)
+        if side == "min" and r.node in heat:  # its thermostat reacts if the node gets colder
+            held = "held by a thermostat, the uncertainty is covered by the heater power (D-047)"
+            out[r.id] = Allowance(0.0, held)
     return out
 
 
 def check(
-    orbit: study.Orbit, wanted: list[Requirement], steps: int = 360
+    orbit: study.Orbit,
+    wanted: list[Requirement],
+    steps: int = 360,
+    design: boards.Design = boards.BASELINE,
 ) -> dict[str, Assessment | None]:
     """Assess one orbit, None for each requirement if the cells cannot carry the load."""
-    mode, attitude, key = orbit
-    if mode.load_w > cases.cell_output(attitude, key):
+    found = simulate(orbit, design, steps)
+    if found is None:
         return dict.fromkeys(r.id for r in wanted)
-    averaging, environment, beta = key
-    env = design_environments(value("inclination"), averaging)[environment]
-    table = cube.case_table(cases.units(attitude, beta), env, load_w=mode.load_w)
-    period = CircularOrbit(value("altitude"), beta).period
-    builder = partial(boards.build, power=mode.power)
-    model = builder(cube.steady_start(table, period, nodes=boards.NODES, builder=builder))
-    case = MissionCase(period, (MissionMode(0.0, mode.name),), repeats=ORBITS)
-    run, finer = (solve_mission(model, case, period / n, table) for n in (steps, 2 * steps))
-    given = allowances(orbit, wanted) if mode is not SURVIVAL else {}
-    results = assess(model, run, wanted, given, finer=finer, startup_cycles=ORBITS - 1)
+    model, run, table, draw = found
+    period = float(run.t[-1]) / (run.spans[-1].cycle + 1)
+    case = MissionCase(period, (run.spans[0].mode,), repeats=run.spans[-1].cycle + 1)
+    finer = solve_mission(model, case, period / (2 * steps), table, design.heaters)
+    relevant = [r for r in wanted if orbit[0].name in r.modes]
+    heat = {h.node: draw[h.name] for h in design.heaters}
+    given = allowances(orbit, relevant, design, heat)
+    startup = STARTUP if design.heaters else ORBITS - 1
+    results = assess(model, run, wanted, given, finer=finer, startup_cycles=startup)
     return {a.requirement.id: a for a in results}
 
 
-def assess_part(part: str, steps: int = 360) -> list[tuple[str | None, Assessment, Assessment]]:
-    """Governing case of every requirement: its name, its own result and the verdict overall."""
+def assess_part(
+    part: str,
+    steps: int = 360,
+    setting: Setting = SETTING,
+    design: boards.Design = boards.BASELINE,
+) -> list[tuple[str | None, Assessment]]:
+    """Governing case and verdict of every requirement of a part."""
     wanted = requirements(part)
-    orbits = {f"{orbit[0].name}, {orbit[1]}": orbit for orbit in SETTING[part]}
-    for mode in (HOT, TRANSMIT, COLD):
-        key = next(orbit[2] for orbit in SETTING[part] if orbit[0].hot is mode.hot)
-        orbits |= {f"{mode.name}, {end}": (mode, end, key) for end in ENDS}
-    if part not in ("end faces", "long faces"):
-        orbits["survival, +x end to Sun"] = study.SETTING["survival"]
-    results = {name: check(orbit, wanted, steps) for name, orbit in orbits.items()}
-    out = []
+    results = {f"{o[0].name}, {o[1]}": check(o, wanted, steps, design) for o in setting[part]}
+    out: list[tuple[str | None, Assessment]] = []
     for r in wanted:
-        by_case = {name: found[r.id] for name, found in results.items()}
-        if r.modes == (SURVIVAL.name,):
-            by_case = {k: a for k, a in by_case.items() if k.startswith("survival")}
-        name, overall = governing_case(r, by_case)
-        found = {k: a for k, a in by_case.items() if a is not None}
-        _, own = governing_case(r, found)
-        out.append((name, own, overall))
+        needed = {k: found[r.id] for k, found in results.items() if k.split(",")[0] in r.modes}
+        if not needed:  # nothing to compare with an unknown limit
+            out.append((None, Assessment(r, "not assessed", "no limit given")))
+        else:
+            out.append(governing_case(r, needed))
     return out
 
 
-def main() -> None:
-    print("All limits and most inputs are illustrative. Temperatures in degC, margins in K.\n")
+def report(setting: Setting = SETTING, design: boards.Design = boards.BASELINE) -> None:
+    print("Temperatures in degC, margins in K.\n")
     print("| Requirement | Limit | Reached | Margin | Allowance | Left | Numerical error "
-          "| Orbits run | Verdict | Set by |")  # fmt: skip
-    print("|---" * 10 + "|")
+          "| Verdict | Set by |")  # fmt: skip
+    print("|---" * 9 + "|")
     beyond = []
-    incomplete: dict[str, list[str]] = {}
-    for part in SETTING:
-        for name, own, overall in assess_part(part):
-            r = own.requirement
+    for part in setting:
+        for name, a in assess_part(part, setting=setting, design=design):
+            r = a.requirement
             upper = r.upper_k is not None
             limit = r.upper_k if upper else r.lower_k
-            cells = ["not known", "", "", "", "", ""]
-            if limit is not None and own.margin_k is not None:
-                reached = own.highest_k if upper else own.lowest_k
-                assert reached is not None and own.allowance is not None
-                assert own.adjusted_margin_k is not None and own.numerical_k is not None
-                cells = [f"{limit - ZERO_C:.0f}", f"{reached - ZERO_C:.1f}",
-                         f"{own.margin_k:+.1f}", f"{own.allowance.kelvin:.1f}",
-                         f"{own.adjusted_margin_k:+.1f}", f"{own.numerical_k:.2f}"]  # fmt: skip
-            print(f"| {r.id} | {' | '.join(cells)} | {own.verdict} | {overall.verdict} | {name} |")
-            if own.breaches:
-                start = own.breaches[0][0] % (own.breaches[-1][1] / ORBITS)
-                beyond.append(
-                    f"{r.id}: {own.breach_s / 60:.0f} min per orbit in {len(own.breaches)} "
-                    f"interval(s), the first from {start / 60:.0f} min"
-                )
-            if own.verdict != overall.verdict:
-                incomplete.setdefault(overall.reason, []).append(r.id)
-    print("\nTime beyond the limit, without allowance:")
-    print("\n".join(beyond))
-    for reason, ids in incomplete.items():
-        print(f"\nNot assessed because of {reason}:\n{', '.join(ids)}")
+            cells = ["not known" if limit is None else f"{limit - ZERO_C:.0f}", *[""] * 5]
+            if limit is not None and a.margin_k is not None:
+                reached = a.highest_k if upper else a.lowest_k
+                assert reached is not None and a.allowance is not None
+                assert a.adjusted_margin_k is not None and a.numerical_k is not None
+                cells[1:] = [f"{reached - ZERO_C:.1f}", f"{a.margin_k:+.1f}",
+                             f"{a.allowance.kelvin:.1f}", f"{a.adjusted_margin_k:+.1f}",
+                             f"{a.numerical_k:.2f}"]  # fmt: skip
+            print(f"| {r.id} | {' | '.join(cells)} | {a.verdict} | {name or a.reason} |")
+            if a.breaches:
+                cycles = ASSESSED if design.heaters else 1
+                beyond.append(f"{r.id}: {a.breach_s / 60 / cycles:.0f} min per orbit")
+    if beyond:
+        print("\nTime beyond the limit, without allowance:\n" + "\n".join(beyond))
 
 
 if __name__ == "__main__":
-    main()
+    report()

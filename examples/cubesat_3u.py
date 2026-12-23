@@ -119,13 +119,22 @@ class ThermalInputs:
     R_battery: float = battery_exchange_area()  # battery to stack [m^2]
     C_stack: float = value("stack_mass") * value("al_specific_heat")  # [J/K]
     C_battery: float = value("battery_mass") * value("battery_specific_heat")  # [J/K]
+    t_long: float = value("t_long_face")  # thickness of the long faces [m]
 
     def __post_init__(self) -> None:
         if not value("cell_efficiency") <= self.cell_alpha <= 1 or not 0 <= self.end_alpha <= 1:
             raise ValueError("require cell efficiency <= cell alpha <= 1 and 0 <= end alpha <= 1")
         if not all(0 < eps <= 1 for eps in (self.cell_eps, self.end_eps, self.inner_eps)):
             raise ValueError("every emittance must be in (0, 1]")
-        positive = ("edge_joints", "G_mount", "G_battery", "R_battery", "C_stack", "C_battery")
+        positive = (
+            "edge_joints",
+            "G_mount",
+            "G_battery",
+            "R_battery",
+            "C_stack",
+            "C_battery",
+            "t_long",
+        )
         for name in positive:
             if not (math.isfinite(getattr(self, name)) and getattr(self, name) > 0):
                 raise ValueError(f"{name} must be positive and finite")
@@ -138,7 +147,7 @@ LOAD_W = sum(POWER.values())  # electricity used inside [W]
 
 def capacitances(params: ThermalInputs = DEFAULTS) -> dict[str, float]:
     rho, cp = value("al_density"), value("al_specific_heat")
-    C = {f: rho * area(f) * value("t_long_face") * cp for f in LONG}
+    C = {f: rho * area(f) * params.t_long * cp for f in LONG}
     C |= {f: rho * area(f) * value("t_end_face") * cp for f in END}
     return C | {"stack": params.C_stack, "battery": params.C_battery}
 
@@ -146,7 +155,7 @@ def capacitances(params: ThermalInputs = DEFAULTS) -> dict[str, float]:
 def conductors(params: ThermalInputs = DEFAULTS) -> list[tuple[str, str, float]]:
     """Edge joints: plate conduction (centre to centre) in series with a contact."""
     k, L, W = value("al_conductivity"), value("length"), value("width")
-    t_long, t_end = value("t_long_face"), value("t_end_face")
+    t_long, t_end = params.t_long, value("t_end_face")
 
     def series(*G: float) -> float:
         return 1.0 / sum(1.0 / g for g in G)
@@ -599,7 +608,8 @@ def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
 
     cons, stem = envelope(t_cons), envelope(t_stem)
     limits = {
-        **{f: (value("limit_face"), value("limit_face_max")) for f in FACES},
+        **{f: (value("limit_long_face"), value("limit_long_face_max")) for f in LONG},
+        **{f: (value("limit_end_face"), value("limit_end_face_max")) for f in END},
         "stack": (value("limit_stack"), value("limit_stack_max")),
         "battery": (value("limit_battery"), value("limit_battery_max")),
     }

@@ -2451,7 +2451,8 @@ within 0.1 K at the battery.
 
 **Later change.** The battery now also radiates to the stack (D-041). D-044
 splits the stack into four units and adds the hot transmit mode, which was
-missing here, and −β. It has the current tables.
+missing here, and −β. D-046 brings published limits, two operating attitudes and
+an orbit average for the power. It has the current tables.
 
 **Limits.** No survival limits are given, so that mode has no margins. Only
 one roll angle per Sun-pointing attitude, no tumbling, no heater and no
@@ -2692,7 +2693,8 @@ A test compares each nominal run with the case list and checks that its orbit
 is still an extreme in β.
 
 **Later change.** D-044 repeats the study with a split stack, the hot transmit
-orbit and the conductance between boards as a 14th input.
+orbit and the conductance between boards as a 14th input. In D-046 the hot
+orbit is the one in nadir pointing.
 
 **Limits.** Three fixed orbits: another draw could have its extreme at another
 β or attitude. Not varied: effective radiating area (±5 % in the same table,
@@ -2821,7 +2823,7 @@ illustrative (°C, K).
   exclude that attitude or the battery charge has to be followed in time.
 
 **Later change.** D-044 repeats this table with four electronics units and the
-hot transmit mode.
+hot transmit mode. D-046 repeats it with published limits.
 
 **Limits.** Only temperature limits: no rates of change, no gradients within a
 unit. δ is one number per requirement and case and does not vary in time.
@@ -3001,6 +3003,10 @@ hot modes and both ends to the Sun (°C, K):
 - Tests compare the orbits of both studies with their neighbours in β, with −β
   and with the other environments.
 
+**Later change.** D-046 replaces the limits by published ones and no longer requires
+operation with a long edge or an end at the Sun. It has the current tables of the case
+list, the uncertainty study and the requirements.
+
 **Limits.** Order and lengths of the units are illustrative. A unit is one
 temperature: a component on a board is hotter than the board. Transmission is
 continuous. The limits of −20 and 50 °C are the same illustrative ones for all
@@ -3053,3 +3059,106 @@ after the fault, now between the two temperatures of the cutoff.
 **Checks.** V-30 follows a stuck heater against exact exponentials with their own
 switching decisions. Tests cover a sensor of its own, inclusive limits, a cutoff
 that never opens and the energy account.
+
+## D-046 Published limits and required attitudes of the 3U example
+
+Date: 2026-12-23.
+
+**Question.** All limits of the example were illustrative, and it had to operate in
+every attitude. No orbit with an end at the Sun carries an operating load, so no
+limit could ever pass (D-043, D-044). What does the spacecraft have to do?
+
+**Decision.**
+
+1. *Limits* from publications (°C):
+
+| Part | Operating | Survival | Source |
+|---|---:|---:|---|
+| battery | 0 to 45 | −20 to 60 | GomSpace NanoPower Battery 3500 mAh, DS 1076871, Table 2.1: charging, discharging |
+| payload | −10 to 50 | −10 to 75 | AFRL Table 4.6 (p. 54), called arbitrary there |
+| computer | −25 to 65 | not known | AFRL Table 4.6 |
+| transceiver | −20 to 60 | not known | AFRL Table 4.6 |
+| magnetorquer board | −40 to 70 | not known | AFRL Table 4.6 |
+| long faces | −40 to 125 | not known | AFRL Table 4.6, solar panels |
+| end faces | −40 to 80 | not known | AFRL Table 4.6, structure |
+
+2. *Attitudes.* It has to operate in nadir pointing and with a long face to the Sun.
+   With a long edge or an end to the Sun it only has to survive. This is a rule for
+   the operator: do not hold a long edge at the Sun. It would make the battery 8 K
+   hotter than nadir pointing (D-044).
+3. *Cells* of 30 % (AFRL p. 27) instead of an assumed 25 %. This changes no
+   temperature, because only the load leaves the panels as electricity (D-020). It
+   changes which orbits can be sustained.
+4. *Survival mode also runs hot*, since a long edge at the Sun is allowed there.
+5. *Transmission is short.* Where the cells cannot carry 5.77 W for a whole orbit,
+   they give what they can and the battery the rest. The orbit is not a missing
+   result then. Run as a steady state it is an upper bound.
+6. *Power is judged over an orbit* and no longer with the environment that sets the
+   temperature (D-040). That one lasts 16 to 1800 s, the battery covers it. The cells
+   have to carry the load with the 90-minute average of the same environment, the
+   longest one tabulated within an orbit.
+
+The single electronics node of the older examples has no counterpart in these
+sources and keeps its illustrative −20 to 50 °C.
+
+**Alternatives.**
+
+- *Keep the illustrative limits.* The verdicts would say nothing about any hardware.
+- *−20 °C for the payload*, because −10 °C is arbitrary. So is −20 °C. Taking the
+  milder one to come closer to a pass is not a reason.
+- *Charging and discharging limits by the state of the battery.* More exact. The
+  battery is coldest 27 minutes after the end of the eclipse, while it charges, so
+  the charging limit governs there anyway.
+- *Require operation with a long edge to the Sun as well.* It costs 8 K of the hot
+  margin and gives nothing that a long face to the Sun does not give.
+
+**Case list.** `python examples/cubesat_cases.py`, 3451 orbits, estimated time-step
+error 0.43 K. The values of the operating modes in the two attitudes are those of
+D-044. The new envelope (°C, margin in K):
+
+| Part | Hottest operating | Margin | Coldest operating | Margin | Hottest survival | Coldest survival |
+|---|---:|---:|---:|---:|---:|---:|
+| end faces | 40.3 | +39.7 | −35.6 | +4.4 | 44.9 | −64.0 |
+| long faces | 60.7 | +64.3 | −43.6 | −3.6 | 63.5 | −67.3 |
+| payload | 41.4 | +8.6 | −27.4 | −17.4 | 44.4 | −59.5 |
+| computer | 49.5 | +15.5 | −22.3 | +2.7 | 48.6 | −54.8 |
+| transceiver | 61.2 | −1.2 | −23.6 | −3.6 | 48.0 | −58.0 |
+| magnetorquer board | 46.6 | +23.4 | −28.9 | +11.1 | 46.5 | −62.2 |
+| battery | 41.8 | +3.2 | −18.5 | −18.5 | 44.3 | −55.2 |
+
+Nadir pointing sets every operating value: hot at β = 70.218°, the first orbit
+without eclipse, cold at β = 0°.
+
+**Requirements.** `python examples/cubesat_requirements.py` (°C, K). Each limit in
+the orbits of the envelope, with the ranges of D-042:
+
+| Limit | Reached | Margin | δ | Left | Numerical error | Verdict |
+|---|---:|---:|---:|---:|---:|---|
+| battery ≤ 45 | 41.8 | +3.2 | 7.2 | −4.0 | 0.03 | fail with allowance |
+| battery ≥ 0 | −18.5 | −18.5 | 5.0 | −23.6 | 0.14 | fail |
+| payload ≤ 50 | 41.4 | +8.6 | 7.3 | +1.2 | 0.07 | pass |
+| payload ≥ −10 | −27.4 | −17.4 | 5.0 | −22.4 | 0.23 | fail |
+| computer ≤ 65 | 49.5 | +15.5 | 7.2 | +8.3 | 0.03 | pass |
+| computer ≥ −25 | −22.3 | +2.7 | 4.2 | −1.5 | 0.11 | fail with allowance |
+| transceiver ≤ 60 | 61.2 | −1.2 | 7.7 | −8.9 | 0.07 | fail |
+| transceiver ≥ −20 | −23.6 | −3.6 | 3.8 | −7.4 | 0.20 | fail |
+| magnetorquer board ≤ 70 | 46.6 | +23.4 | 7.4 | +16.0 | 0.10 | pass |
+| magnetorquer board ≥ −40 | −29.0 | +11.0 | 4.5 | +6.5 | 0.35 | pass |
+| long faces ≤ 125 (+y) | 60.7 | +64.3 | 10.4 | +53.9 | 0.15 | pass |
+| long faces ≥ −40 (+z) | −43.7 | −3.7 | 3.7 | −7.4 | 0.76 | fail |
+| end faces ≤ 80 (−x) | 40.3 | +39.7 | 7.0 | +32.7 | 0.11 | pass |
+| end faces ≥ −40 (+x) | −35.7 | +4.3 | 4.0 | +0.4 | 0.49 | unresolved |
+| survival, battery ≤ 60 | 44.3 | +15.7 | 8.2 | +7.4 | 0.02 | pass |
+| survival, battery ≥ −20 | −55.2 | −35.2 | 4.0 | −39.2 | 0.03 | fail |
+| survival, payload ≤ 75 | 44.5 | +30.5 | 8.2 | +22.3 | 0.02 | pass |
+| survival, payload ≥ −10 | −59.5 | −49.5 | 4.0 | −53.5 | 0.05 | fail |
+
+- The baseline is mainly too cold. When hot only the transceiver exceeds its limit,
+  and the battery does with the allowance.
+- The uncertainty study (`--samples 256 --seed 817`) now runs the hot transmit orbit
+  in nadir pointing: battery 41.8 °C, ranges combined 7.2 K, P05 to P95 36.1 to
+  48.2 °C. The two cold cases are those of D-044.
+
+**Limits.** The sources describe other hardware than this example. The battery limits
+are those of one cell. In survival mode the battery has to charge as well, so
+−20 °C is optimistic there. A margin to a data sheet value is not a qualification.

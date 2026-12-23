@@ -17,12 +17,16 @@ import cubesat_requirements as study  # noqa: E402
 from thermal_network import CircularOrbit, averaging_time  # noqa: E402
 
 
-def test_every_node_of_the_network_has_both_operating_limits() -> None:
-    rs = [r for part in study.SETTING for r in study.requirements(part)]
-    assert {r.id for r in rs} >= {f"{side} {n}" for side in ("MAX", "MIN") for n in boards.NODES}
-    assert {r.id for r in rs if r.lower_k is r.upper_k is None} == {
-        f"SURVIVAL {n}" for n in (*boards.UNITS, "battery")
-    }
+def test_every_node_has_both_operating_limits_and_a_survival_entry() -> None:
+    rs = {r.id: r for part in study.SETTING for r in study.requirements(part)}
+    for n in boards.NODES:
+        assert rs[f"MAX {n}"].upper_k is not None and rs[f"MIN {n}"].lower_k is not None
+        assert rs[f"MAX {n}"].modes == ("hot operating", "hot transmit", "cold operating")
+    unknown = {r.id for r in rs.values() if r.lower_k is r.upper_k is None}
+    known = ("battery", "payload")
+    assert unknown == {f"SURVIVAL {n}" for n in boards.NODES if n not in known}
+    assert rs["SURVIVAL MIN battery"].lower_k == pytest.approx(273.15 - 20)
+    assert rs["SURVIVAL MIN battery"].modes == ("hot survival", "cold survival")
 
 
 def test_the_orbits_use_the_averaging_time_of_their_part() -> None:
@@ -35,8 +39,9 @@ def test_the_orbits_use_the_averaging_time_of_their_part() -> None:
             assert {averaging_time(local[node])} == {key[0] for _, _, key in orbits}
 
 
-@pytest.mark.parametrize("part", study.SETTING)
-@pytest.mark.parametrize("i", range(3))
+@pytest.mark.parametrize(
+    "part,i", [(part, i) for part, orbits in study.SETTING.items() for i in range(len(orbits))]
+)
 def test_the_orbits_set_the_envelope(part: str, i: int) -> None:
     """No other environment, 1 degree more or less in beta or -beta is more extreme."""
     mode, attitude, key = study.SETTING[part][i]
@@ -49,7 +54,7 @@ def test_the_orbits_set_the_envelope(part: str, i: int) -> None:
         return max(T) if mode.hot else -min(T)
 
     others = [(averaging, name, beta) for name in mode.cases if name != environment]
-    near = [beta - 1.0, beta + 1.0]
+    near = [beta - 1.0 if beta < 0 else abs(beta - 1.0), beta + 1.0]
     if attitude in cases.BOTH_SIGNS:
         near.append(-beta)
     others += [(averaging, environment, b) for b in near]
@@ -57,18 +62,24 @@ def test_the_orbits_set_the_envelope(part: str, i: int) -> None:
 
 
 def test_battery_verdicts() -> None:
-    """Too hot and too cold. A missing survival limit stays visible."""
-    results = {own.requirement.id: (name, own, all_) for name, own, all_ in
-               study.assess_part("battery", steps=90)}  # fmt: skip
-    name, own, overall = results["MAX battery"]
-    assert name == "hot transmit, long edge to Sun" and own.verdict == overall.verdict == "fail"
-    assert own.margin_k == pytest.approx(-9.8, abs=0.1)
-    name, own, overall = results["MIN battery"]
-    assert name == "cold operating, nadir" and own.verdict == overall.verdict == "fail"
-    assert own.margin_k == pytest.approx(-18.5, abs=0.2)
-    assert own.breach_s == pytest.approx(CircularOrbit(400e3, 0.0).period)  # all orbit long
-    _, own, _ = results["SURVIVAL battery"]
-    assert own.verdict == "not assessed" and own.reason == "no limit given"
+    """Too cold, too hot with the allowance only, and far too cold in survival mode."""
+    results = {a.requirement.id: (name, a) for name, a in study.assess_part("battery", steps=90)}
+    name, a = results["MAX battery"]
+    assert name == "hot transmit, nadir" and a.verdict == "fail with allowance"
+    assert a.margin_k == pytest.approx(3.2, abs=0.1)
+    name, a = results["MIN battery"]
+    assert name == "cold operating, nadir" and a.verdict == "fail"
+    assert a.margin_k == pytest.approx(-18.5, abs=0.2)
+    assert a.breach_s == pytest.approx(CircularOrbit(400e3, 0.0).period)  # all orbit long
+    name, a = results["SURVIVAL MIN battery"]
+    assert name == "cold survival, +x end to Sun" and a.margin_k == pytest.approx(-35.2, abs=0.2)
+    assert results["SURVIVAL MAX battery"][1].verdict == "pass"
+
+
+def test_an_unknown_limit_stays_visible() -> None:
+    results = {a.requirement.id: a for _, a in study.assess_part("obc", steps=90)}
+    a = results["SURVIVAL obc"]
+    assert a.verdict == "not assessed" and a.reason == "no limit given"
 
 
 def test_the_mission_run_is_the_run_of_the_case_list() -> None:
@@ -83,6 +94,6 @@ def test_the_mission_run_is_the_run_of_the_case_list() -> None:
 
 
 def test_an_orbit_without_enough_power_gives_no_result() -> None:
-    orbit = (study.HOT, "+x end to Sun", (1800.0, "hot_olr", 70.218))
+    orbit = (study.HOT, "+x end to Sun", (1800.0, "hot_olr", 0.0))
     found = study.check(orbit, study.requirements("battery"))
     assert set(found.values()) == {None}

@@ -40,7 +40,7 @@ OTHER = {
 def test_every_input_reaches_the_model() -> None:
     """Off-nominal values on every input, compared with hand-built quantities."""
     assert OTHER.keys() == study.INPUTS.keys()
-    params, d = study.thermal_inputs(OTHER), cube.DEFAULTS
+    params, d = boards.BASELINE.inputs(OTHER), cube.DEFAULTS
     model = boards.build(dict.fromkeys(boards.NODES, 280.0), params=params, power=study.HOT.power)
     C = {n.name: n.capacitance for n in model.nodes}
     assert C["battery"] == pytest.approx(1.1 * d.C_battery)
@@ -70,7 +70,7 @@ def test_every_input_reaches_the_model() -> None:
 @pytest.mark.parametrize("case", study.SETTING)
 def test_optics_enter_the_loads(case: str) -> None:
     mode, attitude, (averaging, environment, beta) = study.SETTING[case]
-    params = study.thermal_inputs(OTHER)
+    params = boards.BASELINE.inputs(OTHER)
     orbit = CircularOrbit(400e3, beta)
     env = design_environments(51.6, averaging)[environment]
     units = cases.units(attitude, beta)
@@ -182,7 +182,7 @@ def test_range_shifts_use_both_ends_and_combine_as_a_root_sum_of_squares() -> No
 
 
 def test_study_pairing_and_exports(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    offset = {"hot transmit": 40.0, "cold operating": 0.0, "survival": -30.0}
+    offset = {"hot transmit": 40.0, "cold operating": 0.0, "cold survival": -30.0}
 
     def cheap(orbit, *, steps, ray_seed=study.RAY_SEED):
         def run(x):
@@ -218,9 +218,9 @@ def test_failure_csv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         raise RuntimeError("no periodic state")
 
     monkeypatch.setattr(study, "response", lambda *a, **kw: fail)
-    assert not study.study("survival", tmp_path, 8, 22, 360)
-    assert not (tmp_path / "survival.json").exists()
-    with (tmp_path / "survival.csv").open() as stream:
+    assert not study.study("cold survival", tmp_path, 8, 22, 360)
+    assert not (tmp_path / "cold_survival.json").exists()
+    with (tmp_path / "cold_survival.csv").open() as stream:
         rows = list(csv.DictReader(stream))
     assert len(rows) == 8
     assert all("no periodic state" in r["error"] and r["battery_resistance"] for r in rows)

@@ -19,6 +19,7 @@ between the units.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import partial
 
@@ -26,7 +27,7 @@ import cubesat_3u as cube
 from cubesat_3u_data import value
 from cubesat_interior import interior
 
-from thermal_network import CircularOrbit, Model, design_environments
+from thermal_network import CircularOrbit, Environment, Heater, Model, design_environments
 
 UNITS = ("payload", "obc", "transceiver", "magnetorquer")
 NODES = (*cube.FACES, *UNITS, "battery")
@@ -34,14 +35,23 @@ NODES = (*cube.FACES, *UNITS, "battery")
 
 @dataclass(frozen=True)
 class Inputs(cube.ThermalInputs):
-    """Inputs of the network, plus the conductance of one gap between units [W/K]."""
+    """Inputs of the network. The last three are design changes (D-047)."""
 
-    G_boards: float = value("G_boards")
+    G_boards: float = value("G_boards")  # one gap between units [W/K]
+    G_payload: float | None = None  # mount of the payload, None: G_mount [W/K]
+    payload_eps: float | None = None  # sides of the payload, None: inner_eps
+    G_strap: float = 0.0  # transceiver to the four long faces together [W/K]
 
     def __post_init__(self) -> None:
         super().__post_init__()
-        if not (math.isfinite(self.G_boards) and self.G_boards > 0):
-            raise ValueError("G_boards must be positive and finite")
+        for name in ("G_boards", "G_payload"):
+            G = getattr(self, name)
+            if G is not None and not (math.isfinite(G) and G > 0):
+                raise ValueError(f"{name} must be positive and finite")
+        if not (math.isfinite(self.G_strap) and self.G_strap >= 0):
+            raise ValueError("G_strap must be non-negative and finite")
+        if self.payload_eps is not None and not 0 < self.payload_eps <= 1:
+            raise ValueError("every emittance must be in (0, 1]")
 
 
 DEFAULTS = Inputs()
@@ -52,10 +62,81 @@ def board_exchange_area() -> float:
     return value("board_side") ** 2 / (2.0 / value("board_eps") - 1.0)
 
 
+@dataclass(frozen=True)
+class Design:
+    """Choices of coating, mounting and heaters. The defaults are the baseline (D-047).
+
+    Coatings are the first part of a name in cubesat_3u_data.py, for example
+    "white" for white_alpha and white_eps.
+    """
+
+    name: str = "baseline"
+    cells: float = 1.0  # share of the long faces covered with cells
+    rest: str = "white"  # coating of the share without cells
+    end: str = "end"  # coating of the end faces
+    inner: str = "inner"  # coating of the interior
+    battery_foil: bool = False
+    payload_foil: bool = False
+    G_payload: float | None = None  # mount of the payload [W/K]
+    G_strap: float = 0.0  # transceiver to the long faces [W/K]
+    edge_joints: float = 1.0  # factor on the contacts of all panel edges
+    t_long: float = value("t_long_face")  # thickness of the long faces [m]
+    heaters: tuple[Heater, ...] = ()
+
+    def inputs(self, x: Mapping[str, float] | None = None) -> Inputs:
+        """Inputs of the network. x can replace the nominal optical values and
+        carry factors on resistances, areas and capacities (cubesat_uncertainty.py)."""
+        x = x or {}
+        d = DEFAULTS
+
+        def optical(name: str, coating: str) -> float:
+            kind = name.split("_")[1]
+            return x.get(name, value(f"{coating}_{kind}"))
+
+        def face(kind: str) -> float:
+            bare = optical(f"rest_{kind}", self.rest) if self.cells < 1 else 0.0
+            return self.cells * optical(f"cell_{kind}", "cell") + (1 - self.cells) * bare
+
+        foil = x.get("foil_eps", value("foil_eps"))
+        R_battery = d.R_battery
+        if self.battery_foil:  # pack and boards as grey parallel plates
+            pair = 1.0 / (1.0 / foil + 1.0 / value("board_eps") - 1.0)
+            R_battery *= pair / value("battery_eps_eff")
+        mounts = x.get("stack_resistance", 1.0)
+        return Inputs(
+            cell_alpha=face("alpha"),
+            cell_eps=face("eps"),
+            end_alpha=optical("end_alpha", self.end),
+            end_eps=optical("end_eps", self.end),
+            inner_eps=optical("inner_eps", self.inner),
+            edge_joints=self.edge_joints / x.get("edge_resistance", 1.0),
+            G_mount=d.G_mount / mounts,
+            G_payload=(self.G_payload or d.G_mount) / mounts,
+            G_strap=self.G_strap / mounts,
+            G_battery=d.G_battery / x.get("battery_resistance", 1.0),
+            R_battery=R_battery * x.get("battery_view", 1.0),
+            C_stack=d.C_stack * x.get("stack_capacity", 1.0),
+            C_battery=d.C_battery * x.get("battery_capacity", 1.0),
+            G_boards=x.get("board_conductance", d.G_boards),
+            payload_eps=foil if self.payload_foil else None,
+            t_long=self.t_long,
+        )
+
+    def cell_output(self, u: cube.UnitTables, env: Environment) -> float:
+        """Largest orbit-average electrical power of the cells [W]."""
+        return self.cells * cube.cell_output(u, env)
+
+
+BASELINE = Design()
+
+
 def conductors(params: Inputs = DEFAULTS) -> list[tuple[str, str, float]]:
     before, after = UNITS[:2]  # neighbours of the battery
     links = [link for link in cube.conductors(params) if "stack" not in link]
-    links += [("-x", UNITS[0], params.G_mount), ("+x", UNITS[-1], params.G_mount)]
+    payload = params.G_mount if params.G_payload is None else params.G_payload
+    links += [("-x", UNITS[0], payload), ("+x", UNITS[-1], params.G_mount)]
+    if params.G_strap:
+        links += [("transceiver", face, params.G_strap / 4) for face in cube.LONG]
     links += [(a, b, params.G_boards) for a, b in zip(UNITS, UNITS[1:], strict=False)]
     return links + [("battery", unit, params.G_battery / 2) for unit in (before, after)]
 
@@ -63,7 +144,8 @@ def conductors(params: Inputs = DEFAULTS) -> list[tuple[str, str, float]]:
 def radiation(params: Inputs = DEFAULTS, *, seed: int = 2026) -> list[tuple[str, str, float]]:
     """Enclosure of panels and split stack, then the gaps inside the stack."""
     units = tuple((unit, value(f"{unit}_length")) for unit in UNITS)
-    links = list(interior(seed=seed, eps=params.inner_eps, units=units).links)
+    own = {} if params.payload_eps is None else {"payload": params.payload_eps}
+    links = list(interior(seed=seed, eps=params.inner_eps, units=units, own_eps=own).links)
     links += [("battery", unit, params.R_battery / 2) for unit in UNITS[:2]]
     # The battery blocks the view between the first two units.
     return links + [

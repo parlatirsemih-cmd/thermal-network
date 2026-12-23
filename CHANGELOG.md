@@ -31,10 +31,9 @@ change between minor versions; such changes are listed under **Changed**.
 - `Cutoff`: an over-temperature switch in series with a `Heater`, with its own
   sensor. It also stops a heater that is stuck on, and closes again after
   cooling (D-045, V-30).
-- `examples/cubesat_cases.py` runs the 3U example over environment, β, four
-  attitudes and three power modes, and marks orbits on which the cells cannot
-  deliver the load (D-040).
-
+- `examples/cubesat_cases.py` runs the 3U example over environment, β, attitude
+  and power mode, and marks orbits on which the cells cannot deliver the load
+  (D-040, D-044, D-046).
 - `Requirement`, `Allowance`, `assess` and `governing_case`: temperature limits
   per mode or at switch-on, margins with and without an uncertainty allowance,
   start and duration of every breach, and verdicts that a missing allowance,
@@ -47,6 +46,9 @@ change between minor versions; such changes are listed under **Changed**.
 
 ### Changed
 
+- The 3U example uses published temperature limits and cells of 30 %. It has to
+  operate in two attitudes and to survive in five. Whether the cells carry an
+  orbit is judged with the environment of a whole orbit (D-046).
 - The cells of the 3U example deliver exactly the electricity used inside,
   in every case. Before, hot cases turned all sunlight into heat and added
   the dissipation on top, and cold cases removed 5.4 W while only 2.3 W was

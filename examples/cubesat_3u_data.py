@@ -14,7 +14,10 @@ Sources:
   Laboratory, July 2022 (DTIC AD1170386), a 3U CubeSat. Table 4.5 (p. 55) gives
   the heat loads per unit, Table 3.21 (p. 44) the masses. The battery node gets
   the row of the electrical power system, which includes the batteries. The
-  antenna, 0.04 W, is counted with the transceiver.
+  antenna, 0.04 W, is counted with the transceiver. Table 4.6 (p. 54) gives the
+  temperature limits. The guide calls those of the payload arbitrary.
+- GOMSPACE: "NanoPower Battery 3500 mAh", data sheet DS 1076871, revision 1.0.0,
+  January 2026, Table 2.1: one lithium-ion cell for small satellites.
 - DELFT: D. Patadia, "Reduced Thermal Modeling and Material Property Database for
   CubeSat Thermal Analysis", MSc thesis, TU Delft, April 2026, section 5.4
   (pp. 56-59): heat flow between two boards in vacuum. 0.04 W/K for four
@@ -70,7 +73,18 @@ DATA: dict[str, Datum] = {
     "end_alpha": Datum(0.43, "KAUDER Table 4.4 (p. 43), clear anodize Type 2 Class 1"),
     "end_eps": Datum(0.67, "KAUDER Table 4.4 (p. 43), clear anodize Type 2 Class 1, eps_n"),
     "inner_eps": Datum(0.86, "KAUDER Table 4.4 (p. 43), black anodize with sealer 1.5 mils, eps_n"),
-    "cell_efficiency": Datum(0.25, ILLUSTRATIVE),  # upper limit of the electrical output (D-020)
+    # coatings of the design study (D-047). On p. 49 the values stand one line above
+    # their names, so the first tape's values are next to the heading "Tapes".
+    "white_alpha": Datum(0.26, "KAUDER Table 4.2 (p. 41), Aeroglaze A276"),
+    "white_eps": Datum(0.88, "KAUDER Table 4.2 (p. 41), Aeroglaze A276, eps_n"),
+    "teflon_alpha": Datum(0.08, "KAUDER Table 4.9 (p. 49), Teflon, silver backing, 5 mil"),
+    "teflon_eps": Datum(0.81, "KAUDER Table 4.9 (p. 49), Teflon, silver backing, 5 mil, eps_n"),
+    "hard_alpha": Datum(0.90, "KAUDER Table 4.4 (p. 43), Hard Anodize, Aluminum 6061-T6"),
+    "hard_eps": Datum(0.86, "KAUDER Table 4.4 (p. 43), Hard Anodize, Aluminum 6061-T6, eps_n"),
+    "bright_eps": Datum(0.14, "KAUDER Table 4.5 (p. 44), Alodyne Aluminum 6061-T2, eps_n"),
+    "foil_eps": Datum(0.03, "KAUDER Table 4.9 (p. 49), 425-3M Aluminum Foil tape, eps_n"),
+    # upper limit of the electrical output (D-020, D-046)
+    "cell_efficiency": Datum(0.30, "AFRL p. 27, triple-junction cells of the 3U panel"),
     # --- internal units
     "stack_mass": Datum(0.8, ILLUSTRATIVE),  # kg; specific heat taken as aluminium's
     "stack_power": Datum(2.0, ILLUSTRATIVE),  # W
@@ -121,13 +135,28 @@ DATA: dict[str, Datum] = {
     "G_contact_short_edge": Datum(0.15, ILLUSTRATIVE),  # joint along a 0.10 m edge
     "G_stack_end_face": Datum(0.3, ILLUSTRATIVE),  # stack to each end face (mounting)
     "G_battery_stack": Datum(0.05, ILLUSTRATIVE),  # weak on purpose: a slow mode
-    # --- operating limits [degC]
-    "limit_face": Datum(-40.0, ILLUSTRATIVE),
-    "limit_face_max": Datum(85.0, ILLUSTRATIVE),
-    "limit_stack": Datum(-20.0, ILLUSTRATIVE),
+    # --- operating limits (D-046) [degC]
+    "limit_long_face": Datum(-40.0, "AFRL Table 4.6, solar panels"),
+    "limit_long_face_max": Datum(125.0, "AFRL Table 4.6, solar panels"),
+    "limit_end_face": Datum(-40.0, "AFRL Table 4.6, structure"),
+    "limit_end_face_max": Datum(80.0, "AFRL Table 4.6, structure"),
+    "limit_payload": Datum(-10.0, "AFRL Table 4.6, payload, chosen arbitrarily there"),
+    "limit_payload_max": Datum(50.0, "AFRL Table 4.6, payload, chosen arbitrarily there"),
+    "limit_obc": Datum(-25.0, "AFRL Table 4.6, on-board computer"),
+    "limit_obc_max": Datum(65.0, "AFRL Table 4.6, on-board computer"),
+    "limit_transceiver": Datum(-20.0, "AFRL Table 4.6, transceiver"),
+    "limit_transceiver_max": Datum(60.0, "AFRL Table 4.6, transceiver"),
+    "limit_magnetorquer": Datum(-40.0, "AFRL Table 4.6, magnetorquer"),
+    "limit_magnetorquer_max": Datum(70.0, "AFRL Table 4.6, magnetorquer"),
+    "limit_battery": Datum(0.0, "GOMSPACE Table 2.1, charging"),
+    "limit_battery_max": Datum(45.0, "GOMSPACE Table 2.1, charging"),
+    "limit_stack": Datum(-20.0, ILLUSTRATIVE),  # one node for all electronics
     "limit_stack_max": Datum(50.0, ILLUSTRATIVE),
-    "limit_battery": Datum(0.0, ILLUSTRATIVE),
-    "limit_battery_max": Datum(40.0, ILLUSTRATIVE),
+    # --- survival limits, where one is published [degC]
+    "survival_limit_payload": Datum(-10.0, "AFRL Table 4.6, payload, chosen arbitrarily there"),
+    "survival_limit_payload_max": Datum(75.0, "AFRL Table 4.6, payload, chosen arbitrarily there"),
+    "survival_limit_battery": Datum(-20.0, "GOMSPACE Table 2.1, discharging"),
+    "survival_limit_battery_max": Datum(60.0, "GOMSPACE Table 2.1, discharging"),
     # --- orbit
     "altitude": Datum(400e3, ILLUSTRATIVE),  # m
     "inclination": Datum(51.6, ILLUSTRATIVE),  # deg

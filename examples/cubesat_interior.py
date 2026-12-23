@@ -75,11 +75,13 @@ def interior(
     seed: int = 2026,
     eps: float | None = None,
     units: tuple[tuple[str, float], ...] | None = None,
+    own_eps: dict[str, float] | None = None,
 ) -> Interior:
     """Cache by physical inputs and sampling settings across all orbit solves.
 
     units splits the stack along x into nodes with (name, length), from -x to
     +x. They have to add up to the stack's length. Default: one node "stack".
+    own_eps gives single nodes an emittance other than eps.
     """
     units = units or (("stack", value("stack_length")),)
     if abs(sum(length for _, length in units) - value("stack_length")) > 1e-9:
@@ -90,6 +92,7 @@ def interior(
         units,
         value("stack_size"),
         value("inner_eps") if eps is None else eps,
+        tuple(sorted((own_eps or {}).items())),
         n,
         rays,
         seed,
@@ -141,13 +144,15 @@ def _assemble(
     units: tuple[tuple[str, float], ...],
     size: float,
     eps: float,
+    own_eps: tuple[tuple[str, float], ...],
     n: int,
     rays: int,
     seed: int,
 ) -> Interior:
     names, shell, F = _views(L, W, units, size, n, rays, seed)
     areas = [f.area for f in shell]
-    R, escape = radiosity_R(areas, np.full(len(names), eps), F)
+    own = dict(own_eps)
+    R, escape = radiosity_R(areas, np.array([own.get(name, eps) for name in names]), F)
     if np.any(escape):
         raise RuntimeError("interior has a radiative path to space")
     # The faces of a unit have a common temperature but generally different
