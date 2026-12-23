@@ -91,3 +91,10 @@ def test_units_must_fill_the_stack() -> None:
         interior(units=(("a", 0.1), ("b", 0.1)))
     with pytest.raises(ValueError, match="G_boards"):
         boards.Inputs(G_boards=0.0)
+
+
+def test_the_script_covers_every_mode_it_compares(capsys: pytest.CaptureFixture[str]) -> None:
+    boards.main(steps=24)
+    out = capsys.readouterr().out
+    for mode in ("hot operating", "hot transmit", "cold operating", "cold survival"):
+        assert out.count(f"| {mode} |") == 5  # one node and four conductances

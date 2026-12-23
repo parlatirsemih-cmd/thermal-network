@@ -189,29 +189,31 @@ def _row(run: cube.Run, columns: list[int], hot: bool) -> str:
     return " | ".join(f"{x:.1f}" for x in (T.max(axis=0) if hot else T.min(axis=0)))
 
 
-def main() -> None:
+def main(steps: int = 180) -> None:
     import cubesat_cases as cases  # it imports this module
 
     orbits = {
         "hot operating": ("long edge to Sun", (1800.0, "hot_olr", 70.218)),
         "hot transmit": ("long edge to Sun", (1800.0, "hot_olr", 70.218)),
         "cold operating": ("nadir", (1800.0, "cold_olr", 0.0)),
-        "survival": ("+x end to Sun", (1800.0, "cold_olr", 56.0)),
+        "cold survival": ("+x end to Sun", (1800.0, "cold_olr", 56.0)),
     }
     print("Extreme temperatures [degC], 1800 s environments. G: W/K between two units.\n")
     print("| Mode | G | " + " | ".join((*UNITS, "battery")) + " |")
     print("|---" * (len(UNITS) + 3) + "|")
     for mode in cases.MODES:
+        if mode.name not in orbits:
+            continue
         attitude, (averaging, environment, beta) = orbits[mode.name]
         env = design_environments(value("inclination"), averaging)[environment]
         table = cube.case_table(cases.units(attitude, beta), env, load_w=mode.load_w)
         period = CircularOrbit(value("altitude"), beta).period
         total = {"stack": mode.load_w - mode.power["battery"], "battery": mode.power["battery"]}
-        one = cube.periodic_run(table, period, 180, builder=partial(cube.build, power=total))
+        one = cube.periodic_run(table, period, steps, builder=partial(cube.build, power=total))
         print(f"| {mode.name} | one node | {_row(one, [6] * len(UNITS) + [7], mode.hot)} |")
         for G in (0.01, value("G_boards"), 0.1, 0.2):
             builder = partial(build, power=mode.power, params=Inputs(G_boards=G))
-            run = cube.periodic_run(table, period, 180, nodes=NODES, builder=builder)
+            run = cube.periodic_run(table, period, steps, nodes=NODES, builder=builder)
             print(f"| {mode.name} | {G:g} | {_row(run, list(range(6, len(NODES))), mode.hot)} |")
 
 
