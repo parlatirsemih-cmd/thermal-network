@@ -1,0 +1,36 @@
+requirement,node,limit [degC],reached [degC],margin [K],allowance [K],numerical error [K],beyond the limit [s],verdict,reason,set by,source of the limit
+MAX battery,battery,45,35.122536,9.8774643,7.3195928,0.013162663,0,pass,margin left after allowance and numerical error,"hot operating, nadir","GOMSPACE Table 2.1, charging"
+MIN battery,battery,0,1.7509759,1.7509759,0,0.072926156,0,pass,margin left after allowance and numerical error,"cold operating, nadir","GOMSPACE Table 2.1, charging"
+SURVIVAL MAX battery,battery,60,27.608238,32.391762,7.1350193,0.010299229,0,not assessed,"no result for 'cold survival, +x end to Sun'","hot survival, long edge to Sun","GOMSPACE Table 2.1, discharging"
+SURVIVAL MIN battery,battery,-20,1.6911719,21.691172,0,0.62530128,0,not assessed,"no result for 'cold survival, +x end to Sun'","cold survival, nadir","GOMSPACE Table 2.1, discharging"
+MAX payload,payload,50,37.303648,12.696352,8.2126651,0.014027725,0,pass,margin left after allowance and numerical error,"hot operating, nadir","AFRL Table 4.6, payload, chosen arbitrarily there"
+MIN payload,payload,-10,-8.1648032,1.8351968,0,0.052217893,0,pass,margin left after allowance and numerical error,"cold operating, nadir","AFRL Table 4.6, payload, chosen arbitrarily there"
+SURVIVAL MAX payload,payload,75,26.451996,48.548004,7.0948294,0.004837206,0,not assessed,"no result for 'cold survival, +x end to Sun'","hot survival, long edge to Sun","AFRL Table 4.6, payload, chosen arbitrarily there"
+SURVIVAL MIN payload,payload,-10,-8.1975853,1.8024147,0,0.70852895,0,not assessed,"no result for 'cold survival, +x end to Sun'","cold survival, nadir","AFRL Table 4.6, payload, chosen arbitrarily there"
+MAX obc,obc,65,37.729619,27.270381,6.0161987,0.022119997,0,pass,margin left after allowance and numerical error,"hot transmit, nadir","ISISPACE, computer, and AFRL Table 4.6"
+MIN obc,obc,-25,-9.7072693,15.292731,4.596436,0.18480208,0,pass,margin left after allowance and numerical error,"cold operating, nadir","ISISPACE, computer, and AFRL Table 4.6"
+SURVIVAL obc,obc,,,,,,0,not assessed,no limit given,,no survival limit available
+MAX transceiver,transceiver,60,48.951496,11.048504,7.1567791,0.037515702,0,pass,margin left after allowance and numerical error,"hot transmit, nadir","ISISPACE, transceiver, and AFRL Table 4.6"
+MIN transceiver,transceiver,-20,-17.02548,2.9745199,0,0.26025892,0,pass,margin left after allowance and numerical error,"cold operating, nadir","ISISPACE, transceiver, and AFRL Table 4.6"
+SURVIVAL transceiver,transceiver,,,,,,0,not assessed,no limit given,,no survival limit available
+MAX magnetorquer,magnetorquer,70,32.604672,37.395328,6.1916546,0.070233635,0,pass,margin left after allowance and numerical error,"hot transmit, nadir","ISISPACE, magnetorquer, and AFRL Table 4.6"
+MIN magnetorquer,magnetorquer,-40,-25.566736,14.433264,4.1129948,0.21765971,0,pass,margin left after allowance and numerical error,"cold operating, nadir","ISISPACE, magnetorquer, and AFRL Table 4.6"
+SURVIVAL magnetorquer,magnetorquer,,,,,,0,not assessed,no limit given,,no survival limit available
+MAX +y,+y,80,32.865238,47.134762,7.4125681,0.040011512,0,pass,margin left after allowance and numerical error,"hot operating, nadir","ISISPACE, solar panels, and AFRL Table 4.6"
+MIN +y,+y,-40,-34.69726,5.3027399,3.2263181,0.2284059,0,pass,margin left after allowance and numerical error,"cold operating, nadir","ISISPACE, solar panels, and AFRL Table 4.6"
+MAX -y,-y,80,22.852211,57.147789,6.1366554,0.039360023,0,pass,margin left after allowance and numerical error,"hot transmit, nadir","ISISPACE, solar panels, and AFRL Table 4.6"
+MIN -y,-y,-40,-34.69726,5.3027399,3.2263181,0.2284059,0,pass,margin left after allowance and numerical error,"cold operating, nadir","ISISPACE, solar panels, and AFRL Table 4.6"
+MAX +z,+z,80,25.569672,54.430328,6.6047433,0.061096413,0,pass,margin left after allowance and numerical error,"hot operating, nadir","ISISPACE, solar panels, and AFRL Table 4.6"
+MIN +z,+z,-40,-35.457195,4.5428048,3.21499,0.22042832,0,pass,margin left after allowance and numerical error,"cold operating, nadir","ISISPACE, solar panels, and AFRL Table 4.6"
+MAX -z,-z,80,26.782206,53.217794,6.3204307,0.094386657,0,pass,margin left after allowance and numerical error,"hot operating, nadir","ISISPACE, solar panels, and AFRL Table 4.6"
+MIN -z,-z,-40,-33.640895,6.3591055,3.2448518,0.16502666,0,pass,margin left after allowance and numerical error,"cold operating, nadir","ISISPACE, solar panels, and AFRL Table 4.6"
+SURVIVAL +y,+y,,,,,,0,not assessed,no limit given,,no survival limit available
+SURVIVAL -y,-y,,,,,,0,not assessed,no limit given,,no survival limit available
+SURVIVAL +z,+z,,,,,,0,not assessed,no limit given,,no survival limit available
+SURVIVAL -z,-z,,,,,,0,not assessed,no limit given,,no survival limit available
+MAX +x,+x,80,27.2399,52.7601,5.8117593,0.11891443,0,pass,margin left after allowance and numerical error,"hot transmit, nadir","AFRL Table 4.6, structure"
+MIN +x,+x,-40,-32.543799,7.4562011,3.3461807,0.13784186,0,pass,margin left after allowance and numerical error,"cold operating, nadir","AFRL Table 4.6, structure"
+MAX -x,-x,80,29.436427,50.563573,6.0668528,0.17488313,0,pass,margin left after allowance and numerical error,"hot operating, nadir","AFRL Table 4.6, structure"
+MIN -x,-x,-40,-32.495565,7.5044347,3.6775084,0.24695183,0,pass,margin left after allowance and numerical error,"cold operating, nadir","AFRL Table 4.6, structure"
+SURVIVAL +x,+x,,,,,,0,not assessed,no limit given,,no survival limit available
+SURVIVAL -x,-x,,,,,,0,not assessed,no limit given,,no survival limit available

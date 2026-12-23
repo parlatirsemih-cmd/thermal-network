@@ -1,0 +1,215 @@
+{
+  "settings": {
+    "design": "selected",
+    "changes": {
+      "cells": [
+        1.0,
+        0.75
+      ],
+      "rest": [
+        "white",
+        "teflon"
+      ],
+      "end": [
+        "end",
+        "hard"
+      ],
+      "payload_foil": [
+        false,
+        true
+      ],
+      "G_payload": [
+        null,
+        0.1
+      ],
+      "edge_joints": [
+        1.0,
+        4.0
+      ],
+      "t_long": [
+        0.0016,
+        0.004
+      ]
+    },
+    "heaters": [
+      {
+        "node": "battery",
+        "power_W": 2.5,
+        "on_degC": 2.0,
+        "off_degC": 5.0,
+        "read_every_s": 60.0,
+        "cutoff_opens_degC": 8.0
+      },
+      {
+        "node": "payload",
+        "power_W": 2.5,
+        "on_degC": -8.0,
+        "off_degC": -5.0,
+        "read_every_s": 60.0,
+        "cutoff_opens_degC": -2.0
+      },
+      {
+        "node": "transceiver",
+        "power_W": 0.5,
+        "on_degC": -18.0,
+        "off_degC": -15.0,
+        "read_every_s": 60.0,
+        "cutoff_opens_degC": -12.0
+      }
+    ],
+    "altitude_m": 400000.0,
+    "inclination_deg": 51.6,
+    "averaging_of_the_heat_s": 1800.0,
+    "averaging_of_the_power_s": 5400.0,
+    "assessed_steps_per_orbit": 360,
+    "assessed_orbits_with_heaters": 8,
+    "startup_orbits_with_heaters": 16,
+    "tolerance_between_runs": 0.001
+  },
+  "percentiles_degC": {
+    "samples": 256,
+    "seed": 817,
+    "battery hottest": {
+      "p05": 28.632087717637773,
+      "p50": 34.794026081093875,
+      "p95": 40.87853233427518
+    },
+    "transceiver hottest": {
+      "p05": 43.278698995918546,
+      "p50": 49.15154600418293,
+      "p95": 54.99943932024712
+    }
+  },
+  "power": {
+    "environment": "cold_albedo",
+    "load_W": 2.25,
+    "heater_demand_W": 1.786066260925511,
+    "left_W": 0.31987904853997007,
+    "output_W": 4.355945309465481,
+    "installed_W": {
+      "battery heater": 2.5,
+      "payload heater": 2.5,
+      "transceiver heater": 0.5
+    },
+    "demand_W": {
+      "battery heater": 1.0559890057447718,
+      "payload heater": 1.0090982267005442,
+      "transceiver heater": 0.0
+    }
+  },
+  "comparison": {
+    "baseline": {
+      "temperatures_degC": {
+        "+x": [
+          39.88621488075114,
+          -35.57646488444749
+        ],
+        "-x": [
+          40.265392547793056,
+          -33.603232123952125
+        ],
+        "+y": [
+          60.68480756648643,
+          -41.60126365108596
+        ],
+        "-y": [
+          30.161403405224746,
+          -41.60126365108596
+        ],
+        "+z": [
+          40.14252553197514,
+          -43.58646257906284
+        ],
+        "-z": [
+          44.568879708193606,
+          -39.01804429121211
+        ],
+        "payload": [
+          41.41307979859101,
+          -27.361168120169026
+        ],
+        "obc": [
+          49.489786806257996,
+          -21.10527793720027
+        ],
+        "transceiver": [
+          61.178640408141575,
+          -23.203421861381628
+        ],
+        "magnetorquer": [
+          46.60341308855442,
+          -28.92896025475025
+        ],
+        "battery": [
+          41.81500658836853,
+          -18.492447477583823
+        ]
+      },
+      "heater_demand_W": 5.517680385206919,
+      "power_left_W": -1.3354996068088072
+    },
+    "selected": {
+      "temperatures_degC": {
+        "+x": [
+          27.22585591384683,
+          -33.711114233528605
+        ],
+        "-x": [
+          29.414936411378278,
+          -34.770132850041676
+        ],
+        "+y": [
+          32.85479049604879,
+          -35.8655368092457
+        ],
+        "-y": [
+          22.84261961675088,
+          -35.8655368092457
+        ],
+        "+z": [
+          25.567984715377634,
+          -36.675026769032854
+        ],
+        "-z": [
+          26.77224189185614,
+          -34.78880930189527
+        ],
+        "payload": [
+          37.30363501790913,
+          -21.78736580939014
+        ],
+        "obc": [
+          37.727927664641754,
+          -19.05832496227916
+        ],
+        "transceiver": [
+          48.945808313713655,
+          -21.08104194205518
+        ],
+        "magnetorquer": [
+          32.59823124965294,
+          -27.038468463318736
+        ],
+        "battery": [
+          35.12445720393163,
+          -17.694464191199643
+        ]
+      },
+      "heater_demand_W": 2.065087232445316,
+      "power_left_W": 0.31987904853997007
+    }
+  },
+  "numerics": {
+    "half_the_time_step_K": 0.04869976103023532,
+    "other_ray_seed_K": 0.00023173265304876622,
+    "steps_per_orbit": 180,
+    "ray_seed": 2026
+  },
+  "code": {
+    "thermal_network": "0.2.0",
+    "source_sha256": "36f7530ed045df2ab395eef6ab140637bc0e8a9b02b943062bfa6eb19ba5d24a",
+    "python": "3.13.18",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1"
+  }
+}

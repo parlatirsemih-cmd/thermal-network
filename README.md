@@ -45,6 +45,7 @@ first-order standard uncertainty for the stated input ranges. See
 | Find the hottest board | [3U stack as four units](examples/cubesat_boards.py) | Conductance between boards, transmit mode |
 | Change the design until it fits | [3U design study](examples/cubesat_design.py) | Heat demand, power left, heater faults |
 | Check temperature limits | [3U requirements](examples/cubesat_requirements.py) | Allowance, missing cases, numerical error |
+| Review a design | [3U report](examples/reports/cubesat_3u/report.md), [its script](examples/cubesat_report.py) | Open points, [assumptions](examples/reports/cubesat_3u/assumptions.md) |
 | Rank uncertain inputs | [Paired 3U study](examples/cubesat_uncertainty.py) | Ranges, failed draws, sample stability |
 | Fit a plate and predict a second run | [Synthetic observations](#synthetic-plate-observations) | Residuals, bounds, parameter correlation |
 
@@ -349,6 +350,18 @@ useful changes up. The selected design keeps every operating limit. Two things
 stay open: over the full input ranges its heaters need 1.0 W more than the cells
 deliver, and it cannot hold an end at the Sun in survival mode
 ([D-047](DECISIONS.md#d-047-design-study-of-the-3u-example)).
+
+The [review report](examples/reports/cubesat_3u/report.md) puts this together:
+temperatures, uncertainty, design changes, verdicts and evidence, with one page on
+what every [assumption](examples/reports/cubesat_3u/assumptions.md) is worth. It adds a
+third open point: the tables give normal emittances, and with hemispherical ones the
+hot battery could use up what is left of its margin. All numbers are in CSV and JSON
+files next to the pages, and this computes them again in about six minutes
+([D-050](DECISIONS.md#d-050-review-report-of-the-3u-example)):
+
+```bash
+python examples/cubesat_report.py --check examples/reports/cubesat_3u
+```
 
 ### Model input from YAML
 

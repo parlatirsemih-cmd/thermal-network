@@ -3476,3 +3476,66 @@ is below 0.01 K takes 48 cycles and is then still 0.09 K away.
 one periodic state. A network with positive conductances and radiation has only one,
 since every step damps differences. The result still has the first-order error of the
 time step.
+
+## D-050 Review report of the 3U example
+
+Date: 2026-12-23.
+
+**Question.** The results of the 3U example are spread over several scripts and
+decisions. What does a reviewer with ten minutes get, and how can a doubtful number be
+checked?
+
+**Decision.** `examples/cubesat_report.py` writes one folder,
+[`examples/reports/cubesat_3u`](examples/reports/cubesat_3u/report.md), which is part
+of the repository.
+
+- *Two pages.* `report.md` has one section per question of a review: What
+  temperatures will the equipment reach? How uncertain is that? What should change?
+  Are the requirements met? Can the result be defended? The open points come first.
+  `assumptions.md` gives what every assumption is worth in kelvin and watts, with its
+  sign, and lists those without a number.
+- *The numbers.* Requirements, temperatures, assumptions, random draws and inputs as
+  CSV, settings and versions as JSON.
+- *Pages come from the files.* The script first saves the numbers, then reads them
+  back to write the pages. No number on a page is typed in, and a test compares the
+  stored pages with the files next to them.
+- *Another run has to agree.* `--check` computes everything again. Verdicts, names
+  and the number of rows have to be the same and every number within 0.001 K or W.
+  The CI does this on another machine.
+
+**Result.** Besides the 17 input ranges the report puts a number on three choices of
+the model, which were only described so far:
+
+| Choice | Alternative | Effect on the selected design |
+|---|---|---|
+| Tabulated normal emittance for the whole hemisphere (D-020) | 5 % lower on the outer coatings | battery, transceiver and long faces 2.4 to 2.8 K warmer, 0.30 W less heat |
+| Environment averaged over the time just below the time constant (D-017) | next longer averaging time | transceiver 1.8 K cooler, 0.44 W less heat |
+| Transmits all the time (D-044) | ten minutes per orbit | transceiver 1.3 K cooler |
+
+The first one matters. For non-conductors the hemispherical emittance is 0.95 to 0.97
+of the normal one ([Electronics Cooling, November 2008](https://www.electronics-cooling.com/2008/11/emissivity-in-practical-numerical-modeling/)),
+so the model radiates a little too well. That is on the safe side in the cold case. In
+the hot case the battery would be 2.8 K hotter, and only 2.6 K are left after the
+allowance. The range of ±0.03 on every emittance (D-042) covers part of the same
+error, so the two do not simply add up. The verdict stays "pass" and the report lists
+this as an open point.
+
+**Alternatives.**
+
+- *HTML or PDF.* Looks better when printed. Markdown opens on GitHub, shows every
+  change line by line and needs no further package.
+- *A report function in the package.* The questions are general, the tables are not:
+  parts, orbits and heaters differ in every project. One example is too little to know
+  what they have in common.
+- *Only the script, no stored report.* Then nobody can read the result without a six
+  minute run, and there is nothing to compare a second run with.
+- *Equal files instead of a tolerance.* The last digits depend on the processor and
+  the version of NumPy.
+
+**Limits.** A second run shows that the numbers can be reproduced, not that they are
+right. That rests on [VALIDATION.md](VALIDATION.md), and no hardware is among the
+cases. If the design, its data or a deciding number of the power balance changes, a
+test asks for a new report. Smaller changes of the code show only in `--check`.
+Every part is judged in the environment averaged over its own time constant. In the
+environment of the battery other parts get up to 0.6 K colder than that. The report
+says so, and no verdict depends on it.

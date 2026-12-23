@@ -50,6 +50,9 @@ change between minor versions; such changes are listed under **Changed**.
   two such runs, so one cycle each is enough for a verdict.
 - `examples/cubesat_design.py`: a design study of the 3U example with coatings,
   mounts, panels, heaters, their demand and their faults (D-047).
+- A review report of the 3U example in `examples/reports/cubesat_3u`: Markdown pages
+  made from CSV and JSON files, with what every assumption is worth in kelvin and
+  watts. `examples/cubesat_report.py --check` computes it again and compares (D-050).
 
 ### Changed
 
