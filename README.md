@@ -37,6 +37,10 @@ The second example computes a 302.327 K heater temperature and a 0.949 K
 first-order standard uncertainty for the stated input ranges. See
 [V-24](VALIDATION.md) for a separate calculation.
 
+On a cloud machine with two cores one orbit of the 3U example (12 nodes, 360 steps)
+takes about 0.04 s and its repeating orbit 0.13 s. A plate of 400 nodes takes 3 s, one
+of 900 nodes 25 s ([D-051](DECISIONS.md#d-051-run-times-and-the-size-of-a-model)).
+
 | Task | Entry point | What to check |
 |---|---|---|
 | Run a seasonal orbit example | [SSO panel](examples/sso_panel.py) | LTAN, seasonal angle, step size |

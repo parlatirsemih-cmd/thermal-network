@@ -3539,3 +3539,41 @@ test asks for a new report. Smaller changes of the code show only in `--check`.
 Every part is judged in the environment averaged over its own time constant. In the
 environment of the battery other parts get up to 0.6 K colder than that. The report
 says so, and no verdict depends on it.
+
+## D-051 Run times and the size of a model
+
+Date: 2026-12-23.
+
+**Question.** Is one orbit solved in seconds, as the README promises, and up to how many
+nodes?
+
+**Decision.** `experiments/benchmark.py` times two cases with 360 steps per orbit: the 3U
+example, and a plate of n × n nodes that radiates to space on both sides. The solver keeps
+its dense matrices.
+
+**Result.** Intel Xeon at 2.3 GHz with two cores, Python 3.13, NumPy 2.5. Two runs of the
+script differed by up to 1.6 times for the short cases, hence one digit.
+
+| Case | Nodes | Time |
+|---|---:|---:|
+| 3U, steady state | 12 | 0.4 ms |
+| 3U, one orbit | 12 | 0.04 s |
+| 3U, repeating orbit (`solve_periodic`) | 12 | 0.13 s |
+| 3U, orbital loads of its six faces | – | 0.2 s |
+| Plate, one orbit | 100 | 0.2 s |
+| Plate, one orbit | 225 | 0.9 s |
+| Plate, one orbit | 400 | 3 s |
+| Plate, one orbit | 900 | 25 s |
+
+Every Newton step solves a full linear system. From 400 to 900 nodes the time grows with
+the power 2.6 of the number of nodes, close to the cube of a dense solution.
+
+**Alternatives.**
+
+- *Sparse matrices.* The plate has fewer than three links per node, so they would pay off
+  from a few hundred nodes on. Small satellites and electronics boxes with one node per
+  part stay far below that, and an enclosure links every surface with every other.
+- *Time limits in the tests.* They would depend on the machine and fail at random.
+
+**Limits.** The times belong to one machine. They say nothing about how long it takes to
+build a model, which depends on the user and has not been measured.
