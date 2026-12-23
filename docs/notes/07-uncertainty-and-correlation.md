@@ -99,9 +99,9 @@ Compare percentiles as well as means. Record failed draws and check
 their inputs. The library refuses to summarise a selection containing
 a failed draw. Dropping such cases could hide the tail of interest.
 
-For the 3U example, the cold and hot runs use the same parameter draws.
-A given row then represents one set of hardware assumptions in two
-environments. Preserve those pairs when comparing results. The scenario
+For the 3U example, the hot, cold and survival runs use the same parameter
+draws. A given row then represents one set of hardware assumptions in three
+environments. Preserve those rows when comparing results. The scenario
 selection, time step, panel resolution and ray count each need their
 own checks. V-23 separately tests sampling against an analytic variance.
 

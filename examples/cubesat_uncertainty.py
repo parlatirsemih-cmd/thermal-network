@@ -1,51 +1,98 @@
-"""Paired 3U uncertainty study. See D-032 for assumptions and interpretation."""
+"""3U battery uncertainty in the three cases that set its envelope (D-032, D-042).
+
+    python examples/cubesat_uncertainty.py --out NEW_DIRECTORY [--samples 256]
+
+Each case is one orbit of examples/cubesat_cases.py, with its attitude and
+power mode. The ranges come from the ECSS thermal analysis handbook. They are
+applied in two ways:
+
+- one input at a time, moved to both ends of its range, with the shifts
+  combined as a root sum of squares (the method of the handbook);
+- sampled together as independent uniform inputs, with the same draws in all
+  cases.
+"""
 
 from __future__ import annotations
 
 import argparse
 import csv
 import json
+import math
 from collections.abc import Callable
 from dataclasses import asdict
 from functools import partial
 from pathlib import Path
 
 import cubesat_3u as cube
+import cubesat_cases as cases
 from cubesat_3u_data import DATA, value
 
-from thermal_network import (
-    CircularOrbit,
-    UniformInput,
-    design_environments,
-    linearized_uncertainty,
-    monte_carlo,
-)
+from thermal_network import CircularOrbit, UniformInput, design_environments, monte_carlo
 
-CASES = {"cold_olr": 0.0, "hot_olr": -70.218}
-AVERAGING = 1800.0  # s, fixed across draws
+HOT, COLD, SURVIVAL = cases.MODES
+SETTING: dict[str, tuple[cases.Mode, str, cases.Key]] = {
+    # the orbits that set the battery's envelope in examples/cubesat_cases.py
+    "hot operating": (HOT, "long edge to Sun", (1800.0, "hot_olr", 70.218)),
+    "cold operating": (COLD, "nadir", (1800.0, "cold_olr", 0.0)),
+    "survival": (SURVIVAL, "end face to Sun", (1800.0, "cold_olr", 56.016)),
+}
 RAY_SEED = 2026
+ECSS = "ECSS-E-HB-31-03A, Table 6-2: "
+
+
+def _factor(half_width: float, row: str) -> UniformInput:
+    return UniformInput(1.0, half_width, "1", ECSS + row)
+
+
+def _optical(name: str, half_width: float, row: str) -> UniformInput:
+    return UniformInput(DATA[name].value, half_width, "1", ECSS + row)
+
+
 INPUTS = {
-    "alpha": UniformInput(cube.DEFAULTS.alpha, 0.02, "1", DATA["cell_alpha"].source),
-    "eps": UniformInput(cube.DEFAULTS.eps, 0.02, "1", DATA["cell_eps"].source),
-    "G": UniformInput(cube.DEFAULTS.G, 0.01, "W/K", DATA["G_battery_stack"].source),
-    "C": UniformInput(cube.DEFAULTS.C, 25.0, "J/K", "illustrative mass times specific heat"),
+    "cell_alpha": _optical("cell_alpha", 0.10, "absorptivity"),
+    "end_alpha": _optical("end_alpha", 0.10, "absorptivity"),
+    "cell_eps": _optical("cell_eps", 0.03, "emissivity"),
+    "end_eps": _optical("end_eps", 0.03, "emissivity"),
+    "inner_eps": _optical("inner_eps", 0.03, "emissivity"),
+    "edge_resistance": _factor(0.50, "contact resistance by similarity"),
+    "stack_resistance": _factor(0.50, "contact resistance by similarity"),
+    "battery_resistance": _factor(0.50, "contact resistance by similarity"),
+    "battery_view": _factor(0.50, "shape factor, complex geometry"),
+    "stack_capacity": _factor(0.25, "thermal capacity of equipment"),
+    "battery_capacity": _factor(0.25, "thermal capacity of equipment"),
+    "stack_power": _factor(0.10, "dissipation below 10 W"),
+    "battery_power": _factor(0.10, "dissipation below 10 W"),
 }
 NOMINAL = {name: p.nominal for name, p in INPUTS.items()}
+Values = dict[str, float]
 
 
-def response(
-    case: str, *, steps: int, ray_seed: int = RAY_SEED
-) -> Callable[[dict[str, float]], dict[str, float]]:
-    """Cache only the unit flux tables, with optical factors applied per draw."""
-    orbit = CircularOrbit(value("altitude"), CASES[case])
-    u = cube.unit_tables(orbit)
-    env = design_environments(value("inclination"), AVERAGING)[case]
+def thermal_inputs(x: Values) -> cube.ThermalInputs:
+    d = cube.DEFAULTS
+    return cube.ThermalInputs(
+        **{k: x[k] for k in ("cell_alpha", "end_alpha", "cell_eps", "end_eps", "inner_eps")},
+        edge_joints=1.0 / x["edge_resistance"],
+        G_mount=d.G_mount / x["stack_resistance"],
+        G_battery=d.G_battery / x["battery_resistance"],
+        R_battery=d.R_battery * x["battery_view"],
+        C_stack=d.C_stack * x["stack_capacity"],
+        C_battery=d.C_battery * x["battery_capacity"],
+    )
 
-    def evaluate(x: dict[str, float]) -> dict[str, float]:
-        params = cube.ThermalInputs(**x)
-        table = cube.case_table(u, env, params=params)
-        builder = partial(cube.build, params=params, ray_seed=ray_seed)
-        run = cube.periodic_run(table, orbit.period, steps, builder=builder)
+
+def response(case: str, *, steps: int, ray_seed: int = RAY_SEED) -> Callable[[Values], Values]:
+    """Extremes of every node [K]. Only the unit flux tables are shared by the draws."""
+    mode, attitude, (averaging, environment, beta) = SETTING[case]
+    u = cases.units(attitude, beta)
+    env = design_environments(value("inclination"), averaging)[environment]
+    period = CircularOrbit(value("altitude"), beta).period
+
+    def evaluate(x: Values) -> Values:
+        params = thermal_inputs(x)
+        power = {node: mode.power[node] * x[node + "_power"] for node in ("stack", "battery")}
+        table = cube.case_table(u, env, params=params, load_w=sum(power.values()))
+        builder = partial(cube.build, params=params, ray_seed=ray_seed, power=power)
+        run = cube.periodic_run(table, period, steps, builder=builder)
         if not abs(run.energy_residual) < 1e-8:
             raise RuntimeError(f"energy balance residual {run.energy_residual!r}")
         out = {}
@@ -57,53 +104,88 @@ def response(
     return evaluate
 
 
+def range_shifts(
+    evaluate: Callable[[Values], Values], nominal: Values
+) -> dict[str, tuple[Values, Values]]:
+    """Change of every output with one input at the low and at the high end.
+
+    Full ranges, not slopes: these inputs do not act linearly. Half a contact
+    resistance doubles its conductance, 1.5 times the resistance removes a third.
+    """
+
+    def shift(name: str, x: float) -> Values:
+        y = evaluate(NOMINAL | {name: x})
+        return {k: y[k] - nominal[k] for k in nominal}
+
+    return {
+        name: (shift(name, p.nominal - p.half_width), shift(name, p.nominal + p.half_width))
+        for name, p in INPUTS.items()
+    }
+
+
+def combined(shifts: dict[str, tuple[Values, Values]], output: str) -> float:
+    """Root sum of squares of the larger shift of every input [K]."""
+    return math.hypot(*(max(abs(lo[output]), abs(hi[output])) for lo, hi in shifts.values()))
+
+
 def study(case: str, folder: Path, samples: int, seed: int, steps: int) -> bool:
     evaluate = response(case, steps=steps)
     mc = monte_carlo(evaluate, INPUTS, samples=samples, seed=seed)
     names = [name + "_" + side + "_K" for name in cube.NODES for side in ("min", "max")]
-    with (folder / f"{case}.csv").open("w", encoding="utf-8", newline="") as stream:
+    stem = case.replace(" ", "_")
+    with (folder / f"{stem}.csv").open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=["draw", *INPUTS, *names, "error"])
         writer.writeheader()
         for i, row in enumerate(mc.samples, 1):
             writer.writerow(dict(draw=i, error=row.error, **row.inputs, **row.outputs))
     if mc.failures:
-        print(f"{case}: {mc.failures}/{samples} failed. No statistics. Inspect {case}.csv")
+        print(f"{case}: {mc.failures}/{samples} failed. No statistics. Inspect {stem}.csv")
         return False
 
-    fine = linearized_uncertainty(evaluate, INPUTS, fraction=0.05)
-    coarse = linearized_uncertainty(evaluate, INPUTS, fraction=0.1)
+    nominal = evaluate(NOMINAL)
+    shifts = range_shifts(evaluate, nominal)
     refined = response(case, steps=2 * steps)(NOMINAL)
     other_rays = response(case, steps=steps, ray_seed=RAY_SEED + 1)(NOMINAL)
-    checkpoints = sorted({samples // 4, samples // 2, samples})
+    checkpoints = sorted({samples // 2, samples})
     summaries = {n: mc.summary(count=n) for n in checkpoints}
-    reports = {}
-    for name in names:
-        y = fine[name]
-        effects = y.effect
-        reports[name] = {
-            "local": asdict(y),
-            "rank_by_abs_effect": sorted(effects, key=lambda k: abs(effects[k]), reverse=True),
-            "effect_change_on_halving_K": {k: effects[k] - coarse[name].effect[k] for k in effects},
-            "nominal_dt_halving_change_K": refined[name] - y.nominal,
-            "nominal_ray_seed_change_K": other_rays[name] - y.nominal,
+    reports = {
+        name: {
+            "nominal_K": nominal[name],
+            "range_shift_K": {k: [lo[name], hi[name]] for k, (lo, hi) in shifts.items()},
+            "combined_shift_K": combined(shifts, name),
+            "nominal_dt_halving_change_K": refined[name] - nominal[name],
+            "nominal_ray_seed_change_K": other_rays[name] - nominal[name],
             "prefixes": {str(n): asdict(s[name]) for n, s in summaries.items()},
         }
-    write_json(folder / f"{case}.json", reports)
-    target = "battery_min_K" if case.startswith("cold") else "battery_max_K"
-    print(
-        f"{case} {target}: nominal {fine[target].nominal:.3f} K, "
-        f"linear u {fine[target].u:.3f} K, {mc.failures} failures"
-    )
-    for n, stats in summaries.items():
-        s = stats[target]
-        print(f"  n={n}: std {s.std:.3f} K, P05/P50/P95 {s.p05:.3f}/{s.p50:.3f}/{s.p95:.3f} K")
-    prev, last = (summaries[n][target] for n in checkpoints[-2:])
-    print(
-        f"  last doubling: P05 shift {last.p05 - prev.p05:+.3f} K, "
-        f"P95 shift {last.p95 - prev.p95:+.3f} K (diagnostic only)"
-    )
-    for k in sorted(INPUTS, key=lambda k: abs(fine[target].effect[k]), reverse=True):
-        print(f"  {k} +1 standard uncertainty: {fine[target].effect[k]:+.3f} K (local)")
+        for name in names
+    }
+    write_json(folder / f"{stem}.json", reports)
+
+    side = "max" if SETTING[case][0].hot else "min"
+    for node in ("battery", "stack"):
+        target = f"{node}_{side}_K"
+        s = summaries[samples][target]
+        print(
+            f"\n{case}, {node} {side}: nominal {nominal[target] - 273.15:.1f} degC, "
+            f"range shifts combined {combined(shifts, target):.1f} K"
+        )
+        p05, p50, p95 = (p - 273.15 for p in (s.p05, s.p50, s.p95))
+        print(
+            f"  {samples} draws: std {s.std:.2f} K, "
+            f"P05/P50/P95 {p05:.1f}/{p50:.1f}/{p95:.1f} degC, 0 failures"
+        )
+        half = summaries[checkpoints[0]][target]
+        print(f"  last doubling: P05 {s.p05 - half.p05:+.2f} K, P95 {s.p95 - half.p95:+.2f} K")
+        print(
+            f"  P/{2 * steps} instead of P/{steps}: {refined[target] - nominal[target]:+.3f} K, "
+            f"other ray seed: {other_rays[target] - nominal[target]:+.3f} K"
+        )
+        order = sorted(
+            shifts, key=lambda k: -max(abs(shifts[k][0][target]), abs(shifts[k][1][target]))
+        )
+        for k in order:
+            lo, hi = shifts[k]
+            print(f"  {k:18s} low {lo[target]:+6.2f} K   high {hi[target]:+6.2f} K")
     return True
 
 
@@ -112,21 +194,26 @@ def write_json(path: Path, data: object) -> None:
 
 
 def save_settings(folder: Path, samples: int, seed: int, steps: int) -> None:
-    expected = {"alpha": "1", "eps": "1", "G": "W/K", "C": "J/K"}
-    if {k: p.unit for k, p in INPUTS.items()} != expected:
-        raise ValueError(f"expected input units {expected}")
-    for sign in (-1, 1):
-        cube.ThermalInputs(**{k: p.nominal + sign * p.half_width for k, p in INPUTS.items()})
+    for sign in (-1, 1):  # both corners of the ranges must be physical
+        thermal_inputs({k: p.nominal + sign * p.half_width for k, p in INPUTS.items()})
     write_json(
         folder / "settings.json",
         {
             "inputs": {k: asdict(p) for k, p in INPUTS.items()},
-            "assumptions": "Sources describe nominal values only. All widths illustrative. "
-            "Independent uniform inputs shared across both cases and all cell faces.",
-            "cases_beta_deg": CASES,
+            "assumptions": "Independent uniform inputs over the full ranges, the same draws in "
+            "all cases. Sources describe the ranges. Nominal values: examples/cubesat_3u_data.py.",
+            "cases": {
+                name: {
+                    "power_W": mode.power,
+                    "attitude": attitude,
+                    "averaging_s": averaging,
+                    "environment": environment,
+                    "beta_deg": beta,
+                }
+                for name, (mode, attitude, (averaging, environment, beta)) in SETTING.items()
+            },
             "altitude_m": value("altitude"),
             "inclination_deg": value("inclination"),
-            "averaging_s": AVERAGING,
             "steps_per_orbit": steps,
             "periodic_tol_K": cube.TOL_PERIODIC,
             "max_orbits": cube.MAX_ORBITS,
@@ -135,11 +222,9 @@ def save_settings(folder: Path, samples: int, seed: int, steps: int) -> None:
             "ray_seed": RAY_SEED,
             "check_ray_seed": RAY_SEED + 1,
             "rays_per_surface": 200000,
-            "difference_fractions": [0.1, 0.05],
             "temperature_unit": "K",
-            "method": "PCG64, sorted input names. Central differences. Linear quantiles.",
-            "width_source": "Assumed for sensitivity exploration only (D-032).",
-            "scope": "Two fixed cases, constant internal powers delivered by the cells. "
+            "method": "PCG64, sorted input names. Linear quantiles. Range shifts at both ends.",
+            "scope": "Three fixed orbits, constant internal powers delivered by the cells. "
             "No hardware evidence.",
             "energy_residual_limit": 1e-8,
         },
@@ -147,7 +232,7 @@ def save_settings(folder: Path, samples: int, seed: int, steps: int) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--out", type=Path, required=True, help="new output directory")
     parser.add_argument("--samples", type=int, default=64, help="paired draws (at least 8)")
     parser.add_argument("--seed", type=int, default=817)
@@ -159,11 +244,8 @@ def main() -> None:
         parser.error("--out must be a new directory to avoid mixing studies")
     args.out.mkdir(parents=True)
     save_settings(args.out, args.samples, args.seed, args.steps)
-    print(
-        "Illustrative paired draws only. Check prefix stability before using percentiles.",
-        flush=True,
-    )
-    ok = [study(case, args.out, args.samples, args.seed, args.steps) for case in CASES]
+    print("Assumed ranges only. Check the last doubling before using percentiles.", flush=True)
+    ok = [study(case, args.out, args.samples, args.seed, args.steps) for case in SETTING]
     if not all(ok):
         raise SystemExit("Incomplete study. See failed draws in CSV.")
 

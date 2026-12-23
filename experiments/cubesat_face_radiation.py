@@ -47,9 +47,10 @@ def legacy_view(f: str) -> float:
     return 0.45 if f in cubesat.LONG else 0.30
 
 
-def legacy_links(*, seed: int = 2026) -> list[tuple[str, str, float]]:
+def legacy_links(*, seed: int = 2026, eps: float | None = None) -> list[tuple[str, str, float]]:
     """Deterministic historical inputs. Accept the model builder’s ray seed for compatibility."""
-    eps, s, ls = value("inner_eps"), value("stack_size"), value("stack_length")
+    eps = value("inner_eps") if eps is None else eps
+    s, ls = value("stack_size"), value("stack_length")
     return [
         (
             f,
@@ -103,9 +104,11 @@ def face_links() -> list[tuple[str, str, float]]:
     return links
 
 
-def approximate_links(*, seed: int = 2026) -> list[tuple[str, str, float]]:
+def approximate_links(
+    *, seed: int = 2026, eps: float | None = None
+) -> list[tuple[str, str, float]]:
     """Use the same builder interface as the seeded closed enclosure."""
-    return legacy_links(seed=seed) + face_links()
+    return legacy_links(seed=seed, eps=eps) + face_links()
 
 
 def radiosity_R(eps: float) -> dict[tuple[str, str], float]:

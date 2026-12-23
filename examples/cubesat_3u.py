@@ -98,38 +98,6 @@ def area(face: str) -> float:
     return L * W if face in LONG else W * W
 
 
-def capacitances() -> dict[str, float]:
-    rho, cp = value("al_density"), value("al_specific_heat")
-    C = {f: rho * area(f) * value("t_long_face") * cp for f in LONG}
-    C |= {f: rho * area(f) * value("t_end_face") * cp for f in END}
-    C["stack"] = value("stack_mass") * cp
-    C["battery"] = value("battery_mass") * value("battery_specific_heat")
-    return C
-
-
-def conductors(battery_G: float = value("G_battery_stack")) -> list[tuple[str, str, float]]:
-    """Edge joints: plate conduction (centre to centre) in series with a contact."""
-    k, L, W = value("al_conductivity"), value("length"), value("width")
-    t_long, t_end = value("t_long_face"), value("t_end_face")
-
-    def series(*G: float) -> float:
-        return 1.0 / sum(1.0 / g for g in G)
-
-    long_long = series(k * t_long * L / W, value("G_contact_long_edge"))
-    plate_long_end = 1.0 / ((L / 2) / (k * t_long * W) + (W / 2) / (k * t_end * W))
-    long_end = series(plate_long_end, value("G_contact_short_edge"))
-    links = [(a, b, long_long) for a, b in (("+y", "+z"), ("+z", "-y"), ("-y", "-z"), ("-z", "+y"))]
-    links += [(a, b, long_end) for a in LONG for b in END]
-    links += [(f, "stack", value("G_stack_end_face")) for f in END]
-    links.append(("battery", "stack", battery_G))
-    return links
-
-
-def internal_radiation(*, seed: int = 2026) -> list[tuple[str, str, float]]:
-    """Closed panel/stack enclosure, including panel-to-panel exchange (D-020)."""
-    return list(interior(seed=seed).links)
-
-
 def battery_exchange_area() -> float:
     """Battery to stack: whole surface of the pack times its effective emittance [m^2]."""
     a, t = value("battery_side"), value("battery_thickness")
@@ -138,23 +106,67 @@ def battery_exchange_area() -> float:
 
 @dataclass(frozen=True)
 class ThermalInputs:
-    """Shared cell coating, battery joint and battery capacity for one spacecraft."""
+    """Inputs of one spacecraft that the uncertainty study varies (D-032, D-042)."""
 
-    alpha: float = value("cell_alpha")
-    eps: float = value("cell_eps")
-    G: float = value("G_battery_stack")
-    C: float = value("battery_mass") * value("battery_specific_heat")
+    cell_alpha: float = value("cell_alpha")
+    cell_eps: float = value("cell_eps")
+    end_alpha: float = value("end_alpha")
+    end_eps: float = value("end_eps")
+    inner_eps: float = value("inner_eps")
+    edge_joints: float = 1.0  # factor on the contacts of all panel edges
+    G_mount: float = value("G_stack_end_face")  # stack to each end face [W/K]
+    G_battery: float = value("G_battery_stack")  # [W/K]
+    R_battery: float = battery_exchange_area()  # battery to stack [m^2]
+    C_stack: float = value("stack_mass") * value("al_specific_heat")  # [J/K]
+    C_battery: float = value("battery_mass") * value("battery_specific_heat")  # [J/K]
 
     def __post_init__(self) -> None:
-        if not value("cell_efficiency") <= self.alpha <= 1 or not 0 < self.eps <= 1:
-            raise ValueError("require cell efficiency <= alpha <= 1 and 0 < eps <= 1")
-        if not all(math.isfinite(x) and x > 0 for x in (self.G, self.C)):
-            raise ValueError("battery G and C must be positive and finite")
+        if not value("cell_efficiency") <= self.cell_alpha <= 1 or not 0 <= self.end_alpha <= 1:
+            raise ValueError("require cell efficiency <= cell alpha <= 1 and 0 <= end alpha <= 1")
+        if not all(0 < eps <= 1 for eps in (self.cell_eps, self.end_eps, self.inner_eps)):
+            raise ValueError("every emittance must be in (0, 1]")
+        positive = ("edge_joints", "G_mount", "G_battery", "R_battery", "C_stack", "C_battery")
+        for name in positive:
+            if not (math.isfinite(getattr(self, name)) and getattr(self, name) > 0):
+                raise ValueError(f"{name} must be positive and finite")
 
 
 DEFAULTS = ThermalInputs()
 POWER = {"stack": value("stack_power"), "battery": value("battery_power")}
 LOAD_W = sum(POWER.values())  # electricity used inside [W]
+
+
+def capacitances(params: ThermalInputs = DEFAULTS) -> dict[str, float]:
+    rho, cp = value("al_density"), value("al_specific_heat")
+    C = {f: rho * area(f) * value("t_long_face") * cp for f in LONG}
+    C |= {f: rho * area(f) * value("t_end_face") * cp for f in END}
+    return C | {"stack": params.C_stack, "battery": params.C_battery}
+
+
+def conductors(params: ThermalInputs = DEFAULTS) -> list[tuple[str, str, float]]:
+    """Edge joints: plate conduction (centre to centre) in series with a contact."""
+    k, L, W = value("al_conductivity"), value("length"), value("width")
+    t_long, t_end = value("t_long_face"), value("t_end_face")
+
+    def series(*G: float) -> float:
+        return 1.0 / sum(1.0 / g for g in G)
+
+    joint = params.edge_joints
+    long_long = series(k * t_long * L / W, joint * value("G_contact_long_edge"))
+    plate_long_end = 1.0 / ((L / 2) / (k * t_long * W) + (W / 2) / (k * t_end * W))
+    long_end = series(plate_long_end, joint * value("G_contact_short_edge"))
+    links = [(a, b, long_long) for a, b in (("+y", "+z"), ("+z", "-y"), ("-y", "-z"), ("-z", "+y"))]
+    links += [(a, b, long_end) for a in LONG for b in END]
+    links += [(f, "stack", params.G_mount) for f in END]
+    links.append(("battery", "stack", params.G_battery))
+    return links
+
+
+def internal_radiation(
+    *, seed: int = 2026, eps: float | None = None
+) -> list[tuple[str, str, float]]:
+    """Closed panel/stack enclosure, including panel-to-panel exchange (D-020)."""
+    return list(interior(seed=seed, eps=eps).links)
 
 
 def outer_surfaces(params: ThermalInputs = DEFAULTS, electric: float = 0.0) -> list[Surface]:
@@ -163,8 +175,8 @@ def outer_surfaces(params: ThermalInputs = DEFAULTS, electric: float = 0.0) -> l
     alpha_eff = alpha - electric (``electric_fraction``)."""
     out = []
     for f, n in FACES.items():
-        alpha = params.alpha - electric if f in LONG else value("end_alpha")
-        eps = params.eps if f in LONG else value("end_eps")
+        alpha = params.cell_alpha - electric if f in LONG else params.end_alpha
+        eps = params.cell_eps if f in LONG else params.end_eps
         out.append(Surface(f, area(f), alpha, eps, n))
     return out
 
@@ -178,17 +190,16 @@ def build(
     power: dict[str, float] = POWER,
 ) -> Model:
     extra_q = extra_q or {}
-    C = capacitances()
-    C["battery"] = params.C
+    C = capacitances(params)
     m = Model()
     for name in NODES:
         m.add_node(name, C[name], T0[name], power.get(name, 0.0) + extra_q.get(name, 0.0))
     m.add_boundary("space", SPACE_T)
-    for a, b, G in conductors(params.G):
+    for a, b, G in conductors(params):
         m.add_conductor(a, b, G)
-    for a, b, R in internal_radiation(seed=ray_seed):
+    for a, b, R in internal_radiation(seed=ray_seed, eps=params.inner_eps):
         m.add_radiative_link(a, b, R)
-    m.add_radiative_link("battery", "stack", battery_exchange_area())
+    m.add_radiative_link("battery", "stack", params.R_battery)
     for surface in outer_surfaces(params):  # R = eps A
         surface.add_to(m)
     return m

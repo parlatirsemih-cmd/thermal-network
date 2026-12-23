@@ -65,14 +65,16 @@ def _symmetrise(F: Matrix, n: int) -> Matrix:
     return total / count
 
 
-def interior(n: int = 1, *, rays: int = 200_000, seed: int = 2026) -> Interior:
+def interior(
+    n: int = 1, *, rays: int = 200_000, seed: int = 2026, eps: float | None = None
+) -> Interior:
     """Cache by physical inputs and sampling settings across all orbit solves."""
     return _assemble(
         value("length"),
         value("width"),
         value("stack_length"),
         value("stack_size"),
-        value("inner_eps"),
+        value("inner_eps") if eps is None else eps,
         n,
         rays,
         seed,
@@ -80,9 +82,10 @@ def interior(n: int = 1, *, rays: int = 200_000, seed: int = 2026) -> Interior:
 
 
 @lru_cache(maxsize=8)
-def _assemble(
-    L: float, W: float, length: float, size: float, eps: float, n: int, rays: int, seed: int
-) -> Interior:
+def _views(
+    L: float, W: float, length: float, size: float, n: int, rays: int, seed: int
+) -> tuple[tuple[str, ...], tuple[Rectangle, ...], Matrix]:
+    """Surfaces and view factors. They do not depend on the emittance."""
     if not (0 < length < L and 0 < size < W):
         raise ValueError("stack must fit strictly inside the shell")
     names = (*BOX_FACES[:2], *panel_names(n), *BOX_FACES[3:], *("stack",) * 6)
@@ -100,6 +103,15 @@ def _assemble(
         shell.append(Rectangle((x + a, y + b, z + b), face.v, face.u))
     F = monte_carlo_view_factors(shell, rays, seed=seed, enforce="closed")
     F = _symmetrise(F, n)
+    F.setflags(write=False)
+    return names, tuple(shell), F
+
+
+@lru_cache(maxsize=8)
+def _assemble(
+    L: float, W: float, length: float, size: float, eps: float, n: int, rays: int, seed: int
+) -> Interior:
+    names, shell, F = _views(L, W, length, size, n, rays, seed)
     areas = [f.area for f in shell]
     R, escape = radiosity_R(areas, np.full(len(names), eps), F)
     if np.any(escape):
@@ -115,5 +127,4 @@ def _assemble(
         for j in range(i + 1, len(nodes))
         if links_R[i, j] > 0
     )
-    F.setflags(write=False)
-    return Interior(names, tuple(shell), F, links)
+    return Interior(names, shell, F, links)

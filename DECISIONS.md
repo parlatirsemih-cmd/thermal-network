@@ -1780,6 +1780,9 @@ changes; the centres move by +6.1 and −2.6 K, more than twice the standard
 uncertainty. The study could not show this, because the balance was not one
 of its inputs.
 
+**Later change.** The demonstration now runs three other orbits with 13 inputs
+and published ranges (D-042). The method above is unchanged.
+
 ---
 
 ## D-033 Transient plate reference
@@ -2579,7 +2582,114 @@ against D-020 is 0.05 K.
 (`experiments/cubesat_face_radiation.py`), both with the battery link: at most
 2.18 K as before (+z maximum), battery −0.69 K cold and +0.29 K hot.
 
-The uncertainty table of D-032 still describes the model without this link.
-
 **Limits.** None of the three battery inputs comes from a data sheet or a
 measurement. A real pack should replace them first.
+
+## D-042 Uncertainty of the cases that set the envelope
+
+Date: 2026-12-23.
+
+**Question.** The 3U demonstration of D-032 varied four inputs in two nadir
+orbits, with ranges chosen for the exercise. Neither the orbits nor the ranges say
+how far the battery's extremes of D-041 can be trusted. Which cases and which
+ranges do?
+
+**Decision.** `examples/cubesat_uncertainty.py` runs the three orbits that set
+the battery's envelope and takes the ranges from the ECSS thermal analysis
+handbook ([ECSS-E-HB-31-03A](https://ecss.nl/home/ecss-e-hb-31-03a-15november2016/),
+Table 6-2).
+
+| Case | Attitude | Environment (1800 s) | β |
+|---|---|---|---:|
+| hot operating, 4.25 W | long edge to the Sun | hot_olr | 70.218° |
+| cold operating, 2.25 W | nadir | cold_olr | 0° |
+| survival, 0.59 W | end face to the Sun | cold_olr | 56.016° |
+
+| Inputs | Range | Row of the table |
+|---|---:|---|
+| α of the cells, α of the end faces | ±0.1 | absorptivity |
+| ε of the cells, the end faces and the interior | ±0.03 | emissivity |
+| Contact resistance of the panel edges, the stack mounts, the battery mount | ±50 % | contact resistance by similarity |
+| Radiative exchange area of the battery | ±50 % | shape factors, complex geometry |
+| Heat capacity of the stack, of the battery | ±25 % | equipment |
+| Power of the stack, of the battery | ±10 % | dissipation below 10 W |
+
+All panel edges share one factor, as do both stack mounts. The cells deliver
+the changed power, so the balance of D-020 holds in every draw.
+
+**Two ways to combine them.**
+
+- *Range shifts.* Move one input at a time to both ends of its range and
+  combine the larger shift of each as a root sum of squares. This is the
+  handbook's method for independent contributions (section 6.3).
+- *Sampling.* Draw all 13 together, uniform over the same ranges, 256 draws,
+  the same draws in all three cases.
+
+The handbook calls its values roughly a two-sigma interval without a rigorous
+basis and a starting point that a project should challenge (section 6.5). A
+uniform distribution over the range has a standard deviation of 0.58 times the
+half-width instead of 0.5, so the samples spread slightly wider.
+
+**Alternatives.**
+
+- *Local derivatives as in D-032.* Exact for small changes. Half a contact
+  resistance and 1.5 times that resistance shift the cold battery by −1.49 and
+  +0.66 K, which one slope cannot describe.
+- *Add up all worst cases.* Assumes that every input is wrong in the same
+  direction at once.
+- *Vary the environment too.* The design environments are already chosen
+  extremes (D-017). Adding the handbook's environment ranges would count that
+  part twice.
+
+**Results.** `--samples 256 --seed 817`, zero failures, battery in °C:
+
+| Case | Nominal | Range shifts combined (K) | Sample std (K) | P05 / P50 / P95 |
+|---|---:|---:|---:|---|
+| hot operating, maximum | 47.6 | 8.1 | 4.67 | 40.1 / 47.4 / 54.7 |
+| cold operating, minimum | −18.9 | 5.1 | 2.89 | −23.8 / −19.3 / −14.8 |
+| survival, minimum | −53.7 | 4.5 | 2.54 | −58.1 / −54.1 / −50.0 |
+
+Largest shifts of the battery at the low and high end of each range (K):
+
+| Input | Hot operating | Cold operating | Survival |
+|---|---:|---:|---:|
+| α of the cells | −7.61 / +7.10 | −3.82 / +3.57 | −1.31 / +1.28 |
+| α of the end faces | −0.08 / +0.08 | −1.68 / +1.65 | −4.14 / +3.93 |
+| ε of the cells | +2.13 / −2.04 | +1.37 / −1.31 | +0.84 / −0.79 |
+| Contact resistance, stack mounts | −1.34 / +0.93 | −0.81 / +0.64 | +0.04 / −0.04 |
+| Contact resistance, battery mount | −0.06 / +0.04 | −1.49 / +0.66 | −0.46 / +0.19 |
+| Radiative area of the battery | +0.24 / −0.07 | +1.35 / −1.01 | +0.23 / −0.21 |
+| Heat capacity of the battery | +0.13 / −0.09 | −1.01 / +0.69 | −0.29 / +0.19 |
+
+- One input dominates each case. The absorptivity of the cells explains 91 %
+  of the sample variance of the hot battery. In survival mode it is the
+  absorptivity of the end face that looks at the Sun. Measuring these two is
+  worth more than refining any contact.
+- The verdicts of D-041 survive. The battery is too hot in 95 % of the draws
+  and too cold in all of them. No draw meets both limits.
+- The stack's +0.2 K hot margin does not. In the battery's hot orbit the stack
+  reaches 47.5 °C, 2.5 K below its limit, and still exceeds it in 31 % of the
+  draws. That margin is unresolved, not passed.
+- Hot and cold errors go together (correlation 0.85). A spacecraft that turns
+  out hotter does so in both cases.
+- The battery radiation of D-041 matters most in the cold case. ±50 % on it
+  shift the battery by 1.4 K at most, against 3.4 K for the link as a whole.
+- The handbook's indicative total is ±15 K in phase A and ±8 K before a
+  thermal balance test (section 6.1). The 8.1 K found here cover the listed
+  inputs only.
+
+**Checks.** From 128 to 256 draws the 5th and 95th percentiles move by at most
+0.4 K and the medians by at most 0.9 K. A second seed (818) gives values up to
+0.7 K and 1.3 K away, so read them to about 1 K. Half the time step
+changes the nominal values by at most 0.019 K, another ray seed by 0.001 K.
+The separately written second-order solution gives the shifts of both
+absorptivities and of the radiative area within 0.02 K in all three cases.
+A test compares each nominal run with the case list and checks that its orbit
+is still an extreme in β.
+
+**Limits.** Three fixed orbits: another draw could have its extreme at another
+β or attitude. Not varied: effective radiating area (±5 % in the same table,
+which would act much like ε), plate conductivity, heat capacity of the panels,
+interior view factors, cell efficiency. Missing physics is not covered: in the
+cold sweep of D-020 the electricity balance and the battery radiation moved
+the battery by 6.1 and 5.4 K, more than all inputs together here.

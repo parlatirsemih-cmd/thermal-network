@@ -54,8 +54,10 @@ against illustrative limits of 0 to 40 °C under conservative averaging
 That sweep keeps nadir pointing and 2.3 W. With other attitudes and published
 powers per mode the battery reaches 47.6 °C hot, −18.9 °C cold and −53.7 °C in
 survival mode (D-040, D-041), so it is too hot as well. Orbits on which the
-cells cannot deliver the load are listed and left out. Inspect the inputs and
-assumptions before using the model as a starting point for another design.
+cells cannot deliver the load are listed and left out. Ranges from the ECSS
+thermal analysis handbook on 13 inputs shift these values by about ±8 K hot and
+±5 K cold (D-042). Inspect the inputs and assumptions before using the model as
+a starting point for another design.
 
 ## Validation at a glance
 
@@ -454,15 +456,18 @@ For the 3U battery study use a fresh output directory for each run.
 python examples/cubesat_uncertainty.py --out experiments/uq/raw/run01 --samples 256 --seed 817
 ```
 
-This runs two fixed scenarios per draw, plus local sensitivity and numerical
-checks. For a smoke test use `--samples 8` in another directory. Open
-`settings.json` for assumptions, each case CSV for the paired inputs and
-all eight nodes' periodic extrema in K, and each case JSON for local signed
-effects, their ranking and P05/P50/P95 at increasing sample counts.
-Inspect prefix changes and repeat with another seed before using the tails.
-The intervals describe the assumed parameter spread in two cases. They
-exclude numerical bias, missing physics and hardware uncertainty outside
-the four assumed inputs. See [D-032](DECISIONS.md#d-032-uncertainty-and-sensitivity).
+This runs the three orbits that set the battery's envelope (hot operating,
+cold operating, survival) with the same draws of 13 inputs, about ten minutes.
+The ranges are those of the ECSS thermal analysis handbook. It also moves each
+input to both ends of its range and repeats the nominal case with half the
+time step and with other rays. For a smoke test use `--samples 8 --steps 90`
+in another directory. Open `settings.json` for assumptions, each case CSV for
+the paired inputs and all eight nodes' periodic extrema in K, and each case
+JSON for the range shifts and P05/P50/P95. Compare the last doubling and
+repeat with another seed before using the tails. The intervals describe the
+assumed ranges in three fixed orbits. They exclude numerical bias, missing
+physics and every input that is not listed. See
+[D-042](DECISIONS.md#d-042-uncertainty-of-the-cases-that-set-the-envelope).
 
 ### Interpreting example results
 

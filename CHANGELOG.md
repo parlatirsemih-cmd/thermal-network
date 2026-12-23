@@ -45,6 +45,10 @@ change between minor versions; such changes are listed under **Changed**.
   change from −12.0 and 42.2 °C to −17.4 and 38.6 °C, those of the case list
   from −15.5 and 49.1 °C to −18.9 and 47.6 °C. The heater example needs 3.0
   instead of 1.5 W (D-041).
+- `examples/cubesat_uncertainty.py` runs the three orbits that set the
+  battery's envelope, with 13 inputs and the ranges of the ECSS thermal
+  analysis handbook, and combines full range shifts as well as samples. They
+  give about ±8 K hot and ±5 K cold (D-042). The result files changed.
 
 ### Fixed
 
