@@ -23,6 +23,7 @@ from analytic_solutions import (
     slab_sudden_wall_temperature,
 )
 from numpy.typing import NDArray
+from scipy.optimize import brentq
 
 from thermal_network import (
     SIGMA,
@@ -36,6 +37,7 @@ from thermal_network import (
     assess,
     net_heat,
     solve_mission,
+    solve_periodic,
     solve_steady,
     solve_transient,
 )
@@ -1130,3 +1132,64 @@ def v29_assessment(dt: float = 1.0) -> Assessment:
     m, run, finer = v29_runs(dt)
     limits = Requirement("TEMP", "part", "V-29", V29["lower"], V29["upper"])
     return assess(m, run, [limits], {}, finer=finer, startup_cycles=11)[0]
+
+
+# --- V-31: periodic state of two radiating plates (D-049) ---------------------
+
+V31_TOL = 0.02  # K
+V31_AREA = 0.01  # m^2, eps * A
+V31_C = {"thin": 150.0, "thick": 2700.0}  # J/K
+V31_Q = (5.5, 0.5)  # W, sunlight and eclipse
+V31_T = (3240.0, 2160.0)  # s, sunlight and eclipse
+
+
+def v31_exact(C: float) -> tuple[float, float]:
+    """Coldest and hottest temperature [K] of a plate C dT/dt = q - sigma R T^4.
+
+    With T_e^4 = q / (sigma R) the time from T_1 to T_2 is f(T_2) - f(T_1),
+    f(T) = C / (4 sigma R T_e^3) (ln |(T_e + T) / (T_e - T)| + 2 atan(T / T_e)).
+    The plate is periodic if it cools from its hottest to its coldest temperature
+    in exactly the time of the eclipse.
+    """
+
+    def f(T: float, q: float) -> float:
+        Te = (q / (SIGMA * V31_AREA)) ** 0.25
+        shape = np.log(abs((Te + T) / (Te - T))) + 2.0 * np.arctan(T / Te)
+        return float(C / (4.0 * SIGMA * V31_AREA * Te**3) * shape)
+
+    bounds = [(q / (SIGMA * V31_AREA)) ** 0.25 for q in V31_Q]
+    low, high = bounds[1] * (1.0 + 1e-12), bounds[0] * (1.0 - 1e-12)
+
+    def heated(cold: float) -> float:
+        return float(
+            brentq(lambda T: f(T, V31_Q[0]) - f(cold, V31_Q[0]) - V31_T[0], cold, high, xtol=1e-12)
+        )
+
+    def excess(cold: float) -> float:
+        return f(cold, V31_Q[1]) - f(heated(cold), V31_Q[1]) - V31_T[1]
+
+    cold = float(brentq(excess, low, high * 0.9999, xtol=1e-12))
+    return cold, heated(cold)
+
+
+def v31_plates() -> tuple[Model, MissionCase]:
+    m = Model()
+    m.add_boundary("space", 0.0)
+    for name, C in V31_C.items():
+        m.add_node(name, C, 290.0)
+        m.add_radiative_link(name, "space", V31_AREA)
+    sun, dark = (dict.fromkeys(V31_C, q) for q in V31_Q)
+    return m, MissionCase(
+        sum(V31_T), (MissionMode(0.0, "sunlight", sun), MissionMode(V31_T[0], "eclipse", dark))
+    )
+
+
+def v31_ranges(dt: float = 2.0) -> dict[str, tuple[float, float, float, float]]:
+    """Computed and exact coldest and hottest temperature [K] of both plates."""
+    m, case = v31_plates()
+    run = solve_periodic(m, case, dt)
+    return {
+        name: (float(T.min()), float(T.max()), *v31_exact(C))
+        for name, C in V31_C.items()
+        for T in (run.T[:, m.index(name)],)
+    }

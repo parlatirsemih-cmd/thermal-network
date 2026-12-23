@@ -32,6 +32,9 @@ STEP_SAFETY: float = 3.0
 """Factor on the time-step error estimated from two runs. Two runs cannot show
 that the error really falls with the first power of the step (D-043)."""
 
+CLOSED_K: float = 1e-3
+"""Largest difference between end and start of a run that repeats itself [K]."""
+
 
 def _text(value: object, label: str) -> None:
     if not isinstance(value, str) or not value.strip():
@@ -278,7 +281,7 @@ def _numerical_error(
     model: Model, run: MissionResult, finer: MissionResult, startup: int, *, periodic: bool
 ) -> dict[str, float]:
     """Time-step error plus distance from the periodic state [K] per node."""
-    ratio = _step_ratio(run, finer)
+    ratio = _step_ratio(model, run, finer)
     first = next(s.first for s in run.spans if s.cycle == startup)
     t = run.t[first:]
     if _switches(run) == _switches(finer):
@@ -300,15 +303,20 @@ def _numerical_error(
     return error
 
 
-def _step_ratio(run: MissionResult, finer: MissionResult) -> float:
+def _step_ratio(model: Model, run: MissionResult, finer: MissionResult) -> float:
     """Largest step of the finer run relative to the step it replaces."""
+    free = ~model.boundary_mask()
+    # Runs of solve_periodic start in their own periodic state, so only the
+    # boundaries start alike. A different case then shows as a large change.
+    closed = all(np.abs(r.T[-1] - r.T[0])[free].max() < CLOSED_K for r in (run, finer))
+    same = ~free if closed else slice(None)
     modes = [{s.mode.start_s: s.mode for s in r.spans} for r in (run, finer)]
     if (
         modes[0] != modes[1]
         or finer.nodes != run.nodes
         or finer.heaters != run.heaters
         or finer.t[-1] != run.t[-1]
-        or not np.array_equal(finer.T[0], run.T[0])
+        or not np.array_equal(finer.T[0, same], run.T[0, same])
     ):
         raise ValueError("the finer run belongs to another case or start")
     middle = 0.5 * (finer.t[1:] + finer.t[:-1])

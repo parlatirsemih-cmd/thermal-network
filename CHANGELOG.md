@@ -45,6 +45,9 @@ change between minor versions; such changes are listed under **Changed**.
   stack gives 49.2 °C.
 - `InputWarning` for inputs that are probably mistakes: temperatures in °C, areas
   in cm², an inclination in radians, a surface added twice or never (D-048).
+- `solve_periodic` finds the state of a cycle that repeats itself with Newton's
+  method, in three or four cycles also for slow nodes (D-049, V-31). `assess` accepts
+  two such runs, so one cycle each is enough for a verdict.
 - `examples/cubesat_design.py`: a design study of the 3U example with coatings,
   mounts, panels, heaters, their demand and their faults (D-047).
 

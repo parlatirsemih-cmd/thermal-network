@@ -19,6 +19,7 @@ from thermal_network import (
     heat_flows,
     periodic_error,
     solve_mission,
+    solve_periodic,
 )
 from thermal_network.design_environments import MEANS, SOLAR_MEAN, SOURCE_ALTITUDE, inclination_band
 
@@ -104,6 +105,9 @@ def main() -> None:
             f"{repeats:2d} orbits: {worst} {errors[worst]:+.4f} K from periodic, "
             f"changed {change:+.4f} K over the last orbit"
         )
+    periodic = solve_periodic(model, case, orbit.period / 360, table)
+    difference = float(np.abs(periodic.T - result.T[-len(periodic.t) :]).max())
+    print(f"solve_periodic gives the same orbit within {difference:.4f} K.")
     flows = heat_flows(model, result, table)
     print("Heat into each node over the last orbit [J]")
     print("node      internal  external  conduction  radiation    stored")

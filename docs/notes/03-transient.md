@@ -213,6 +213,12 @@ where $\mathbf e$ is the distance of the cycle's start from the periodic state.
 This is exact without radiation and first order in $\mathbf e$ with it.
 `periodic_error` returns it for every node (V-27, D-038).
 
+The same equation finds the periodic state. Run one cycle, add $\mathbf e$ to its
+start and run it again. This is Newton's method for
+$\mathbf T(P) - \mathbf T(0) = \mathbf 0$. `solve_periodic` begins at the steady
+state for the averaged loads and needs three or four cycles, also for a node with
+$\tau = 10P$ (V-31, D-049). Simple repetition needs dozens there.
+
 **A stability trap near 0 K.** Take a node at 300 K with heat capacity
 100 J/K, connected to a 300 K wall by 0.01 W/K. A constant load of −5 W
 gives $T(t) = -200 + 500 \exp(-t/10000)$ in kelvin, with $t$ in seconds.

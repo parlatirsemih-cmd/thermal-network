@@ -3413,3 +3413,57 @@ same. A lower limit of 0 K instead of 0 °C can never fail.
 **Limits.** 85 °C entered as 85 K, 8 cm² entered as 8 m² and a beta angle in
 radians pass without a warning. The test suite turns every `InputWarning` into an
 error, and only its tests near 0 K have to silence it.
+
+## D-049 Periodic state by Newton's method
+
+Date: 2026-12-23.
+
+**Question.** Hot and cold cases describe an orbit that repeats itself. Repeating it
+in the simulation until nothing changes takes many orbits for a slow node, and it
+stops too early (D-038). How do we get the repeating orbit directly?
+
+**Physics.** Let Φ be the solver over one cycle, from the temperatures at its start to
+those at its end. The periodic state is the start with Φ(T₀) = T₀. Close to it, an
+error e of the start leaves M e after one cycle, where M is the product of the
+linearised time steps. Hence
+
+```math
+(I - M)\,e = \Phi(T_0) - T_0, \qquad T_0 \leftarrow T_0 + e
+```
+
+which is Newton's method. D-038 already computes this e as `periodic_error`. For a
+network without radiation one correction is exact. With radiation the error falls
+quadratically.
+
+**Decision.** `solve_periodic(model, case, dt, loads, tol=1e-4)` runs one cycle,
+corrects its start and repeats until the estimated distance is below `tol` at every
+node. It returns that cycle as a `MissionResult`.
+
+- *First guess.* The steady state for loads and boundaries averaged over the cycle.
+  The initial temperatures of the model do not influence the result.
+- *Stop rule.* The estimated distance from the periodic state, not the change over
+  a cycle.
+- *Thermostats are left out.* Their switching jumps and may never repeat (D-039).
+  Start `solve_mission` from the periodic state and average over cycles.
+- *Requirements.* `assess` accepts two such runs with different steps, although each
+  starts in its own periodic state. One cycle each is then enough.
+
+**Result.** V-31 has two plates that only radiate, with time constants of about half
+an orbit and ten orbits. Newton needs four cycles. Repetition from 290 K until the change per orbit
+is below 0.01 K takes 48 cycles and is then still 0.09 K away.
+
+**Alternatives.**
+
+- *Repeat and extrapolate* (Aitken). Handles one slow mode, not several.
+- *Average the loads over the orbit.* That is the first guess here. It has no swing.
+- *Fewer cycles by a smaller heat capacity.* A trick for the steady state. It
+  changes the swing.
+- *Use it in the 3U sweeps too.* They start from the averaged loads as well and need
+  only five or six orbits, so little time would be saved. The mission solver places
+  its steps on the eclipse edges, which changes the second decimal of the extremes.
+  All published tables would have to be computed again. They keep their own loop.
+
+**Limits.** Each cycle needs one more matrix solution per time step. The method finds
+one periodic state. A network with positive conductances and radiation has only one,
+since every step damps differences. The result still has the first-order error of the
+time step.

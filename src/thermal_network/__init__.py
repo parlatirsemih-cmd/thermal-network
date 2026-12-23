@@ -38,6 +38,7 @@ from thermal_network.model import (
     load_model_yaml,
 )
 from thermal_network.orbit import CircularOrbit, sso_beta_deg, sso_inclination
+from thermal_network.periodic import solve_periodic
 from thermal_network.radiosity import add_enclosure, radiosity_R
 from thermal_network.requirements import Allowance, Assessment, Requirement, assess, governing_case
 from thermal_network.solvers import SIGMA, jacobian, net_heat, solve_steady, solve_transient
@@ -108,6 +109,7 @@ __all__ = [
     "radiosity_R",
     "read_thermal_csv",
     "solve_mission",
+    "solve_periodic",
     "solve_steady",
     "solve_transient",
     "sso_beta_deg",

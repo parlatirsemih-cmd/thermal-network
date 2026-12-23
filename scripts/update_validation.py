@@ -27,6 +27,7 @@ V-26 compares link heat over a periodic cycle, V-27 the distance from a periodic
 V-28 checks a sampled thermostat against exact exponentials, V-28b its duty cycle.
 V-29 checks the margins of a periodic temperature, V-29b the times beyond a limit.
 V-30 checks a heater that is stuck on behind its cutoff.
+V-31 compares the periodic state of two radiating plates with a closed form.
 For V-03 the errors are the worst over all starting guesses. The tolerance is
 read from the table itself (its leading number).
 
@@ -151,6 +152,7 @@ from models import (  # noqa: E402
     v29_assessment,
     v29_exact,
     v30_errors,
+    v31_ranges,
     worst_z,
 )
 from r02_plate import compare, nodal, reference  # noqa: E402
@@ -577,6 +579,16 @@ def v30() -> Result:
     return result, error, f"{error:.1e} K"
 
 
+def v31() -> Result:
+    ranges = v31_ranges()
+    error = max(max(abs(a - c), abs(b - d)) for a, b, c, d in ranges.values())
+    text = ", ".join(
+        f"{name} {cold:.3f} to {hot:.3f} K (exact {c:.3f}, {h:.3f})"
+        for name, (cold, hot, c, h) in ranges.items()
+    )
+    return text, error, f"{error:.1e} K"
+
+
 def v29() -> Result:
     a = v29_assessment()
     lower, upper, _ = v29_exact()
@@ -722,6 +734,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-29": v29,
     "V-29b": v29b,
     "V-30": v30,
+    "V-31": v31,
     "R-01a": r01a,
     "R-01b": r01b,
     "R-02": r02,

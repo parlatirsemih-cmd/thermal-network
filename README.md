@@ -134,11 +134,13 @@ environment (optical values illustrative):
 ```python
 from thermal_network import (
     CircularOrbit,
+    MissionCase,
+    MissionMode,
     Model,
     Surface,
     design_environments,
     orbital_loads,
-    solve_transient,
+    solve_periodic,
 )
 
 orbit = CircularOrbit(altitude=400e3, beta_deg=30.0)  # m, deg
@@ -151,10 +153,16 @@ m.add_node("plate", capacitance=50.0, T0=293.15)
 m.add_boundary("space", T=3.0)
 plate.add_to(m)  # emission to deep space, R = eps * A
 
-t_end = 5 * orbit.period  # whole orbits
-loads = orbital_loads(orbit, [plate], env, t_end)  # W per node vs time, eclipses included
-t, T = solve_transient(m, t_end, dt=orbit.period / 180, loads=loads)
+loads = orbital_loads(orbit, [plate], env, orbit.period)  # W per node, eclipses included
+case = MissionCase(orbit.period, (MissionMode(0.0, "orbit"),))
+run = solve_periodic(m, case, dt=orbit.period / 180, loads=loads)  # the orbit that repeats
+print(run.T[:, 0].min(), run.T[:, 0].max())  # K, about 222 and 356
 ```
+
+`solve_periodic` estimates from each orbit where the repeating one starts, so three
+or four orbits are enough and `T0` does not matter. To follow the temperatures from
+a given start use `solve_transient` or `solve_mission`
+([D-049](DECISIONS.md#d-049-periodic-state-by-newtons-method)).
 
 A complete model with six hot and cold cases over the whole β range:
 `examples/cubesat_3u.py`.
@@ -192,8 +200,8 @@ runs. They do not establish temperature accuracy for real hardware.
 Run `python examples/cubesat_mission.py` for two startup orbits with
 standby, payload, safe and downlink modes. The example uses illustrative
 powers and prints the change in peaks as the maximum time step decreases.
-It then repeats the orbit until the temperatures are periodic and prints
-the heat into every node. The original
+It then repeats the orbit until the temperatures are periodic, compares
+the last orbit with `solve_periodic` and prints the heat into every node. The original
 [constant-power sweep](examples/cubesat_3u.py) remains the reference for
 hot and cold battery margins.
 
