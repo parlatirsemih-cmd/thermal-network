@@ -43,6 +43,8 @@ change between minor versions; such changes are listed under **Changed**.
   into payload, computer, transceiver and magnetorquer board (D-044). The
   transceiver reaches 65.6 °C while transmitting, where one node for the whole
   stack gives 49.2 °C.
+- `examples/cubesat_design.py`: a design study of the 3U example with coatings,
+  mounts, panels, heaters, their demand and their faults (D-047).
 
 ### Changed
 

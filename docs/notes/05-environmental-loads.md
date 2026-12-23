@@ -333,6 +333,16 @@ node says (`examples/cubesat_boards.py`, D-044). Heat leaves an inner board
 through a few spacers only, here 0.04 W/K, so split a stack before you trust
 the margin of a board.
 
+A heater does not warm the spacecraft as a whole. Its electricity comes from the
+cells, so the panels get less heat by the same amount. The orbit average of what
+leaves the surface depends only on what it absorbs. A heater moves heat to one
+unit, and from the sunlit part of the orbit into the eclipse. What it needs is
+roughly the conductance to the surroundings times the temperature difference, so
+insulate a cold unit before you size its heater. The coldest environment is also
+not the one with least power. The cold case with the least albedo has more Earth
+infrared, so it is warmer, but its cells receive less sunlight
+(`examples/cubesat_design.py`, D-047).
+
 The original six pairwise links accounted for only 72.4 % of the stack's
 outgoing view. The closed enclosure accounts for the full area by
 reciprocity. This is a geometric balance. Its effect on the temperature

@@ -43,6 +43,7 @@ first-order standard uncertainty for the stated input ranges. See
 | Screen a design | [Full 3U sweep](examples/cubesat_3u.py) | Negative margins, cold and hot cases |
 | Compare attitudes and power modes | [3U case list](examples/cubesat_cases.py) | Setting attitude, orbits without enough power |
 | Find the hottest board | [3U stack as four units](examples/cubesat_boards.py) | Conductance between boards, transmit mode |
+| Change the design until it fits | [3U design study](examples/cubesat_design.py) | Heat demand, power left, heater faults |
 | Check temperature limits | [3U requirements](examples/cubesat_requirements.py) | Allowance, missing cases, numerical error |
 | Rank uncertain inputs | [Paired 3U study](examples/cubesat_uncertainty.py) | Ranges, failed draws, sample stability |
 | Fit a plate and predict a second run | [Synthetic observations](#synthetic-plate-observations) | Residuals, bounds, parameter correlation |
@@ -59,8 +60,9 @@ battery then reaches 41.8 °C hot and −18.5 °C cold, and −55.2 °C in survi
 mode. The transceiver reaches 61.2 °C while it transmits, against a limit of
 60 °C (D-040, D-044, D-046). Orbits on which the cells cannot deliver the load
 are listed and left out. Published ranges on 14 inputs shift the battery by
-about ±7 K hot and ±5 K cold (D-042). Inspect the inputs and assumptions before
-using the model as a starting point for another design.
+about ±7 K hot and ±5 K cold (D-042). The design study changes coatings, mounts,
+panels and heaters until every operating limit holds (D-047). Inspect the inputs
+and assumptions before using the model as a starting point for another design.
 
 ## Validation at a glance
 
@@ -330,6 +332,12 @@ checks the 3U example against published limits. The baseline is mainly too cold:
 battery, payload, transceiver and three long faces fail
 ([D-043](DECISIONS.md#d-043-requirements-margins-and-verdicts),
 [D-046](DECISIONS.md#d-046-published-limits-and-required-attitudes-of-the-3u-example)).
+
+`python examples/cubesat_design.py` changes one thing at a time and then adds the
+useful changes up. The selected design keeps every operating limit. Two things
+stay open: over the full input ranges its heaters need 1.0 W more than the cells
+deliver, and it cannot hold an end at the Sun in survival mode
+([D-047](DECISIONS.md#d-047-design-study-of-the-3u-example)).
 
 ### Model input from YAML
 

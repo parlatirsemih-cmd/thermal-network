@@ -3162,3 +3162,214 @@ the orbits of the envelope, with the ranges of D-042:
 **Limits.** The sources describe other hardware than this example. The battery limits
 are those of one cell. In survival mode the battery has to charge as well, so
 −20 °C is optimistic there. A margin to a data sheet value is not a qualification.
+
+## D-047 Design study of the 3U example
+
+Date: 2026-12-23.
+
+**Question.** The baseline misses seven operating limits, most of them on the cold
+side (D-046). Which coatings, mounts, panels and heaters bring every part inside,
+with the allowance of D-043, and does the electricity suffice?
+
+**Physics.**
+
+- *A heater does not warm the spacecraft.* Its electricity comes from the cells, so
+  the panels receive as much less. The orbit average of ΣεAσT⁴ stays equal to the
+  absorbed heat. A heater moves heat from the panels to a unit, and from sunlight
+  into the eclipse.
+- *Insulate first.* The demand of a heater is about K (T_set − T_surroundings), with
+  K the conductance from the unit to the panels. Halving K halves the power.
+- *A coating shifts hot and cold together.* A lower α/ε helps the hot side and
+  costs the cold side. The end faces are the exception. In the hot orbit (β = 70°)
+  they get less sunlight than in the cold one (β = 0°), where they look at the Sun
+  near the start and the end of the eclipse. A black end warms the cold orbit only.
+- *The coldest orbit is not the one with least power.* `cold_albedo` has more Earth
+  infrared than `cold_olr` and is warmer, but its cells see less reflected sunlight.
+  Power is checked in all three cold environments.
+
+**One change at a time.** `python examples/cubesat_design.py`. Hottest and coldest
+operating value in °C with the heaters off. The heat is the constant power that
+keeps battery, payload and transceiver at 2, −8 and −18 °C. "Power left" is the
+output of the cells minus the load of 2.25 W and this heat, in W:
+
+| Design | Battery | Payload | Transceiver | Long faces, cold | End faces, cold | Heat: battery + payload + transceiver (W) | Power left (W) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 41.8 / −18.5 | 41.4 / −27.4 | 61.2 / −23.2 | −43.6 | −35.6 | 0.69 + 4.83 + 0.00 | −1.34 |
+| 55 % cells, rest white paint | 20.9 / −30.8 | 20.0 / −38.9 | 42.2 / −33.5 | −52.8 | −45.2 | 0.86 + 5.78 + 0.00 | −5.21 |
+| 75 % cells, rest silver Teflon | 28.3 / −26.3 | 27.5 / −34.5 | 48.8 / −29.6 | −49.0 | −41.4 | 0.82 + 5.47 + 0.00 | −3.53 |
+| hard anodized ends | 41.8 / −13.6 | 41.8 / −23.3 | 60.9 / −19.6 | −40.9 | −33.6 | 0.53 + 4.22 + 0.00 | −0.58 |
+| bright interior | 50.0 / −14.1 | 44.3 / −23.0 | 75.4 / −13.5 | −47.7 | −35.7 | 0.37 + 2.51 + 0.00 | +1.06 |
+| battery in foil | 43.4 / −15.5 | 41.4 / −27.9 | 61.8 / −23.6 | −43.6 | −35.5 | 0.17 + 5.31 + 0.00 | −1.30 |
+| payload in foil, mount 0.1 W/K | 47.7 / −16.2 | 49.6 / −21.0 | 62.1 / −25.1 | −48.1 | −39.4 | 0.93 + 0.76 + 0.29 | +2.00 |
+| transceiver strap 0.3 W/K | 40.2 / −20.1 | 41.2 / −27.7 | 50.2 / −35.2 | −42.7 | −36.6 | 0.66 + 3.82 + 2.61 | −2.65 |
+| edge contacts × 4 | 42.1 / −18.7 | 41.7 / −27.8 | 61.3 / −23.6 | −42.0 | −36.6 | 0.67 + 5.12 + 0.00 | −1.58 |
+| 4 mm panels | 41.8 / −17.0 | 41.0 / −23.6 | 60.3 / −17.6 | −34.0 | −28.2 | 0.78 + 4.37 + 0.00 | −1.01 |
+
+- Fewer cells cool everything and cost power as well. The baseline has 3 K to spare
+  at the hot battery limit, so there is little room to warm the design by coating.
+- A bright interior insulates the electronics from the panels. This helps when cold
+  but takes the transceiver to 75 °C.
+- A strap from the transceiver to the panels works in both directions. It then
+  needs 2.6 W of heat in the cold orbit.
+- The payload is the largest consumer: it sits at the end face and is held at
+  −8 °C. A weak mount and foil cut its demand from 4.8 to 0.8 W.
+- Insulating the interior costs the panels their share of its heat. They get 4 to
+  5 K colder and miss their −40 °C by more. Thicker panels give 10 K, because they
+  store more heat for the eclipse. A better contact between them gives less than 2 K.
+
+**Decision.** The selected design adds up what works:
+
+| Change | Baseline | Selected | Purpose | Source |
+|---|---|---|---|---|
+| End faces | clear anodized, 0.43 / 0.67 | hard anodized, 0.90 / 0.86 | warms the cold orbit only | Kauder, NASA/TP-2005-212792, Table 4.4 (p. 43) |
+| Long faces | cells everywhere | 75 % cells, 25 % silver-backed Teflon (5 mil), 0.08 / 0.81 | hot limits | same, Table 4.9 (p. 49) |
+| Payload | mount 0.3 W/K, black | mount 0.1 W/K, aluminium foil tape, ε = 0.03 | heater demand | same, Table 4.9 (p. 49); mount: design value |
+| Long faces, thickness | 1.6 mm | 4 mm (+0.88 kg) | −40 °C of the panels | design value |
+| Contacts of all edges | 0.5 W/K per long edge | 2 W/K, about eight screws of 0.26 W/K | −40 °C of the panels | AFRL Table 3.22 |
+| Battery heater | none | 2.5 W, on at 2 °C, off at 5 °C | 0 °C while charging | size of AFRL (p. 42) |
+| Payload heater | none | 2.5 W, on at −8 °C, off at −5 °C | −10 °C | AFRL has 2 W |
+| Transceiver heater | none | 0.5 W, on at −18 °C, off at −15 °C | −20 °C with the ranges | design value |
+| Cutoff of each heater | none | opens 3 K and closes 1 K above the band (D-045) | heater stuck on | design value |
+
+Pairs are α / ε. All heaters are read every 60 s.
+
+| Design | Battery | Payload | Transceiver | Long faces, cold | End faces, cold | Heat: battery + payload + transceiver (W) | Power left (W) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 41.8 / −18.5 | 41.4 / −27.4 | 61.2 / −23.2 | −43.6 | −35.6 | 0.69 + 4.83 + 0.00 | −1.34 |
+| + hard anodized ends | 41.8 / −13.6 | 41.8 / −23.3 | 60.9 / −19.6 | −40.9 | −33.6 | 0.53 + 4.22 + 0.00 | −0.58 |
+| + 75 % cells, rest silver Teflon | 28.8 / −20.5 | 28.5 / −29.6 | 49.0 / −25.3 | −45.6 | −38.6 | 0.66 + 4.82 + 0.00 | −2.74 |
+| + payload in foil, mount 0.1 W/K | 35.1 / −17.7 | 37.6 / −22.5 | 49.8 / −26.7 | −49.9 | −41.9 | 0.96 + 0.90 + 0.43 | +0.28 |
+| + 4 mm panels, edge contacts × 4 | 35.1 / −17.7 | 37.3 / −21.8 | 48.9 / −21.1 | −36.7 | −34.8 | 1.06 + 1.01 + 0.00 | +0.32 |
+
+The Teflon buys the hot margin, and the insulated payload gives back a part of it,
+because the payload then no longer cools the stack. Without heaters the battery is
+hardly warmer than in the baseline when cold. What changed is that the heaters
+became small enough for the cells.
+
+**Heaters.**
+
+| Heater | Demand (W) | Range (W) | Installed (W) | Duty | Duty with the range |
+|---|---:|---:|---:|---:|---:|
+| battery | 1.06 | 0.54 | 2.5 | 0.42 | 0.64 |
+| payload | 1.01 | 1.36 | 2.5 | 0.40 | 0.95 |
+| transceiver | 0.00 | 0.12 | 0.5 | 0.00 | 0.25 |
+
+**One fault at a time** in the hottest and the coldest operating orbit, °C and W:
+
+| Orbit | Fault | Battery | Payload | Transceiver | Average heater power |
+|---|---|---:|---:|---:|---:|
+| hot operating | no fault | 34.7 to 35.1 | 36.1 to 37.3 | 28.0 to 29.8 | 0.00 + 0.00 + 0.00 |
+| hot operating | battery stuck on, without cutoff | 59.1 to 59.6 | 47.7 to 48.9 | 32.3 to 33.9 | 2.50 + 0.00 + 0.00 |
+| hot operating | battery stuck on, with cutoff | 34.7 to 35.1 | 36.1 to 37.3 | 28.0 to 29.8 | 0.00 + 0.00 + 0.00 |
+| hot operating | payload stuck on, without cutoff | 46.5 to 46.9 | 52.7 to 53.9 | 30.7 to 32.3 | 0.00 + 2.50 + 0.00 |
+| cold operating | no fault | 1.8 to 5.1 | −8.2 to −3.7 | −17.6 to −5.9 | 1.11 + 0.96 + 0.00 |
+| cold operating | battery stuck off | −8.5 to −6.4 | −8.3 to −4.8 | −18.1 to −7.4 | 0.00 + 1.61 + 0.08 |
+| cold operating | battery stuck on, without cutoff | 14.6 to 16.6 | −7.7 to −3.0 | −15.1 to −4.6 | 2.50 + 0.00 + 0.00 |
+| cold operating | battery stuck on, with cutoff | 5.7 to 8.2 | −8.1 to −3.2 | −16.9 to −5.5 | 1.48 + 0.73 + 0.00 |
+| cold operating | payload stuck off | 1.6 to 5.3 | −13.3 to −8.2 | −18.0 to −6.2 | 1.50 + 0.00 + 0.00 |
+| cold operating | payload stuck on, without cutoff | the cells cannot deliver this |  |  |  |
+| cold operating | payload stuck on, with cutoff | 1.8 to 5.4 | −4.2 to −1.6 | −17.1 to −5.8 | 0.91 + 1.48 + 0.00 |
+
+- Without the cutoff a battery heater stuck on takes the battery to 59.6 °C, and one
+  stuck on the payload exceeds what the cells deliver in the cold orbit. With the
+  cutoff the first changes nothing in the hot orbit, because the switch stays open
+  there. The second leaves both units in their limits.
+- A battery heater stuck off leaves the battery at −8.5 °C. It must not be charged
+  then. A second heater circuit or a charger that refuses to charge below 0 °C has
+  to cover this fault. The model has neither.
+
+**Requirements.** The table of D-043 for the selected design with its heaters
+(°C, K). The lower limit of a unit with a heater has no allowance in kelvin,
+because a thermostat answers a colder unit with more power. The range of the demand
+above takes its place:
+
+| Limit | Reached | Margin | δ | Left | Numerical error | Verdict |
+|---|---:|---:|---:|---:|---:|---|
+| battery ≤ 45 | 35.1 | +9.9 | 7.3 | +2.6 | 0.01 | pass |
+| battery ≥ 0 | 1.8 | +1.8 | heater | +1.8 | 0.07 | pass |
+| payload ≤ 50 | 37.3 | +12.7 | 8.2 | +4.5 | 0.01 | pass |
+| payload ≥ −10 | −8.2 | +1.8 | heater | +1.8 | 0.05 | pass |
+| computer ≤ 65 | 37.7 | +27.3 | 6.0 | +21.3 | 0.02 | pass |
+| computer ≥ −25 | −9.7 | +15.3 | 4.6 | +10.7 | 0.18 | pass |
+| transceiver ≤ 60 | 49.0 | +11.0 | 7.2 | +3.9 | 0.04 | pass |
+| transceiver ≥ −20 | −17.0 | +3.0 | heater | +3.0 | 0.26 | pass |
+| magnetorquer board ≤ 70 | 32.6 | +37.4 | 6.2 | +31.2 | 0.07 | pass |
+| magnetorquer board ≥ −40 | −25.6 | +14.4 | 4.1 | +10.3 | 0.22 | pass |
+| long faces (+y) ≤ 125 | 32.9 | +92.1 | 7.4 | +84.7 | 0.04 | pass |
+| long faces (+z) ≥ −40 | −35.5 | +4.5 | 3.2 | +1.3 | 0.22 | pass |
+| end faces (−x) ≤ 80 | 29.4 | +50.6 | 6.1 | +44.5 | 0.17 | pass |
+| end faces (+x) ≥ −40 | −32.5 | +7.5 | 3.3 | +4.1 | 0.14 | pass |
+| survival, battery ≤ 60 | 27.6 | +32.4 | 7.1 | +25.3 | 0.01 | not assessed |
+| survival, battery ≥ −20 | 1.7 | +21.7 | heater | +21.7 | 0.63 | not assessed |
+| survival, payload ≤ 75 | 26.5 | +48.5 | 7.1 | +41.5 | 0.00 | not assessed |
+| survival, payload ≥ −10 | −8.2 | +1.8 | heater | +1.8 | 0.71 | not assessed |
+
+**All operating limits hold.** Those without a heater hold with their allowance.
+Two things remain open:
+
+1. *Power over the full range.* With nominal inputs the cells have 0.32 W left. Over
+   the ranges of all inputs the demand can be 1.31 W higher, and then 0.99 W are
+   missing. The three lower limits that a heater holds are therefore met with
+   nominal inputs only. The payload heater would also run at a duty of 0.95 instead
+   of at most 0.70. The largest input is the resistance of the stack mounts, now
+   mainly the 0.1 W/K of the payload: half of it costs 1.15 W. That joint is the
+   first thing to design and measure.
+2. *Survival with an end at the Sun.* The long faces then look away from the Sun and
+   the cells live on reflected light: 1.20 W in the orbit that sets the coldest
+   battery, 0.59 W of it for the load. The heaters need more than that already in the
+   milder nadir orbit. Without heaters the battery falls to −43 °C and the payload to
+   −46 °C. None of the changes above closes this gap. Safe mode must not hold an end
+   at the Sun. The survival limits are "not assessed", because this attitude is part
+   of them.
+
+**Case list of the selected design.** `python examples/cubesat_design.py --cases`,
+heaters off, 2594 orbits, estimated time-step error 0.24 K:
+
+| Part | Hottest operating | Coldest operating | Hottest survival | Coldest survival |
+|---|---:|---:|---:|---:|
+| end faces | 29.4 | −34.8 | 30.1 | −53.3 |
+| long faces | 32.9 | −36.7 | 36.7 | −54.0 |
+| payload | 37.3 | −21.8 | 26.4 | −45.8 |
+| computer | 37.7 | −20.1 | 31.9 | −43.6 |
+| transceiver | 48.9 | −21.7 | 31.3 | −47.0 |
+| magnetorquer board | 32.6 | −27.2 | 30.7 | −51.4 |
+| battery | 35.1 | −17.7 | 27.6 | −43.4 |
+
+Nadir pointing sets every operating value of this design too, at the same β. The
+orbits of the requirement table are taken from here.
+
+**Alternatives.**
+
+- *White paint instead of silver Teflon.* The same principle with α = 0.26. It needs
+  33 % instead of 25 % without cells for the same mean α.
+- *More cells and no Teflon.* More power, but with the insulated payload the
+  battery then reaches 47.7 °C and the transceiver 62.1 °C, both above their limits.
+- *Louvres, heat switches, phase change material.* They break the link between hot and
+  cold that a coating has. They are out of proportion for this size and need
+  models of their own.
+- *An optimiser.* It would use the freedom of the assumed values, such as a mount of
+  0.1 W/K, more than the physics. The combination was found by hand, and another one
+  may be better. The steps above can be followed one by one.
+- *Lower the payload limit to −20 °C.* It would make the payload heater unnecessary:
+  with that heater off the payload stays above −13.3 °C. The limit is arbitrary at
+  its source (D-046), so this is a question to the owner of a real payload.
+
+**Checks.** A separately written network with its own rays, its own matrices and a
+second-order time integration agrees within 0.03 K at every node in the 12 nadir and
+long-edge orbits used above, with the heaters as constant heat. It takes the
+external loads from this package. Tests check that each design differs from the
+baseline only where it should, that the demand holds the units at their temperature
+and that the orbits are still extremes.
+
+**Limits.**
+
+- Coating values are those of new material. Coatings darken in orbit, which costs
+  hot margin. Kauder lists A276 paint on a composite with α = 0.53 after 1500
+  equivalent sun hours. For the Teflon the table has no aged value. The
+  allowance covers α up to 0.16.
+- Foil tape with ε = 0.03 on a whole unit is ideal. Cables, connectors and seams
+  raise it.
+- The payload has 0.1 W/K including its cables. This has to be designed and measured.
+- A payload camera or antenna needs an opening. The model has none.
+- 4 mm panels add 0.88 kg of aluminium for thermal reasons alone.
+- The network is that of D-044 with all its assumptions.
