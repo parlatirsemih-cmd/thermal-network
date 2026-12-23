@@ -55,6 +55,7 @@ packages = ["src/thermal_network"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+filterwarnings = ["error::thermal_network.InputWarning"]
 
 [tool.ruff]
 line-length = 100

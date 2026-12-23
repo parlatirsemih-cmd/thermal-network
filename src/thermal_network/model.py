@@ -13,6 +13,8 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
+from thermal_network._checks import check_area, check_kelvin
+
 
 @dataclass(frozen=True)
 class Node:
@@ -87,6 +89,7 @@ class Model:
         self.conductors: list[Conductor] = []
         self.radiative_links: list[RadiativeLink] = []
         self._index: dict[str, int] = {}
+        self._surfaces: list[object] = []  # external surfaces added so far
 
     # --- building -------------------------------------------------------
 
@@ -96,12 +99,14 @@ class Model:
         if capacitance <= 0.0:
             raise ValueError(f"capacitance of {name!r} must be > 0, got {capacitance!r}")
         _check_temperature(f"T0 of {name!r}", T0)
+        check_kelvin(f"T0 of {name!r}", T0, 2)
         _check_finite(f"q of {name!r}", q)
         return self._add(Node(name, capacitance, T0, q, boundary=False))
 
     def add_boundary(self, name: str, T: float) -> Node:
         """Add a boundary node held at fixed temperature T [K]."""
         _check_temperature(f"T of {name!r}", T)
+        check_kelvin(f"T of {name!r}", T, 2, sink=True)
         return self._add(Node(name, math.inf, T, 0.0, boundary=True))
 
     def add_conductor(self, a: str, b: str, G: float) -> Conductor:
@@ -217,6 +222,7 @@ def grey_body_R(
     for name, value in {"area_a": area_a, "area_b": area_b, "F_ab": F_ab}.items():
         if not (math.isfinite(value) and value > 0.0):
             raise ValueError(f"{name} must be finite and > 0, got {value!r}")
+    check_area("the larger area", max(area_a, area_b), 2)
     if F_ab > 1.0:
         raise ValueError(f"F_ab must be <= 1, got {F_ab!r}")
     F_ba = area_a * F_ab / area_b  # reciprocity

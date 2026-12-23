@@ -26,6 +26,7 @@ from collections.abc import Sequence
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from thermal_network._checks import check_area
 from thermal_network.model import Model, RadiativeLink
 
 ROW_SUM_TOL = 1e-9
@@ -70,6 +71,7 @@ def radiosity_R(
         )
     if not (np.all(np.isfinite(A)) and np.all(A > 0.0)):
         raise ValueError("areas must be finite and > 0")
+    check_area("the largest area", float(A.max()), 2)
     if not (np.all(np.isfinite(eps)) and np.all((eps >= 0.0) & (eps <= 1.0))):
         raise ValueError("emissivities must be in [0, 1]")
     if not (np.all(np.isfinite(Fm)) and np.all(Fm >= 0.0)):

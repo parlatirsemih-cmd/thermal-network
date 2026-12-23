@@ -40,6 +40,7 @@ def test_closed_system_conserves_energy() -> None:
     np.testing.assert_allclose(T @ C, C @ T[0] + 5.0 * t, rtol=1e-12)
 
 
+@pytest.mark.filterwarnings("ignore::thermal_network.InputWarning")
 def test_node_starting_at_zero_kelvin_heats_up() -> None:
     """A relative step limit would pin a node at 0 K (2 * 0 = 0); it must not."""
     m = Model()
@@ -118,6 +119,7 @@ def test_bad_load_tables_rejected(loads: LoadTable, match: str) -> None:
         solve_transient(make_mixed_model(), t_end=10.0, dt=1.0, loads=loads)
 
 
+@pytest.mark.filterwarnings("ignore::thermal_network.InputWarning")
 def test_no_temperature_below_zero_kelvin() -> None:
     """A node at 0 K that loses heat has no physical state: an error, not a
     silently accepted -5e-7 K (setting it to 0 would break the energy

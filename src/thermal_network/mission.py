@@ -13,9 +13,10 @@ from typing import Literal
 import numpy as np
 from numpy.typing import NDArray
 
+from thermal_network._checks import check_kelvin
 from thermal_network.loads import LoadTable
 from thermal_network.model import Model
-from thermal_network.solvers import _integrate_uniform
+from thermal_network.solvers import _check_emission, _integrate_uniform
 
 
 def _positive(value: float, label: str, *, zero: bool = False) -> None:
@@ -52,6 +53,8 @@ class MissionMode:
         for label, values in (("heat_w", self.heat_w), ("boundary_k", self.boundary_k)):
             for name, value in values.items():
                 _positive(value, f"{label}[{name!r}]", zero=True)
+                if label == "boundary_k":
+                    check_kelvin(f"{label}[{name!r}]", value, 3, sink=True)
             object.__setattr__(self, label, MappingProxyType(dict(values)))
 
 
@@ -73,6 +76,7 @@ class Cutoff:
     def __post_init__(self) -> None:
         for label in ("open_above_k", "close_below_k"):
             _positive(getattr(self, label), label)
+        check_kelvin(f"close_below_k of {self.sensor!r}", self.close_below_k, 3)
         if self.close_below_k >= self.open_above_k:
             raise ValueError("close_below_k must be below open_above_k")
 
@@ -113,6 +117,7 @@ class Heater:
             raise ValueError("heater name must be non-empty")
         for label in ("power_w", "on_below_k", "off_above_k", "sample_s"):
             _positive(getattr(self, label), label)
+        check_kelvin(f"on_below_k of {self.name!r}", self.on_below_k, 3)
         if self.on_below_k >= self.off_above_k:
             raise ValueError("on_below_k must be below off_above_k")
         if self.fault not in (None, "on", "off"):
@@ -288,6 +293,7 @@ def solve_mission(
             raise ValueError(f"heater {h.name!r} is not read within one cycle")
     if loads is not None and (loads.t_start > 0 or loads.t_end < case.period_s):
         raise ValueError("external loads must cover one full period")
+    _check_emission(model, loads, 2)
     timeline = _timeline(case, loads, dt, heaters)
     n = sum(len(segment.grid) - 1 for segment in timeline) * case.repeats
     t = np.empty(n + 1)

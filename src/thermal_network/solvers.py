@@ -20,6 +20,7 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.constants import Stefan_Boltzmann
 
+from thermal_network._checks import warn
 from thermal_network.loads import LoadTable
 from thermal_network.model import Conductor, Model, Node, RadiativeLink
 
@@ -405,6 +406,21 @@ def _check_cooling_horizon(model: Model, loads: LoadTable | None, t_end: float) 
                 )
 
 
+def _check_emission(model: Model, loads: LoadTable | None, stacklevel: int) -> None:
+    """Warn if a node takes orbital loads but cannot radiate to any boundary (D-048)."""
+    if loads is None or not loads._emitting:
+        return
+    boundaries = {node.name for node in model.nodes if node.boundary}
+    linked = {link.a for link in model.radiative_links if link.b in boundaries}
+    linked |= {link.b for link in model.radiative_links if link.a in boundaries}
+    if missing := sorted(loads._emitting - linked):
+        warn(
+            f"{', '.join(map(repr, missing))} absorb orbital loads but have no radiative link "
+            "to a boundary node. Call add_to(model) on every surface",
+            stacklevel + 1,
+        )
+
+
 def solve_transient(
     model: Model,
     t_end: float,
@@ -458,6 +474,7 @@ def solve_transient(
     if n_steps < 1 or not math.isclose(n_steps * dt, t_end, rel_tol=1e-9):
         raise ValueError(f"t_end = {t_end!r} s is not an integer multiple of dt = {dt!r} s")
 
+    _check_emission(model, loads, 2)
     # The time grid is built from t_end, so t[-1] == t_end exactly; the step
     # actually taken differs from dt by at most the 1e-9 checked above.
     t = np.linspace(0.0, t_end, n_steps + 1)

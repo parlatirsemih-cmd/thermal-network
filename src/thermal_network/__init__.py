@@ -1,5 +1,6 @@
 """thermal-network: code-first lumped-parameter thermal solver."""
 
+from thermal_network._checks import InputWarning
 from thermal_network.attitude import Attitude
 from thermal_network.correlation import (
     FitParameter,
@@ -63,6 +64,7 @@ __all__ = [
     "FitResult",
     "HeatFlows",
     "Heater",
+    "InputWarning",
     "LinkHeat",
     "LoadTable",
     "MissionCase",

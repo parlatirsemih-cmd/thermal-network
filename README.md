@@ -108,7 +108,10 @@ are reproduced by the tests or by scripts in `experiments/`.
 **Input units.** Enter absolute temperatures in kelvin (`T_K = T_C + 273.15`).
 An input of `25` means 25 K. For 25 °C enter `298.15`. Use metres for lengths
 and orbit altitude. For 400 km enter `400e3`. `CircularOrbit` rejects heights
-below 100 km to catch common unit mistakes.
+below 100 km. An `InputWarning` points at numbers that look like °C, cm² or
+radians, and at a surface added twice or never. The run goes on, since a 40 K
+detector is no mistake
+([D-048](DECISIONS.md#d-048-warnings-for-inputs-in-a-likely-wrong-unit)).
 
 ```python
 from thermal_network import Model, solve_steady, solve_transient

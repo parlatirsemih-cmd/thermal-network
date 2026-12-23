@@ -32,7 +32,7 @@ def test_yaml_literal_names_order_and_exponents(tmp_path: Path) -> None:
 conductors: [{a: on, b: off, G_W_per_K: 1e-2}]
 nodes:
   - {name: off, boundary_K: 300}
-  - {name: on, capacitance_J_per_K: 1.0e2, T0_K: 20, q_W: -0.5}
+  - {name: on, capacitance_J_per_K: 1.0e2, T0_K: 200, q_W: -0.5}
 """,
         encoding="utf-8-sig",
     )

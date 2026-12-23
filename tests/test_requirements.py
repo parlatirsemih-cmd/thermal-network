@@ -319,7 +319,7 @@ def test_a_missing_case_or_mode_prevents_a_pass() -> None:
     idle = replace(result("not applicable", 0.0, ()), margin_lower_k=None)
     assert governing_case(r, {"h": idle})[1].verdict == "not assessed"
     with pytest.raises(ValueError, match="another requirement"):
-        governing_case(limits(1.0), {"h": hot})
+        governing_case(limits(300.0), {"h": hot})
     with pytest.raises(ValueError, match="at least one"):
         governing_case(r, {})
 
@@ -352,6 +352,6 @@ def test_bad_allowances_and_names() -> None:
     with pytest.raises(ValueError, match="'sink' in 'S' is not a diffusion node"):
         assess(m, run, [Requirement("S", "sink", "test", 200.0)], {})
     with pytest.raises(ValueError, match="'typo'"):
-        assess(m, run, [limits(1.0)], {"typo": Allowance(1.0, "test")})
+        assess(m, run, [limits(300.0)], {"typo": Allowance(1.0, "test")})
     with pytest.raises(ValueError, match="unique"):
-        assess(m, run, [limits(1.0), limits(2.0)], {})
+        assess(m, run, [limits(300.0), limits(310.0)], {})

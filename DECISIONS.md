@@ -3373,3 +3373,43 @@ and that the orbits are still extremes.
 - A payload camera or antenna needs an opening. The model has none.
 - 4 mm panels add 0.88 kg of aluminium for thermal reasons alone.
 - The network is that of D-044 with all its assumptions.
+
+## D-048 Warnings for inputs in a likely wrong unit
+
+Date: 2026-12-23.
+
+**Question.** Some mistakes give a result without any complaint: 25 for 25 °C, an
+area in cm², an inclination in radians, a surface that is added twice or not at
+all. What should the package do?
+
+**Decision.** It warns with an `InputWarning` and goes on. The message names the
+input, shows what the number would mean in the other unit and points at the line of
+the user.
+
+| Mistake | Warns if | Usual values that stay silent |
+|---|---|---|
+| Celsius for kelvin | below 70 K: T0, boundaries, limits, switching temperatures | 77 K of a shroud with liquid nitrogen |
+| same, at a boundary | above 5 K and below 70 K | deep space 2.7 K, liquid helium 4.2 K |
+| cm² for m² | above 10 m² | the faces and panels of small satellites |
+| radians for degrees | inclination above 0 and up to π degrees | 0° itself |
+| surface added twice | an equal surface was already added to this model | the same surface in another model |
+| surface never added | a node takes orbital loads and has no radiative link to a boundary | a surface with ε = 0 |
+
+The results of such mistakes can look right. A plate with 340 m² instead of 340 cm²
+absorbs and emits 10⁴ times too much, so its equilibrium temperature stays the
+same. A lower limit of 0 K instead of 0 °C can never fail.
+
+**Alternatives.**
+
+- *An error.* A detector at 40 K, a deployable array of 20 m² and an orbit at 2°
+  inclination are legitimate. An error would lock them out.
+- *Units in the input* (a library such as Pint). It would prevent the whole class
+  of mistakes, but every number of every model would have to carry a unit.
+- *A switch per model.* The standard library has one already:
+  `warnings.filterwarnings("ignore", category=InputWarning)`.
+- *Warn if only a part of a node's surfaces was added.* A surface that sees another
+  part of the spacecraft gets a smaller link by hand. That is no mistake.
+
+**Limits.** 85 °C entered as 85 K, 8 cm² entered as 8 m² and a beta angle in
+radians pass without a warning. The test suite turns every `InputWarning` into an
+error, and only its tests near 0 K have to silence it.

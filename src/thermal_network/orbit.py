@@ -19,6 +19,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from thermal_network._checks import check_degrees
+
 EARTH_RADIUS: float = 6_378_137.0
 """Equatorial radius of the Earth [m] (WGS 84)."""
 
@@ -65,6 +67,7 @@ def sso_beta_deg(inclination_deg: float, ltan_h: float, solar_longitude_deg: flo
     """
     if not 0.0 < inclination_deg < 180.0:
         raise ValueError("inclination_deg must be between 0 and 180, exclusive")
+    check_degrees("inclination_deg", inclination_deg, 2)
     if not 0.0 <= ltan_h < 24.0:
         raise ValueError("ltan_h must be decimal hours in [0, 24), e.g. 10.5 for 10:30")
     if not math.isfinite(solar_longitude_deg):

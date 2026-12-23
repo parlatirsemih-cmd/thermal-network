@@ -60,6 +60,7 @@ class LoadTable:
         # on the public views and invalidating the cached integrals.
         self._times = np.frombuffer(t.tobytes(), dtype=np.float64)
         self._names = names
+        self._emitting: frozenset[str] = frozenset()  # nodes whose surfaces emit to space
         self._values = np.frombuffer(values.tobytes(), dtype=np.float64).reshape(values.shape)
         # Integral of each load from times[0] to times[k] (trapezoids are exact
         # for piecewise-linear data; a jump is a zero-width segment and adds 0).

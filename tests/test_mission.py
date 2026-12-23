@@ -125,6 +125,7 @@ def test_frozen_inputs():
         mode.heat_w["board"] = 3
 
 
+@pytest.mark.filterwarnings("ignore::thermal_network.InputWarning")
 def test_cooling_error_has_context():
     m = Model()
     m.add_node("cold", 1, 1, q=-2)

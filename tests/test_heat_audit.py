@@ -70,6 +70,7 @@ def test_nonphysical_midcycle_despite_positive_endpoints():
         periodic_error(m, r)
 
 
+@pytest.mark.filterwarnings("ignore::thermal_network.InputWarning")
 def test_zero_kelvin_radiative_equilibrium():
     m = Model()
     m.add_node("plate", 10, 0)
@@ -115,6 +116,7 @@ def test_distance_lost_in_rounding_is_an_error():
         periodic_error(m, solve_mission(m, fixed(1), 0.1))
 
 
+@pytest.mark.filterwarnings("ignore::thermal_network.InputWarning")
 def test_coupled_nodes_at_rest_at_zero_kelvin():
     m = Model()
     m.add_node("a", 1, 0)

@@ -10,6 +10,7 @@ from typing import Literal
 import numpy as np
 from numpy.typing import NDArray
 
+from thermal_network._checks import check_kelvin
 from thermal_network.heat_flows import _cycle, _cycle_map, _repeats, periodic_error
 from thermal_network.mission import MissionResult
 from thermal_network.model import Model
@@ -66,6 +67,9 @@ class Requirement:
                 raise ValueError(f"limits of {self.id!r} must be finite and not below 0 K")
         if self.lower_k is not None and self.upper_k is not None and self.lower_k >= self.upper_k:
             raise ValueError(f"lower limit of {self.id!r} must be below the upper limit")
+        given = [limit for limit in (self.lower_k, self.upper_k) if limit is not None]
+        if given:
+            check_kelvin(f"limit of {self.id!r}", min(given), 3)
 
 
 @dataclass(frozen=True)

@@ -37,6 +37,7 @@ from typing import Literal
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from thermal_network._checks import check_area, warn
 from thermal_network.attitude import Attitude
 from thermal_network.loads import LoadTable
 from thermal_network.model import Model, RadiativeLink
@@ -127,6 +128,7 @@ class Surface:
     def __post_init__(self) -> None:
         if not (math.isfinite(self.area) and self.area > 0.0):
             raise ValueError(f"area of {self.node!r} must be finite and > 0, got {self.area!r}")
+        check_area(f"area of {self.node!r}", self.area, 3)
         for name in ("absorptivity", "emissivity"):
             value = getattr(self, name)
             if not (math.isfinite(value) and 0.0 <= value <= 1.0):
@@ -142,7 +144,15 @@ class Surface:
 
         With eps = 0 the surface emits nothing and no link is added (None is
         returned); its absorbed sunlight still comes through ``orbital_loads``.
+        Warns if an equal surface was added before, since it then emits twice.
         """
+        if self in model._surfaces:
+            warn(
+                f"an equal surface of {self.node!r} was added before, so it now emits twice. "
+                "If these are two surfaces, add their areas in one",
+                2,
+            )
+        model._surfaces.append(self)
         if self.emissivity == 0.0:
             model.index(self.node)  # same name checks as with a link
             model.index(space)
@@ -386,7 +396,9 @@ def orbital_loads(
         ir = surf.emissivity * environment.earth_ir * surf.area * F_E[:, j]
         total = loads.get(surf.node, np.zeros(t_rows.size))
         loads[surf.node] = total + solar + reflected + ir
-    return LoadTable(t_rows, loads)
+    table = LoadTable(t_rows, loads)
+    table._emitting = frozenset(surf.node for surf in surfaces if surf.emissivity > 0.0)
+    return table
 
 
 def _local_normals(

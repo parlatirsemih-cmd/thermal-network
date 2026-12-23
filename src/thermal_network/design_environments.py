@@ -33,6 +33,7 @@ from __future__ import annotations
 
 from typing import Literal
 
+from thermal_network._checks import check_degrees
 from thermal_network.environment import Environment
 
 SOURCE_ALTITUDE = 30e3  # m, "top of atmosphere" of the TM
@@ -125,6 +126,7 @@ def design_environments(inclination_deg: float, averaging_time_s: float) -> dict
         raise ValueError(
             f"averaging time must be one of {AVERAGING_TIMES}, got {averaging_time_s!r}"
         )
+    check_degrees("inclination_deg", inclination_deg, 2)
     k = AVERAGING_TIMES.index(averaging_time_s)
     table = TABLES[inclination_band(inclination_deg)]
     out = {}
