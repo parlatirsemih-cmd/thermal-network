@@ -15,7 +15,6 @@ of cubesat_cases.py instead (about twenty minutes). It gives the orbits of part 
 from __future__ import annotations
 
 import argparse
-import math
 from dataclasses import replace
 
 import cubesat_boards as boards
@@ -123,13 +122,14 @@ def demand(
     x: study.Values | None = None,
     steps: int = 120,
     environment: str = COLDEST[1],
+    averaging: float = 1800.0,
 ) -> dict[str, float]:
     """Constant heat [W] that keeps the units of ON_BELOW at their switch-on temperature.
 
     Newton iteration on all units that need heat at once. The cells deliver this
     heat as well. Where they cannot, the result is what would be needed.
     """
-    orbit = (COLD, COLDEST[0], (1800.0, environment, COLDEST[2]))
+    orbit = (COLD, COLDEST[0], (averaging, environment, COLDEST[2]))
     x = x or nominal(design)
     nodes = list(ON_BELOW)
     target = np.array([ON_BELOW[n] + ZERO_C for n in nodes])
@@ -178,26 +178,25 @@ def table(designs: tuple[boards.Design, ...]) -> None:
               f"| {power_left(design)[0]:+.2f} |", flush=True)  # fmt: skip
 
 
-def demand_shifts(design: boards.Design) -> dict[str, dict[str, float]]:
-    """Largest change of the demand [W] over each input range, for every heater and
-    for their total."""
+def demand_shifts(design: boards.Design) -> dict[str, tuple[dict[str, float], dict[str, float]]]:
+    """Change of the demand [W] of every heater and of their total with one input at the
+    low and at the high end of its range."""
     centre = demand(design)
-    out = {}
-    for name, p in study.inputs_of(design).items():
-        ends = [
-            demand(design, nominal(design) | {name: p.nominal + sign * p.half_width})
-            for sign in (-1, 1)
-        ]
-        change = [{n: end[n] - centre[n] for n in centre} for end in ends]
-        out[name] = {n: max(abs(c[n]) for c in change) for n in centre}
-        out[name]["total"] = max(abs(sum(c.values())) for c in change)
-    return out
+
+    def change(name: str, x: float) -> dict[str, float]:
+        need = demand(design, nominal(design) | {name: x})
+        out = {n: need[n] - centre[n] for n in centre}
+        return out | {"total": sum(out.values())}
+
+    return {
+        name: (change(name, p.nominal - p.half_width), change(name, p.nominal + p.half_width))
+        for name, p in study.inputs_of(design).items()
+    }
 
 
 def sizing(design: boards.Design) -> None:
     need, shifts = demand(design), demand_shifts(design)
-    # root sum of squares, as for the temperatures (D-042)
-    spread = {n: math.hypot(*(s[n] for s in shifts.values())) for n in (*ON_BELOW, "total")}
+    spread = {n: study.combined(shifts, n) for n in (*ON_BELOW, "total")}
     print("| Heater | Demand [W] | Range [W] | Installed [W] | Duty | Duty with the range |")
     print("|---" * 6 + "|")
     for h in design.heaters:
@@ -205,11 +204,12 @@ def sizing(design: boards.Design) -> None:
         print(f"| {h.node} | {d:.2f} | {r:.2f} | {h.power_w:.1f} | {d / h.power_w:.2f} "
               f"| {(d + r) / h.power_w:.2f} |")  # fmt: skip
     left, environment = power_left(design)
-    largest = max(shifts, key=lambda name: shifts[name]["total"])
+    size = {name: max(abs(c["total"]) for c in both) for name, both in shifts.items()}
+    largest = max(size, key=lambda name: size[name])
     print(f"\nDuty limit {MAX_DUTY:.2f}. Total demand {sum(need.values()):.2f} W, range "
           f"{spread['total']:.2f} W. The cells have {left:.2f} W left ({environment}), "
           f"{left - spread['total']:+.2f} W with the range.\n"
-          f"Largest input: {largest}, {shifts[largest]['total']:.2f} W.")  # fmt: skip
+          f"Largest input: {largest}, {size[largest]:.2f} W.")  # fmt: skip
 
 
 def faults(design: boards.Design, steps: int = 360) -> None:
