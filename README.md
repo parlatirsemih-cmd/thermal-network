@@ -16,11 +16,13 @@ Goals:
   a separate finite-element model of a heated plate
   (see [R-02](VALIDATION.md#r-02-heated-plate)).
 
-> **v0.2.0** · This source tree includes steady and transient solvers,
-> orbital heating, diffuse-grey enclosure radiation, uncertainty propagation
-> and bounded model fitting. The [validation matrix](VALIDATION.md) separates
-> numerical checks, published comparisons and synthetic predictions.
-> Hardware validation remains open. See the [changelog](CHANGELOG.md).
+> **v0.3.0** · From a temperature history to a design review: operating modes and
+> heaters, heat flows, temperature limits with verdicts, and a
+> [review report of a 3U CubeSat](examples/reports/cubesat_3u/report.md). Orbital
+> heating, enclosure radiation, uncertainty and model fitting are included as before.
+> The [validation matrix](VALIDATION.md) separates numerical checks, published
+> comparisons and synthetic predictions. Hardware validation remains open. See the
+> [changelog](CHANGELOG.md).
 
 ## Start here
 

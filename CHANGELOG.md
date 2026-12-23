@@ -7,89 +7,82 @@ change between minor versions; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
+From a temperature history to a design review: missions with heaters, heat flows,
+requirements with verdicts, and a 3U example worked through to a review report.
+Nothing was removed from the API. Models written for 0.2.0 run unchanged, but may now
+give an `InputWarning`.
+
 ### Added
 
-- Add MissionCase, MissionMode and solve_mission for repeated operating
-  modes, eclipse intervals, prescribed boundaries and external loads.
-- Return event times, temperatures, internal energy and optional
-  electrical consumption. Preserve the fixed-step solve_transient API.
-- Add a two-orbit 3U startup example and an analytic off-grid pulse
-  check (D-037, V-25).
-- `experiments/s01_bias.py` fits the noiseless plate history and shows how
-  much of the parameter error comes from the mesh (D-035 amendment). V-23b
-  tests sampling where first-order propagation is 6.6 % low.
-- `heat_flows` integrates conduction, radiation, loads and storage per node
-  and link over one cycle and raises an error if a balance does not close.
-  `periodic_error` estimates each node's distance from the periodic state
-  (D-038, V-26, V-27). The 3U mission example prints both. Each node's
-  balance is checked against its own heat flows. A periodic state below
-  0 K at any sample, or one too slow to resolve, is an error.
-- `Heater` and `solve_mission(..., heaters=[...])`: a sampled thermostat
-  with hysteresis, its own sensor node, stuck-on and stuck-off faults and
-  separate energy totals (D-039, V-28, V-28b).
-  `examples/cubesat_heater.py` studies a 3U battery heater.
-- `Cutoff`: an over-temperature switch in series with a `Heater`, with its own
-  sensor. It also stops a heater that is stuck on, and closes again after
-  cooling (D-045, V-30).
-- `examples/cubesat_cases.py` runs the 3U example over environment, β, attitude
-  and power mode, and marks orbits on which the cells cannot deliver the load
-  (D-040, D-044, D-046).
-- `Requirement`, `Allowance`, `assess` and `governing_case`: temperature limits
-  per mode or at switch-on, margins with and without an uncertainty allowance,
-  start and duration of every breach, and verdicts that a missing allowance,
-  case or convergence check keeps from passing (D-043, V-29, V-29b).
-  `examples/cubesat_requirements.py` checks the 3U example.
-- `examples/cubesat_boards.py` splits the electronics stack of the 3U example
-  into payload, computer, transceiver and magnetorquer board (D-044). The
-  transceiver reaches 65.6 °C while transmitting, where one node for the whole
-  stack gives 49.2 °C.
+**Missions and heaters**
+
+- `solve_mission` with `MissionCase` and `MissionMode`: repeated operating modes,
+  eclipse events, prescribed boundaries and external loads. The time steps end on every
+  event. Heat and electrical consumption are kept apart (D-037, V-25).
+- `Heater`: a sampled thermostat with hysteresis, its own sensor node, and stuck-on
+  and stuck-off faults (D-039, V-28, V-28b).
+- `Cutoff`: an over-temperature switch in series with a `Heater`. It also stops a
+  heater that is stuck on (D-045, V-30).
+- `solve_periodic` finds the state of a cycle that repeats itself with Newton's method,
+  in a few cycles also for slow nodes (D-049, V-31).
+
+**Checks of a result**
+
+- `heat_flows`: conduction, radiation, loads and storage per node and link over one
+  cycle. A balance that does not close is an error (D-038, V-26).
+- `periodic_error`: how far each node still is from its periodic state (D-038, V-27).
+- `Requirement`, `Allowance`, `assess` and `governing_case`: temperature limits per
+  mode or at switch-on, margins with and without an uncertainty allowance, and the start
+  and duration of every breach. A missing allowance, case or convergence check keeps a
+  verdict from being "pass" (D-043, V-29, V-29b).
 - `InputWarning` for inputs that are probably mistakes: temperatures in °C, areas
   in cm², an inclination in radians, a surface added twice or never (D-048).
-- `solve_periodic` finds the state of a cycle that repeats itself with Newton's
-  method, in three or four cycles also for slow nodes (D-049, V-31). `assess` accepts
-  two such runs, so one cycle each is enough for a verdict.
-- `examples/cubesat_design.py`: a design study of the 3U example with coatings,
-  mounts, panels, heaters, their demand and their faults (D-047).
-- A review report of the 3U example in `examples/reports/cubesat_3u`: Markdown pages
-  made from CSV and JSON files, with what every assumption is worth in kelvin and
-  watts. `examples/cubesat_report.py --check` computes it again and compares (D-050).
+
+**3U example**
+
+- A review report in `examples/reports/cubesat_3u`: Markdown pages made from CSV and
+  JSON files, with temperatures, uncertainty, heat paths, design changes, verdicts and
+  what every assumption is worth. `examples/cubesat_report.py --check` computes it again
+  and compares (D-050).
+- `examples/cubesat_cases.py`: a case list over environment, β, attitude and power mode,
+  with orbits on which the cells cannot deliver the load (D-040, D-044, D-046).
+- `examples/cubesat_boards.py`: payload, computer, transceiver and magnetorquer board as
+  nodes of their own. The transceiver reaches 65.6 °C while transmitting, where one
+  node for the whole stack gives 49.2 °C (D-044).
+- `examples/cubesat_requirements.py` checks published limits (D-043, D-046),
+  `examples/cubesat_design.py` compares coatings, mounts, panels and heaters (D-047).
+- `examples/cubesat_mission.py` and `examples/cubesat_heater.py`: a start-up over two
+  orbits and a battery heater.
+
+**Studies**
+
+- `experiments/benchmark.py`: run times of the 3U and of plates with up to 900 nodes
+  (D-051).
+- `experiments/s01_bias.py`: how much of the error of fitted parameters comes from the
+  mesh (D-035 amendment). V-23b tests sampling where first-order propagation is 6.6 %
+  low.
 
 ### Changed
 
-- The 3U example uses published temperature limits and cells of 30 %. It has to
-  operate in two attitudes and to survive in five. Whether the cells carry an
-  orbit is judged with the environment of a whole orbit. The limits of the electronics
-  and the solar panels come from ISISPACE product pages (D-046).
-- The cells of the 3U example deliver exactly the electricity used inside,
-  in every case. Before, hot cases turned all sunlight into heat and added
-  the dissipation on top, and cold cases removed 5.4 W while only 2.3 W was
-  used. Battery extremes change from −18.1 and 44.8 °C to −12.0 and 42.2 °C,
-  both still outside the illustrative limits (D-020 amendment). The mission,
-  heater, uncertainty and panel studies are rerun.
-- The battery of the 3U example also radiates to the stack, about 0.08 W/K at
-  0 °C on top of the 0.05 W/K mount. Battery extremes of the nadir sweep
-  change from −12.0 and 42.2 °C to −17.4 and 38.6 °C, those of the case list
-  from −15.5 and 49.1 °C to −18.9 and 47.6 °C. The heater example needs 3.0
-  instead of 1.5 W (D-041).
-- `examples/cubesat_uncertainty.py` runs the three orbits that set the
-  battery's envelope, with 13 inputs and the ranges of the ECSS thermal
-  analysis handbook, and combines full range shifts as well as samples. They
-  give about ±8 K hot and ±5 K cold (D-042). The result files changed.
-- The case list, the uncertainty study and the requirements of the 3U example use
-  the split stack, the hot transmit mode that was missing, and both signs of β
-  where they differ (D-044). Battery extremes of the case list change from −18.9
-  and 47.6 °C to −18.5 and 49.8 °C.
-- The solvers read the links of a model once per solve instead of in every
-  Newton iteration. Results are the same to rounding.
+- The 3U example is another spacecraft than in 0.2.0. Its cells deliver exactly the
+  electricity used inside. Before, cold cases lost 5.4 W of sunlight while 2.3 W was
+  used, and hot cases gained the dissipation without a source (D-020 amendment). The
+  battery also radiates to the electronics (D-041). Limits, powers and cells of 30 %
+  come from published sources (D-046). Battery extremes of the nadir sweep change from
+  −18.1 and 44.8 °C to −17.4 and 38.6 °C.
+- `examples/cubesat_uncertainty.py` uses 14 inputs with published ranges in the three
+  orbits that set the battery's envelope. Its result files changed (D-042, D-044).
+- The solvers read the links of a model once per solve instead of in every Newton
+  iteration. Results are the same to rounding.
 
 ### Fixed
 
-- The README names all nodes of the 3U example that are outside their
-  illustrative limits, not only the battery, and limits the heater result to
-  the battery in one cold case. Note 05 describes the current interior
-  radiation model.
-- A test compares two separate readings of the NASA design tables. A wrong
-  digit in most pairs went unnoticed before (D-017 amendment).
+- The README names all nodes of the 3U example that are outside their limits, not only
+  the battery. Note 05 describes the current interior radiation model.
+- A test compares two separate readings of the NASA design tables. A wrong digit in
+  most pairs went unnoticed before (D-017 amendment).
 
 ## [0.2.0] - 2026-12-20
 
@@ -336,6 +329,7 @@ environment for circular orbits, and a validation suite.
   environments were added must pass it.
 - Units are SI; temperatures are kelvin.
 
-[Unreleased]: https://github.com/parlatirsemih-cmd/thermal-network/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/parlatirsemih-cmd/thermal-network/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/parlatirsemih-cmd/thermal-network/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/parlatirsemih-cmd/thermal-network/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/parlatirsemih-cmd/thermal-network/releases/tag/v0.1.0
