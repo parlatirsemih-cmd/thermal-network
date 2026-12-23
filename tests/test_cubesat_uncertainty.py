@@ -24,7 +24,7 @@ OTHER = {
     "end_alpha": 0.41,
     "cell_eps": 0.80,
     "end_eps": 0.74,
-    "inner_eps": 0.82,
+    "inner_eps": 0.78,
     "edge_resistance": 1.25,
     "stack_resistance": 0.8,
     "battery_resistance": 1.4,
@@ -60,7 +60,7 @@ def test_every_input_reaches_the_model() -> None:
     assert R["+y", "space"] == pytest.approx(0.80 * cube.area("+y"))
     assert R["-x", "space"] == pytest.approx(0.74 * cube.area("-x"))
     units = tuple((unit, cube.value(f"{unit}_length")) for unit in boards.UNITS)
-    inner = interior(eps=0.82, units=units).links
+    inner = interior(eps=0.78, units=units).links
     links = [(r.a, r.b, r.R) for r in model.radiative_links]
     assert set(inner) <= set(links)
     # greyer walls exchange less in total (single pairs may gain by reflection)

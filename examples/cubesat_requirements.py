@@ -58,11 +58,11 @@ def survival(averaging: float, beta: float) -> tuple[study.Orbit, ...]:
 
 SETTING: Setting = {
     # from the envelopes that examples/cubesat_cases.py prints
-    "battery": operating(1800.0, "cold_olr") + survival(1800.0, 60.288),
-    "payload": operating(896.0, "cold_olr") + survival(896.0, 62.016),
+    "battery": operating(1800.0, "cold_olr") + survival(1800.0, 60.432),
+    "payload": operating(896.0, "cold_olr") + survival(896.0, 62.16),
     "obc": operating(128.0, "cold_combined"),
     "transceiver": operating(128.0, "cold_combined"),
-    "magnetorquer": operating(128.0, "cold_olr"),
+    "magnetorquer": operating(128.0, "cold_combined"),
     "long faces": operating(128.0, "cold_olr"),
     "end faces": operating(16.0, "cold_olr"),
 }

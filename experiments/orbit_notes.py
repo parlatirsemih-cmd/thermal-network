@@ -19,6 +19,7 @@ from thermal_network import (
     albedo_view_factor,
     design_environments,
     earth_view_factor,
+    hemispherical_emissivity,
     sso_beta_deg,
     sso_inclination,
 )
@@ -96,16 +97,24 @@ def main() -> None:
 
     print("\n## Note 05, table 5.1: radiative equilibrium of a sun-facing plate\n")
     print("Front facing the Sun, back insulated: alpha S = eps sigma T^4, S = mean.")
-    print("| Coating | α | ε_n | α/ε | T |")
-    print("|---|---|---|---|---|")
+    print("| Coating | α | ε normal | ε | α/ε | T |")
+    print("|---|---|---|---|---|---|")
     coatings = (
         ("TRW solar cell", 0.86, 0.82),
         ("Black anodize with sealer, 1.5 mils", 0.73, 0.86),
         ("Clear anodize, Type 2 Class 1", 0.43, 0.67),
     )
-    for name, a, e in coatings:
+    for name, a, normal in coatings:
+        e = hemispherical_emissivity(normal)
         T = (a * SOLAR_MEAN / (e * SIGMA)) ** 0.25
-        print(f"| {name} | {a} | {e} | {a / e:.2f} | {T:.0f} K ({T - 273.15:.0f} °C) |")
+        celsius = T - 273.15
+        print(f"| {name} | {a} | {normal} | {e:.3f} | {a / e:.2f} | {T:.0f} K ({celsius:.0f} °C) |")
+
+    print("\n## Note 05: hemispherical over normal emissivity\n")
+    for metal, normals in ((False, (0.5, 0.6, 0.8, 0.92, 0.99)), (True, (0.03, 0.14, 0.3))):
+        ratios = [hemispherical_emissivity(e, metal=metal) / e for e in normals]
+        text = ", ".join(f"{e:g}: {r:.3f}" for e, r in zip(normals, ratios, strict=True))
+        print(f"{'metal' if metal else 'non-metal'} {text}")
 
     print("\n## Note 05: Earth view factor at 400 km\n")
     for label, R in (
@@ -129,7 +138,7 @@ def main() -> None:
         excess = simple / exact - 1
         print(f"{h_km} km: exact {exact:.4f}, simple {simple:.4f}, simple too high by {excess:.1%}")
 
-    print("\n## Note 05, table 5.2: design environments, medium inclination band\n")
+    print("\n## Note 05, table 5.3: design environments, medium inclination band\n")
     print("| Case | 128 s: albedo, OLR | 5400 s: albedo, OLR |")
     print("|---|---|---|")
     short, orbit_avg = design_environments(51.6, 128.0), design_environments(51.6, 5400.0)

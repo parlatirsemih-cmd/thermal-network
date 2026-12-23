@@ -35,12 +35,13 @@ NODES = (*cube.FACES, *UNITS, "battery")
 
 @dataclass(frozen=True)
 class Inputs(cube.ThermalInputs):
-    """Inputs of the network. The last three are design changes (D-047)."""
+    """Inputs of the network. G_payload to G_strap are design changes (D-047)."""
 
     G_boards: float = value("G_boards")  # one gap between units [W/K]
     G_payload: float | None = None  # mount of the payload, None: G_mount [W/K]
     payload_eps: float | None = None  # sides of the payload, None: inner_eps
     G_strap: float = 0.0  # transceiver to the four long faces together [W/K]
+    board_eps: float = value("board_eps")
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -50,16 +51,17 @@ class Inputs(cube.ThermalInputs):
                 raise ValueError(f"{name} must be positive and finite")
         if not (math.isfinite(self.G_strap) and self.G_strap >= 0):
             raise ValueError("G_strap must be non-negative and finite")
-        if self.payload_eps is not None and not 0 < self.payload_eps <= 1:
-            raise ValueError("every emittance must be in (0, 1]")
+        for eps in (self.payload_eps, self.board_eps):
+            if eps is not None and not 0 < eps <= 1:
+                raise ValueError("every emittance must be in (0, 1]")
 
 
 DEFAULTS = Inputs()
 
 
-def board_exchange_area() -> float:
+def board_exchange_area(eps: float = DEFAULTS.board_eps) -> float:
     """Two facing boards with a narrow gap: grey parallel plates [m^2]."""
-    return value("board_side") ** 2 / (2.0 / value("board_eps") - 1.0)
+    return value("board_side") ** 2 / (2.0 / eps - 1.0)
 
 
 @dataclass(frozen=True)
@@ -98,9 +100,10 @@ class Design:
             return self.cells * optical(f"cell_{kind}", "cell") + (1 - self.cells) * bare
 
         foil = x.get("foil_eps", value("foil_eps"))
+        board = x.get("board_eps", d.board_eps)
         R_battery = d.R_battery
         if self.battery_foil:  # pack and boards as grey parallel plates
-            pair = 1.0 / (1.0 / foil + 1.0 / value("board_eps") - 1.0)
+            pair = 1.0 / (1.0 / foil + 1.0 / board - 1.0)
             R_battery *= pair / value("battery_eps_eff")
         mounts = x.get("stack_resistance", 1.0)
         return Inputs(
@@ -120,6 +123,7 @@ class Design:
             G_boards=x.get("board_conductance", d.G_boards),
             payload_eps=foil if self.payload_foil else None,
             t_long=self.t_long,
+            board_eps=board,
         )
 
     def cell_output(self, u: cube.UnitTables, env: Environment) -> float:
@@ -149,7 +153,8 @@ def radiation(params: Inputs = DEFAULTS, *, seed: int = 2026) -> list[tuple[str,
     links += [("battery", unit, params.R_battery / 2) for unit in UNITS[:2]]
     # The battery blocks the view between the first two units.
     return links + [
-        (a, b, board_exchange_area()) for a, b in zip(UNITS[1:], UNITS[2:], strict=False)
+        (a, b, board_exchange_area(params.board_eps))
+        for a, b in zip(UNITS[1:], UNITS[2:], strict=False)
     ]
 
 

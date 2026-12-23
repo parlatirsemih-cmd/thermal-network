@@ -71,7 +71,7 @@ def test_heat_paths_of_every_node_add_up_to_zero(stored: evidence.Evidence) -> N
     assert len(sums) == 2 * len(evidence.boards.NODES)
     assert max(map(abs, sums.values())) < 0.005
     heaters = sum(r["heat [W]"] for r in stored.heat if r["from"] == "heater")
-    assert heaters == pytest.approx(2.07, abs=0.05)  # the demand of D-047
+    assert heaters == pytest.approx(1.77, abs=0.05)  # the demand of D-052
 
 
 def test_interval_of_a_quantile_from_ranks() -> None:
@@ -115,8 +115,8 @@ def test_another_verdict_or_a_missing_row_is_no_rounding_error(
     stored: evidence.Evidence,
 ) -> None:
     rows = [dict(r) for r in stored.requirements]
-    rows[0]["verdict"] = "fail"
-    with pytest.raises(ValueError, match="requirements 1 verdict: 'pass' became 'fail'"):
+    rows[1]["verdict"] = "fail"
+    with pytest.raises(ValueError, match="requirements 2 verdict: 'pass' became 'fail'"):
         evidence.compare(stored, replace(stored, requirements=rows))
     with pytest.raises(ValueError, match="samples"):
         evidence.compare(stored, replace(stored, samples=stored.samples[:-1]))
@@ -128,13 +128,17 @@ def test_versions_of_the_code_may_differ(stored: evidence.Evidence) -> None:
 
 
 def test_a_failed_limit_reaches_the_first_lines(stored: evidence.Evidence) -> None:
-    page = report.report_page(stored, figure=False)
-    limits = sum(not r["requirement"].startswith("SURVIVAL") for r in stored.requirements)
-    assert f"{limits} of {limits} operating limits pass" in page
     rows = [dict(r) for r in stored.requirements]
-    rows[0]["verdict"] = "fail"
+    operating = [r for r in rows if not r["requirement"].startswith("SURVIVAL")]
+    for r in operating:
+        r["verdict"] = "pass"
     page = report.report_page(replace(stored, requirements=rows), figure=False)
-    assert f"{limits - 1} of {limits} operating limits pass" in page
+    assert f"{len(operating)} of {len(operating)} operating limits pass" in page
+    assert "All of them hold with their allowance." in page
+    operating[1]["verdict"] = "fail"
+    page = report.report_page(replace(stored, requirements=rows), figure=False)
+    assert f"{len(operating) - 1} of {len(operating)} operating limits pass" in page
+    assert "Coldest battery:\n   fail, margin" in page
     assert "| fail |" in page and "temperatures.png" not in page
 
 
@@ -145,11 +149,18 @@ def test_a_model_choice_larger_than_the_margin_is_an_open_point(
     for r in rows:
         if r["kind"] == "model":
             r["battery hottest, low"] = r["transceiver hottest, low"] = 0.1
-    calm = replace(stored, assumptions=rows)
-    assert report.beyond_the_allowance(calm) == "None of them uses up a hot margin."
+    limits = [dict(r) for r in stored.requirements]
+    for r in limits:
+        if r["requirement"] in ("MAX battery", "MAX transceiver"):
+            r["margin [K]"], r["allowance [K]"] = 9.0, 7.0
+    calm = replace(stored, assumptions=rows, requirements=limits)
+    assert report.beyond_the_allowance(calm) == "None of them uses up a hot margin that is left."
     rows[1]["transceiver hottest, low"] = 30.0
-    found = " ".join(report.beyond_the_allowance(replace(stored, assumptions=rows)).split())
+    found = " ".join(report.beyond_the_allowance(calm).split())
     assert "the transceiver gets 30.0 K hotter" in found and "battery" not in found
+    limits[0]["allowance [K]"] = 9.5  # already an open point of its own
+    rows[1]["battery hottest, low"] = 30.0
+    assert "battery" not in report.beyond_the_allowance(calm)
 
 
 def test_curves_beyond_the_table_are_measured(stored: evidence.Evidence) -> None:

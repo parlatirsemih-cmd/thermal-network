@@ -36,7 +36,7 @@ SETTING: dict[str, Orbit] = {
     # the orbits that set the battery's envelope in examples/cubesat_cases.py
     "hot transmit": (TRANSMIT, "nadir", (1800.0, "hot_olr", 70.218)),
     "cold operating": (COLD, "nadir", (1800.0, "cold_olr", 0.0)),
-    "cold survival": (SURVIVAL, "+x end to Sun", (1800.0, "cold_olr", 60.288)),
+    "cold survival": (SURVIVAL, "+x end to Sun", (1800.0, "cold_olr", 60.432)),
 }
 RAY_SEED = 2026
 ECSS = "ECSS-E-HB-31-03A, Table 6-2: "

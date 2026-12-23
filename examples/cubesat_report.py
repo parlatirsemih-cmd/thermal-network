@@ -279,6 +279,18 @@ def outside(e: Evidence, operating: Table) -> float:
     return out
 
 
+def not_passed(operating: Table) -> str:
+    """Operating limits with another verdict than "pass"."""
+    out = [
+        f"{'Hottest' if r['requirement'].startswith('MAX') else 'Coldest'} {r['node']}:\n   "
+        f"{r['verdict']}, margin {number(r['margin [K]'])} K, "
+        f"allowance {number(r['allowance [K]'])} K."
+        for r in operating
+        if r["verdict"] != "pass"
+    ]
+    return " ".join(out) or "All of them hold with their allowance."
+
+
 def beyond_the_allowance(e: Evidence) -> str:
     """Choices of the model that would use up what is left of a hot margin."""
     out = []
@@ -287,13 +299,13 @@ def beyond_the_allowance(e: Evidence) -> str:
         left = limit["margin [K]"] - limit["allowance [K]"]
         for r in kind(e, "model"):
             shift = max(ends(r, f"{node} hottest"), default=0.0)
-            if shift > left:
+            if shift > left > 0:
                 out.append(
                     f"{r['assumption']}.\n   With the alternative ({r['alternative']}) the "
                     f"{node} gets\n   {number(shift)} K hotter, but only {number(left)} K are "
                     "left after the allowance."
                 )
-    return " ".join(out) or "None of them uses up a hot margin."
+    return " ".join(out) or "None of them uses up a hot margin that is left."
 
 
 def report_page(e: Evidence, figure: bool) -> str:
@@ -336,15 +348,16 @@ limits are shown to hold, and {len(unknown)} nodes have no published survival li
 
 **Open points.**
 
-1. *Power.* In the environment that leaves the least power (`{p["environment"]}`) the
+1. *Operating limits.* {not_passed(operating)}
+2. *Power.* In the environment that leaves the least power (`{p["environment"]}`) the
    cells deliver {number(output, 2)} W over an orbit. Load and heaters take {number(taken, 2)} W,
    so {number(left, 2)} W or {number(100 * left / output, 0)} % are left. The model has no losses in
    converters and harness and no ageing of the cells. Over the input ranges the heaters
    can need {number(more, 2)} W more, which is {number(more - left, 2)} W too much. The lower
    limits of {", ".join(HEATED)} therefore hold with nominal inputs only.
-2. *Survival.* The cells cannot sustain: {"; ".join(missing) or "none"}. Such an attitude
+3. *Survival.* The cells cannot sustain: {"; ".join(missing) or "none"}. Such an attitude
    has to be excluded from safe mode, or the survival limits stay open.
-3. *Choices of the model.* {beyond_the_allowance(e)}
+4. *Choices of the model.* {beyond_the_allowance(e)}
    The [assumptions page](assumptions.md) gives the size of every assumption and lists
    those without a number.
 
@@ -391,9 +404,9 @@ Average heat into the units with a heater, in W. Negative values leave the unit:
 
 {heat_table(e)}
 
-[heat.csv](heat.csv) has every path of every node. The steps in between and the
-alternatives are in
-[D-047](../../../DECISIONS.md#d-047-design-study-of-the-3u-example).
+[heat.csv](heat.csv) has every path of every node. The steps in between are in
+[D-052](../../../DECISIONS.md#d-052-hemispherical-emissivity), the reasons and the
+alternatives in [D-047](../../../DECISIONS.md#d-047-design-study-of-the-3u-example).
 The input to measure first is the one that moves the heater demand most:
 {largest(e, "heater demand", 1)}.
 

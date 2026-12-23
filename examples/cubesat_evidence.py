@@ -35,6 +35,7 @@ from thermal_network import (
     Model,
     design_environments,
     heat_flows,
+    hemispherical_emissivity,
     monte_carlo,
     solve_periodic,
 )
@@ -48,7 +49,6 @@ ZERO_C = 273.15
 SEED, SAMPLES = 817, 256
 PASS_S = 600.0  # s, illustrative length of a ground station pass
 HEAT_AVERAGE = 1800.0  # s, of the environment in design_study.demand
-NONMETAL = 0.95  # lowest ratio of hemispherical to normal emittance, source below
 TOLERANCE = 1e-3  # K and W, accepted difference between two runs on other machines
 TABLES = ("requirements", "temperatures", "heat", "assumptions", "samples", "inputs")
 
@@ -166,16 +166,16 @@ def assumptions(heat: dict[str, float]) -> Table:
             },
         ),
     )
-    lower = x | {k: NONMETAL * x[k] for k in ("cell_eps", "end_eps", "rest_eps")}
+    board = hemispherical_emissivity(value("board_eps"))
+    converted = x | {"board_eps": board}
     add(
         "model",
-        "Tabulated normal emittance taken for the whole hemisphere",
-        f"{100 * (1 - NONMETAL):.0f} % lower on the outer coatings",
-        "Electronics Cooling, November 2008, 'Emissivity in practical numerical modeling': "
-        "hemispherical to normal 0.95 to 0.97 for non-conductors",
+        "Emissivity of the boards read as a hemispherical value",
+        f"{board:.2f} instead of {value('board_eps'):.2f}, if the table gives the normal one",
+        "AFRL Table 3.23 does not say which one it is; conversion of D-052",
         (
             "low",
-            change(outputs(lower, heat), sum(design_study.demand(DESIGN, lower).values())),
+            change(outputs(converted, heat), sum(design_study.demand(DESIGN, converted).values())),
         ),
     )
     watts = design_study.demand_shifts(DESIGN)

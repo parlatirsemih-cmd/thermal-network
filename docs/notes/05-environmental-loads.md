@@ -53,15 +53,42 @@ reaches $\alpha S = \varepsilon\sigma T^4$, so
 T = \left(\frac{\alpha}{\varepsilon}\,\frac{S}{\sigma}\right)^{1/4}.
 ```
 
-| Coating | α | ε | α/ε | T |
-|---|---|---|---|---|
-| TRW solar cell | 0.86 | 0.82 | 1.05 | 398 K (125 °C) |
-| Black anodize with sealer, 1.5 mils | 0.73 | 0.86 | 0.85 | 378 K (105 °C) |
-| Clear anodize, Type 2 Class 1 | 0.43 | 0.67 | 0.64 | 352 K (79 °C) |
+| Coating | α | ε normal | ε | α/ε | T |
+|---|---|---|---|---|---|
+| TRW solar cell | 0.86 | 0.82 | 0.781 | 1.10 | 403 K (130 °C) |
+| Black anodize with sealer, 1.5 mils | 0.73 | 0.86 | 0.815 | 0.90 | 383 K (110 °C) |
+| Clear anodize, Type 2 Class 1 | 0.43 | 0.67 | 0.658 | 0.65 | 354 K (81 °C) |
 
-*Table 5.1. Sun-facing plate, back insulated, S = 1360.8 W/m². Optical
-values: Kauder, NASA/TP-2005-212792, Table 4.7 (solar cell) and Table 4.4
-(anodize), normal emittance.*
+*Table 5.1. Sun-facing plate, back insulated, S = 1360.8 W/m². Measured α and
+normal ε: Kauder, NASA/TP-2005-212792, Table 4.7 (solar cell) and Table 4.4
+(anodize). The hemispherical ε is computed from the normal one, see below.*
+
+**Normal or hemispherical ε.** A portable reflectometer measures the emissivity
+$\varepsilon_n$ normal to the surface, and that is what most tables list. A plate
+radiates in all directions, and the network needs the average over the hemisphere:
+
+```math
+\varepsilon = 2\int_0^{\pi/2} \varepsilon(\theta)\cos\theta\,\sin\theta\,d\theta.
+```
+
+At grazing angles a non-metal reflects more and emits less, and a bare metal emits
+more. Fresnel's equations for a smooth, opaque surface give $\varepsilon(\theta)$
+from the refractive index, and the index follows from $\varepsilon_n$.
+
+| | | | | | |
+|---|---|---|---|---|---|
+| non-metal, $\varepsilon_n$ | 0.50 | 0.60 | 0.80 | 0.92 | 0.99 |
+| $\varepsilon/\varepsilon_n$ | 1.028 | 1.000 | 0.956 | 0.943 | 0.961 |
+| bare metal, $\varepsilon_n$ | 0.03 | 0.14 | 0.30 | | |
+| $\varepsilon/\varepsilon_n$ | 1.280 | 1.177 | 1.084 | | |
+
+*Table 5.2. Hemispherical over normal emissivity, `hemispherical_emissivity`
+(V-32, D-052).*
+
+Taking $\varepsilon_n$ for $\varepsilon$ makes the plate with solar cells 5 K too
+cold. Real coatings are rough, or thin and partly transparent, so the conversion is an
+estimate. For 5 mil silver coated Teflon it gives 0.769, and calorimetry gave 0.76
+(V-32b).
 
 Coatings with the same name can have very different values: Kauder's table
 lists many black and many clear anodize entries, depending on the alloy, the
@@ -230,7 +257,7 @@ satellite data into design values (`design_environments`, D-017):
 | hot combined | 0.30, 265 W/m² | 0.26, 257 W/m² |
 | hot OLR | 0.22, 331 W/m² | 0.22, 274 W/m² |
 
-*Table 5.2. Design pairs for the 30–60° band (NASA/TM-2001-211221, Table
+*Table 5.3. Design pairs for the 30–60° band (NASA/TM-2001-211221, Table
 4.2.3-2). The band means are 0.22 and 234 W/m².*
 
 Notice the clouds in the data: the minimum-OLR case has a *high* albedo
@@ -287,8 +314,8 @@ illustrative; the workflow is the point.
 2. **Time constants.** For each node the local $\tau_i = C_i/|J_{ii}|$
    (chapter 3) picks its averaging time. The slowest *mode* of
    $\mathbf C^{-1}\mathbf J$ says how many orbits the run needs before it
-   becomes periodic. They can differ a lot: the stack alone looks like 736 s,
-   the battery like 2013 s, but together their slowest mode takes 4993 s.
+   becomes periodic. They can differ a lot: the stack alone looks like 747 s,
+   the battery like 1986 s, but together their slowest mode takes 5082 s.
 3. **Loads are linear in the environment.** A load table for unit solar
    flux, unit albedo and unit OLR is computed once per β; each of the six
    cases is then a weighted sum. Solar cells: the electricity they deliver
@@ -308,7 +335,7 @@ illustrative; the workflow is the point.
    loads; repeat whole orbits until $\max|T(t+P) - T(t)|$ < 0.01 K.
 6. **Check the time step.** For each extreme, keep the same node, case
    and β and compare $h = P/180$ with $h/2$ and $h/4$. The largest changes
-   relative to $h$ are 0.07 K and 0.11 K. Scaling by 2 and 4/3 respectively
+   relative to $h$ are 0.08 K and 0.11 K. Scaling by 2 and 4/3 respectively
    gives two first-order estimates of the error at $h$ (section 3.5).
    The larger of the two estimates is 0.15 K.
    If either estimate reaches 0.5 K, repeat the entire sweep at half
@@ -322,7 +349,7 @@ illustrative; the workflow is the point.
 This sweep keeps one attitude and one power. Neither is a safe default. With
 a long edge to the Sun two long faces are lit at once, and the battery of the
 example gets 8 K hotter than with nadir pointing. With an end face to the Sun
-the cells see reflected light only: the battery drops to −55 °C on the
+the cells see reflected light only: the battery drops to −54 °C on the
 survival load, and the operating load cannot be sustained at all.
 `examples/cubesat_cases.py` runs these combinations (D-040).
 
@@ -357,10 +384,10 @@ and thickness $t$, use $G_x = kt\Delta z/\Delta x$ between adjacent centres.
 Exchange $x$ and $z$ for the other direction. At each joint, put half a cell,
 one segment of the joint and half the neighbouring plate in series.
 
-On a 4×4 grid the peak of the area mean drops by 1.78 K relative to the
-single-node result. The hottest cell is just 0.03 K cooler than that
-single node, yet the instantaneous spread reaches 5.04 K. The coldest cell
-is 0.38 K colder. Compare a component limit with the temperature where
+On a 4×4 grid the peak of the area mean drops by 1.83 K relative to the
+single-node result. The hottest cell is just 0.05 K cooler than that
+single node, yet the instantaneous spread reaches 5.09 K. The coldest cell
+is 0.37 K colder. Compare a component limit with the temperature where
 the component sits. The 2×2 and 4×4 peaks still differ, so this study
 does not establish spatial convergence.
 
@@ -372,14 +399,14 @@ The experiment uses P/360, the same 128 s design environment at each
 resolution and a separate radiosity surface for each cell.
 See `experiments/cubesat_node_count.py` and D-020 for the numerical checks.
 
-The full sweep (710 runs) takes a few minutes. A single orbit with
+The full sweep (694 runs) takes a few minutes. A single orbit with
 precomputed loads and cached links took about 0.1 s in this run.
 
 ## 5.8 Assumptions and their limits
 
 | Assumption | Holds when | Breaks down |
 |---|---|---|
-| Two-band optical properties (α, ε) | coatings with a clear split between solar and IR behaviour | selective or temperature-dependent coatings; normal vs hemispherical emittance differs by a few percent |
+| Two-band optical properties (α, ε) | coatings with a clear split between solar and IR behaviour | selective or temperature-dependent coatings; rough or thin coatings, where ε from the normal value is an estimate (5.1) |
 | Lambertian Earth, uniform albedo over the visible cap | engineering design with TM extremes | specular sun glint over oceans; regional detail |
 | SZA correction at the sub-satellite point | faces near nadir | orbit-normal faces at high β: about ±5 % on the albedo load (D-017) |
 | Constant extreme environment | screening at a fixed design pair | realistic transients: use pulses as in TM §5.3 |
@@ -402,7 +429,7 @@ precomputed loads and cached links took about 0.1 s in this run.
    error is small for the ram face at both β = 0° and 60°, but −19 % and
    +27 % for the two orbit-normal faces at 60°. Explain why the errors
    cancel over an orbit for the ram face and not for the orbit-normal faces.
-4. In table 5.2, why does the hot-albedo pair come with a low OLR? Which
+4. In table 5.3, why does the hot-albedo pair come with a low OLR? Which
    kind of surface is most sensitive to that case?
 5. A part has τ = 200 s. Which averaging time does `averaging_time` give,
    and which would STEM's rule give? Which is more conservative, and why?

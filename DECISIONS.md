@@ -807,7 +807,8 @@ the critical β of 70.2° at 400 km; β_max = i + 23.44° = 75°). Its choices:
   cryogenic database fits for 6061-T6) or the mark *illustrative, to be
   verified*; a test fails if a value has neither. The coating tables give the
   **normal** emittance ε_n, used here as the hemispherical one (for dielectric
-  coatings the hemispherical value is usually a few percent lower). k and c_p
+  coatings the hemispherical value is usually a few percent lower; converted since
+  D-052). k and c_p
   of 6061-T6 are taken at 293.15 K and held constant; from the same fit c_p is
   7 % lower at −40 °C.
 - **Original solar cell rule** (superseded on 2026-12-22, see the amendment
@@ -2585,7 +2586,8 @@ against D-020 is 0.05 K.
 2.18 K as before (+z maximum), battery −0.69 K cold and +0.29 K hot.
 
 **Later change.** The case list now has a split stack. D-044 has its current
-tables. The nadir sweep, heater, mission and panel results stay.
+tables. The nadir sweep, heater, mission and panel results stay. Since D-052 all of
+them use hemispherical emissivities.
 
 **Limits.** None of the three battery inputs comes from a data sheet or a
 measurement. A real pack should replace them first.
@@ -2833,6 +2835,9 @@ unit. δ is one number per requirement and case and does not vary in time.
 
 Date: 2026-12-23.
 
+**Later change.** The numbers below are from normal emissivities. D-052 has the current
+tables, about 3 K warmer when hot and 2 K when cold.
+
 **Question.** One node stood for all electronics of the 3U example. It gives an
 average. Which board is the hottest, and by how much?
 
@@ -3064,6 +3069,9 @@ that never opens and the energy account.
 
 Date: 2026-12-23.
 
+**Later change.** The numbers below are from normal emissivities. D-052 has the current
+tables. Three verdicts of the baseline changed.
+
 **Question.** All limits of the example were illustrative, and it had to operate in
 every attitude. No orbit with an end at the Sun carries an operating load, so no
 limit could ever pass (D-043, D-044). What does the spacecraft have to do?
@@ -3174,6 +3182,10 @@ are those of one cell. In survival mode the battery has to charge as well, so
 ## D-047 Design study of the 3U example
 
 Date: 2026-12-23.
+
+**Later change.** The numbers below are from normal emissivities. D-052 has the current
+tables. The hot battery of the selected design no longer passes with its allowance, and
+D-052 lists which conclusions changed.
 
 **Question.** The baseline misses seven operating limits, most of them on the cold
 side (D-046). Which coatings, mounts, panels and heaters bring every part inside,
@@ -3557,6 +3569,8 @@ its two neighbours, 0.48 W through its mounts.
 The 3U example keeps the normal emittances of the tables for now. Hemispherical ones would
 change every published table of the example. The open point stays in the report.
 
+**Later change.** D-052 converts them. The numbers above are those of the first report.
+
 ## D-051 Run times and the size of a model
 
 Date: 2026-12-23.
@@ -3594,3 +3608,254 @@ the power 2.6 of the number of nodes, close to the cube of a dense solution.
 
 **Limits.** The times belong to one machine. They say nothing about how long it takes to
 build a model, which depends on the user and has not been measured.
+
+## D-052 Hemispherical emissivity
+
+Date: 2026-12-23.
+
+**Question.** The coating tables of the 3U example list the emissivity normal to the
+surface. The network needs the average over all directions. How large is the difference,
+and where does the conversion come from?
+
+**Physics.** With θ the angle to the normal,
+
+```math
+\varepsilon = 2\int_0^{\pi/2}\varepsilon(\theta)\cos\theta\,\sin\theta\,d\theta.
+```
+
+At grazing angles a non-metal reflects more, so ε is below the normal value ε_n (above
+about ε_n = 0.6). A bare metal emits more there, and ε is above ε_n. For a smooth, opaque
+surface ε(θ) follows from Fresnel's equations and the refractive index m, and m from ε_n.
+Non-metals have a real m. For metals m = n + in, the infrared limit of a good conductor.
+
+**Decision.**
+
+1. `hemispherical_emissivity(normal, metal=False)` in the package. Whoever reads a
+   coating table needs it. It accepts ε_n ≥ 0.4 for non-metals and ≤ 0.4 for metals, the
+   ranges of the published curves, and asks for the other setting outside of them.
+2. The 3U example converts every coating taken from Kauder: outside, interior and foil.
+
+| Coating | ε_n | ε |
+|---|---:|---:|
+| solar cells | 0.82 | 0.781 |
+| clear anodize | 0.67 | 0.658 |
+| black and hard anodize | 0.86 | 0.815 |
+| white paint A276 | 0.88 | 0.832 |
+| silver coated Teflon, 5 mil | 0.81 | 0.773 |
+| Alodyne, metal | 0.14 | 0.165 |
+| aluminium foil tape, metal | 0.03 | 0.038 |
+
+3. The boards keep 0.90. The AFRL guide does not say which value it lists. If it is the
+   normal one, the transceiver gets 0.5 K hotter. The report lists this.
+4. The ranges stay at ±0.03 around the new values (D-042).
+
+**Evidence for the conversion.**
+
+- It follows Kauder's own curves (NASA/TP-2005-212792, figures 1.1-5 and 1.1-6) within
+  0.001 for non-metals and 0.002 for metals. The curves were digitized from the figures.
+- The integral agrees with a closed form to 1e-12 (V-32).
+- J. B. Heaney (NASA GSFC, January 1974, [NTRS 19740009173](https://ntrs.nasa.gov/citations/19740009173))
+  gives 0.805 ± 0.010 near the normal and 0.76 from calorimetry for 5 mil silver coated
+  Teflon. The conversion gives 0.769 (V-32b). For evaporated Inconel with 0.030 the report
+  uses a factor of 1.28 from Jakob's textbook, the same as here.
+
+**Result.** The outside emits less, so everything gets warmer. In °C and W, before and
+after:
+
+| | Selected before | Selected after | Baseline before | Baseline after |
+|---|---:|---:|---:|---:|
+| battery, hottest | 35.1 | 37.8 | 41.8 | 44.8 |
+| transceiver, hottest | 49.0 | 51.9 | 61.2 | 64.1 |
+| payload, hottest | 37.3 | 39.9 | 41.4 | 44.2 |
+| long faces, coldest | −35.5 | −33.3 | −43.7 | −41.7 |
+| battery, coldest | 1.8, heater | 1.9, heater | −18.5 | −16.4 |
+| heat for the cold units | 2.07 | 1.77 | 5.52 | 4.96 |
+| power left | +0.32 | +0.58 | −1.34 | −0.82 |
+
+An estimate with one node and the mean absorbed heat of the hot operating orbit gives
++2.8 K for both designs. The network gives +2.7 K and +2.9 K there
+(`tests/test_cubesat_design.py`).
+
+*Selected design.* 21 of 22 operating limits still pass. The hot battery does not: it has
+7.2 K to its limit, and the ranges of the inputs are worth 7.4 K. The verdict is "fail
+with allowance". Over the full ranges the heaters now need 0.67 W more than the cells
+deliver instead of 0.99 W. The transceiver no longer needs its heater, not even over
+the ranges. The battery is left open here, because the work on the power balance will
+change the outer surface again.
+
+*Baseline.* `python examples/cubesat_requirements.py`:
+
+| Limit | Reached | Margin | δ | Left | Numerical error | Verdict | Before (D-046) |
+|---|---:|---:|---:|---:|---:|---|---|
+| battery ≤ 45 | 44.8 | +0.2 | 7.3 | −7.1 | 0.03 | fail with allowance | same |
+| battery ≥ 0 | −16.4 | −16.4 | 5.1 | −21.5 | 0.14 | fail | same |
+| payload ≤ 50 | 44.2 | +5.8 | 7.5 | −1.7 | 0.07 | fail with allowance | pass |
+| payload ≥ −10 | −25.1 | −15.1 | 5.1 | −20.2 | 0.23 | fail | same |
+| computer ≤ 65 | 52.4 | +12.6 | 7.3 | +5.3 | 0.03 | pass | same |
+| computer ≥ −25 | −20.2 | +4.8 | 4.4 | +0.5 | 0.11 | pass | fail with allowance |
+| transceiver ≤ 60 | 64.1 | −4.1 | 7.9 | −12.0 | 0.07 | fail | same |
+| transceiver ≥ −20 | −21.5 | −1.5 | 4.0 | −5.4 | 0.21 | fail | same |
+| magnetorquer board ≤ 70 | 49.5 | +20.5 | 7.5 | +13.0 | 0.10 | pass | same |
+| magnetorquer board ≥ −40 | −27.0 | +13.0 | 4.0 | +9.0 | 0.31 | pass | same |
+| long faces ≤ 80 (+y) | 63.8 | +16.2 | 10.6 | +5.6 | 0.15 | pass | same |
+| long faces ≥ −40 (+z) | −41.7 | −1.7 | 3.8 | −5.5 | 0.76 | fail | same |
+| end faces ≤ 80 (−x) | 42.9 | +37.1 | 7.1 | +29.9 | 0.11 | pass | same |
+| end faces ≥ −40 (+x) | −33.6 | +6.4 | 4.1 | +2.4 | 0.49 | pass | unresolved |
+| survival, battery ≤ 60 | 47.2 | +12.8 | 8.4 | +4.4 | 0.02 | pass | same |
+| survival, battery ≥ −20 | −53.9 | −33.9 | 4.2 | −38.0 | 0.03 | fail | same |
+| survival, payload ≤ 75 | 47.3 | +27.7 | 8.4 | +19.3 | 0.02 | pass | same |
+| survival, payload ≥ −10 | −58.1 | −48.1 | 4.1 | −52.2 | 0.05 | fail | same |
+
+The faces ±y now fail with the allowance only. They were beyond −40 °C before.
+
+*Orbits that set the envelope.* Both case lists were run again (3510 and 2555 orbits). In
+the baseline the coldest magnetorquer board now comes from `cold_combined` instead of
+`cold_olr`, and two survival orbits moved by 0.1° in β. Without this the requirement
+would have been checked 0.2 K too warm. A test that varies the environment of every
+deciding orbit found it.
+
+**Tables of D-044, D-046 and D-047 again.** Same scripts, new emissivities. °C, hottest /
+coldest where two values stand together.
+
+*One node against four units* (D-044), `python examples/cubesat_boards.py`, 0.04 W/K:
+
+| Mode | Single node | Payload | Computer | Transceiver | Magnetorquer | Battery, before / after |
+|---|---:|---:|---:|---:|---:|---:|
+| hot operating | 50.5 | 50.2 | 52.6 | 53.1 | 50.8 | 50.6 / 51.6 |
+| hot transmit | 52.2 | 47.3 | 57.4 | 68.7 | 55.0 | 52.4 / 52.7 |
+| cold operating | −23.8 | −25.9 | −19.9 | −21.6 | −27.4 | −16.8 / −16.3 |
+| cold survival | −54.7 | −58.1 | −53.4 | −55.1 | −57.1 | −52.4 / −53.8 |
+
+While transmitting the average hides 16.5 K, before 16.4 K. With 0.01 to 0.2 W/K between
+the boards the transceiver goes from 72.0 to 61.2 °C.
+
+*Case lists* (D-046, D-047), heaters off:
+
+| Part | Baseline: operating | survival | Selected: operating | survival |
+|---|---:|---:|---:|---:|
+| end faces | 42.9 / −33.5 | 47.6 / −62.6 | 32.1 / −32.4 | 32.9 / −51.5 |
+| long faces | 63.7 / −41.6 | 66.6 / −65.9 | 35.6 / −34.3 | 39.6 / −52.4 |
+| payload | 44.2 / −25.1 | 47.3 / −58.1 | 39.9 / −19.6 | 29.4 / −44.0 |
+| computer | 52.4 / −20.1 | 51.4 / −53.3 | 40.7 / −17.9 | 34.8 / −41.9 |
+| transceiver | 64.1 / −21.4 | 50.8 / −56.4 | 51.9 / −19.4 | 34.1 / −45.4 |
+| magnetorquer board | 49.4 / −26.9 | 49.3 / −60.8 | 35.5 / −25.1 | 33.5 / −49.6 |
+| battery | 44.8 / −16.3 | 47.2 / −53.9 | 37.8 / −15.4 | 30.6 / −41.6 |
+
+*Nadir sweep and heater with one node for the electronics* (D-041), `cubesat_3u.py` and
+`cubesat_heater.py`: battery 41.3 / −15.3, electronics 43.6 / −23.6. The 3.0 W heater needs
+2.4 Wh per orbit in the cold case. Stuck on, it takes the hot battery to 61 °C.
+
+*Uncertainty of the baseline* (D-042, D-044), `--samples 256 --seed 817`, nadir pointing when
+operating, zero failures:
+
+| Case | Node | Nominal | Range shifts combined (K) | Sample std (K) | P05 / P50 / P95 |
+|---|---|---:|---:|---:|---|
+| hot transmit, maximum | battery | 44.8 | 7.3 | 3.96 | 38.9 / 45.6 / 51.3 |
+| hot transmit, maximum | transceiver | 61.8 | 8.1 | 4.30 | 55.0 / 62.7 / 68.9 |
+| cold operating, minimum | battery | −16.4 | 5.2 | 2.65 | −20.5 / −16.2 / −11.8 |
+| cold operating, minimum | magnetorquer board | −27.5 | 4.4 | 2.25 | −30.9 / −27.4 / −23.8 |
+| cold survival, minimum | battery | −53.9 | 4.2 | 2.35 | −57.7 / −53.9 / −49.9 |
+| cold survival, minimum | payload | −58.1 | 3.9 | 2.20 | −61.8 / −58.2 / −54.7 |
+
+*One change at a time* (D-047), `python examples/cubesat_design.py`:
+
+| Design | Battery | Payload | Transceiver | Long faces, cold | End faces, cold | Heat: battery + payload + transceiver (W) | Power left (W) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 44.8 / −16.3 | 44.2 / −25.1 | 64.1 / −20.7 | −41.6 | −33.5 | 0.64 + 4.32 + 0.00 | −0.82 |
+| 55 % cells, rest white paint | 23.7 / −28.8 | 22.6 / −36.8 | 44.9 / −31.2 | −50.9 | −43.2 | 0.81 + 5.26 + 0.00 | −4.64 |
+| 75 % cells, rest silver Teflon | 31.0 / −24.4 | 30.1 / −32.5 | 51.5 / −27.3 | −47.2 | −39.4 | 0.77 + 4.97 + 0.00 | −3.03 |
+| hard anodized ends | 45.1 / −11.1 | 44.9 / −20.6 | 64.1 / −16.7 | −38.6 | −31.1 | 0.46 + 3.57 + 0.00 | +0.03 |
+| bright interior | 52.0 / −12.4 | 46.7 / −21.1 | 76.8 / −11.9 | −45.4 | −33.6 | 0.35 + 2.27 + 0.00 | +1.28 |
+| battery in foil | 46.4 / −13.3 | 44.2 / −25.6 | 64.7 / −21.1 | −41.5 | −33.4 | 0.15 + 4.79 + 0.00 | −0.79 |
+| payload in foil, mount 0.1 W/K | 51.2 / −12.8 | 52.0 / −18.9 | 65.0 / −22.6 | −46.0 | −37.4 | 0.88 + 0.61 + 0.06 | +2.21 |
+| transceiver strap 0.3 W/K | 43.0 / −18.1 | 44.0 / −25.5 | 53.0 / −33.0 | −40.7 | −34.5 | 0.64 + 3.42 + 2.33 | −1.99 |
+| edge contacts × 4 | 45.1 / −16.6 | 44.5 / −25.5 | 64.2 / −21.1 | −40.0 | −34.5 | 0.62 + 4.60 + 0.00 | −1.06 |
+| 4 mm panels | 44.8 / −14.9 | 43.9 / −21.3 | 63.2 / −15.1 | −31.8 | −26.0 | 0.74 + 3.86 + 0.00 | −0.49 |
+
+In the row with the payload in foil the battery's time constant falls from 1818 to 1793 s,
+and the environment averaged over 896 instead of 1800 s takes over. In the same
+environment the battery would be at 50.3 °C, 2.6 K more than before.
+
+*Added up to the selected design:*
+
+| Design | Battery | Payload | Transceiver | Long faces, cold | End faces, cold | Heat: battery + payload + transceiver (W) | Power left (W) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 44.8 / −16.3 | 44.2 / −25.1 | 64.1 / −20.7 | −41.6 | −33.5 | 0.64 + 4.32 + 0.00 | −0.82 |
+| + hard anodized ends | 45.1 / −11.1 | 44.9 / −20.6 | 64.1 / −16.7 | −38.6 | −31.1 | 0.46 + 3.57 + 0.00 | +0.03 |
+| + 75 % cells, rest silver Teflon | 31.8 / −18.2 | 31.4 / −27.1 | 51.9 / −22.6 | −43.5 | −36.3 | 0.60 + 4.24 + 0.00 | −2.16 |
+| + payload in foil, mount 0.1 W/K | 37.8 / −15.4 | 40.2 / −20.2 | 52.8 / −24.1 | −47.6 | −39.6 | 0.91 + 0.73 + 0.18 | +0.68 |
+| + 4 mm panels, edge contacts × 4 | 37.8 / −15.4 | 39.9 / −19.6 | 51.9 / −18.5 | −34.3 | −32.4 | 0.98 + 0.79 + 0.00 | +0.58 |
+
+*Its heaters:*
+
+| Heater | Demand (W) | Range (W) | Installed (W) | Duty | Duty with the range |
+|---|---:|---:|---:|---:|---:|
+| battery | 0.98 | 0.51 | 2.5 | 0.39 | 0.60 |
+| payload | 0.79 | 1.32 | 2.5 | 0.31 | 0.84 |
+| transceiver | 0.00 | 0.00 | 0.5 | 0.00 | 0.00 |
+
+*One heater fault at a time:*
+
+| Orbit | Fault | Battery | Payload | Transceiver | Average heater power |
+|---|---|---:|---:|---:|---:|
+| hot operating | no fault | 37.4 to 37.8 | 38.6 to 39.9 | 30.9 to 32.7 | 0.00 + 0.00 + 0.00 |
+| hot operating | battery stuck on, without cutoff | 61.5 to 62.0 | 50.2 to 51.4 | 35.3 to 36.9 | 2.50 + 0.00 + 0.00 |
+| hot operating | battery stuck on, with cutoff | 37.4 to 37.8 | 38.6 to 39.9 | 30.9 to 32.7 | 0.00 + 0.00 + 0.00 |
+| hot operating | payload stuck on, without cutoff | 49.0 to 49.5 | 55.0 to 56.2 | 33.7 to 35.3 | 0.00 + 2.50 + 0.00 |
+| cold operating | no fault | 1.9 to 5.1 | −8.0 to −3.3 | −15.6 to −4.0 | 1.01 + 0.78 + 0.00 |
+| cold operating | battery stuck off | −7.7 to −5.5 | −8.1 to −4.4 | −17.3 to −5.3 | 0.00 + 1.39 + 0.00 |
+| cold operating | battery stuck on, without cutoff | 16.6 to 18.6 | −5.5 to −0.8 | −12.5 to −2.2 | 2.50 + 0.00 + 0.00 |
+| cold operating | battery stuck on, with cutoff | 5.7 to 8.2 | −8.1 to −2.6 | −14.9 to −3.5 | 1.38 + 0.57 + 0.00 |
+| cold operating | payload stuck off | 1.7 to 5.2 | −12.0 to −6.9 | −15.9 to −4.2 | 1.33 + 0.00 + 0.00 |
+| cold operating | payload stuck on, without cutoff | 1.9 to 5.4 | 1.2 to 6.2 | −14.2 to −3.3 | 0.28 + 2.50 + 0.00 |
+| cold operating | payload stuck on, with cutoff | 1.8 to 5.3 | −4.1 to −1.3 | −15.2 to −3.8 | 0.80 + 1.31 + 0.00 |
+
+The requirements of the selected design are in the
+[report](examples/reports/cubesat_3u/report.md#4-are-the-requirements-met).
+
+**What changes in the conclusions of D-047.** The order of the changes and the selected
+design stay. These points are different:
+
+- The baseline has 0.2 instead of 3 K to spare at the hot battery limit.
+- Hard anodized ends no longer leave the hot orbit alone. The clear anodize hardly changes
+  with the conversion (0.67 to 0.66), the hard one does (0.86 to 0.81). The battery gets
+  0.4 K hotter, before 0.03 K. Alone this takes it to 45.1 °C, above the limit.
+- A weak mount and foil cut the heat for the payload from 4.3 to 0.6 W, before from 4.8 to
+  0.8 W.
+- A payload heater stuck on without its cutoff can now be supplied in the cold orbit. The
+  cutoff is still needed: in the hot orbit this fault takes the payload to 56 °C and the
+  battery to 49.5 °C, both above their limits.
+- Over the full ranges 0.67 W are missing, before 0.99 W. The stack mounts are still the largest
+  input, with 1.12 W.
+- With an end at the Sun in survival mode and without heaters the battery falls to −42 °C and
+  the payload to −44 °C. That stays open.
+
+**Close to a boundary.** The battery of the selected design has a time constant of 1830 s
+(before 1858 s). Below 1800 s the rule of D-017 takes the environment averaged over 896 s.
+The hot battery would then be 0.9 K hotter, with 6.2 K to its limit. A small change of the
+design can cause this step, so the work on the power balance has to look at both.
+
+**Alternatives.**
+
+- *One factor for all non-metals.* A rule of thumb gives 0.95 to 0.97
+  ([Electronics Cooling, November 2008](https://www.electronics-cooling.com/2008/11/emissivity-in-practical-numerical-modeling/)),
+  without a source. For the clear anodize it is 1 to 3 % too low.
+- *Measured hemispherical values for every coating.* Better where they exist. For one
+  coating here a measurement was found, for the others none.
+- *Keep the normal values and widen the ranges.* The error has a known sign. A range is
+  for what is not known.
+- *Change the design until the battery passes again.* It would be changed twice, here and
+  for the power balance.
+
+**Limits.**
+
+- Real coatings are rough, or thin and partly transparent. For one coating the error was
+  0.009. For paint, anodize and solar cells it is not known.
+- The tables of D-020 and D-040 to D-047 stay as they were found on their dates. The current
+  numbers are in this entry, in the [report](examples/reports/cubesat_3u/report.md) and in the
+  README.
+- The absorptivities of the tables are also measured close to the normal. Low Sun on
+  the cells is not corrected. The range of ±0.10 on α covers it only roughly.
+- With heaters two runs with different time steps switch at different times. For the
+  computer in the cold orbit the difference between them went up from 0.2 to 2.1 K. It
+  counts as numerical error, and no verdict depends on it.

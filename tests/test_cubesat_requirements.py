@@ -66,13 +66,13 @@ def test_battery_verdicts() -> None:
     results = {a.requirement.id: (name, a) for name, a in study.assess_part("battery", steps=90)}
     name, a = results["MAX battery"]
     assert name == "hot transmit, nadir" and a.verdict == "fail with allowance"
-    assert a.margin_k == pytest.approx(3.2, abs=0.1)
+    assert a.margin_k == pytest.approx(0.2, abs=0.1)
     name, a = results["MIN battery"]
     assert name == "cold operating, nadir" and a.verdict == "fail"
-    assert a.margin_k == pytest.approx(-18.5, abs=0.2)
+    assert a.margin_k == pytest.approx(-16.4, abs=0.2)
     assert a.breach_s == pytest.approx(CircularOrbit(400e3, 0.0).period)  # all orbit long
     name, a = results["SURVIVAL MIN battery"]
-    assert name == "cold survival, +x end to Sun" and a.margin_k == pytest.approx(-35.2, abs=0.2)
+    assert name == "cold survival, +x end to Sun" and a.margin_k == pytest.approx(-33.9, abs=0.2)
     assert results["SURVIVAL MAX battery"][1].verdict == "pass"
 
 

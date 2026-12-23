@@ -55,21 +55,21 @@ of 900 nodes 25 s ([D-051](DECISIONS.md#d-051-run-times-and-the-size-of-a-model)
 | Rank uncertain inputs | [Paired 3U study](examples/cubesat_uncertainty.py) | Ranges, failed draws, sample stability |
 | Fit a plate and predict a second run | [Synthetic observations](#synthetic-plate-observations) | Residuals, bounds, parameter correlation |
 
-The full 3U demonstration gives battery extrema of −17.4 °C and 38.6 °C
+The full 3U demonstration gives battery extrema of −15.3 °C and 41.3 °C
 against published charging limits of 0 to 45 °C under conservative averaging
-(D-020, D-041, D-046). In the cold cases the battery, the electronics stack
-(−25.6 °C, illustrative limit −20 °C) and three of the four long faces (−40.6
-to −42.6 °C, limit −40 °C) are outside their limits.
+(D-020, D-041, D-046, D-052). In the cold cases the battery, the electronics stack
+(−23.6 °C, illustrative limit −20 °C) and one of the four long faces (−40.6 °C,
+limit −40 °C) are outside their limits.
 
 That sweep keeps nadir pointing and 2.3 W. The case list adds attitudes,
 published powers per mode and a stack split into four units. While operating the
-battery then reaches 41.8 °C hot and −18.5 °C cold, and −55.2 °C in survival
-mode. The transceiver reaches 61.2 °C while it transmits, against a limit of
-60 °C (D-040, D-044, D-046). Orbits on which the cells cannot deliver the load
+battery then reaches 44.8 °C hot and −16.3 °C cold, and −53.9 °C in survival
+mode. The transceiver reaches 64.1 °C while it transmits, against a limit of
+60 °C (D-040, D-044, D-046, D-052). Orbits on which the cells cannot deliver the load
 are listed and left out. Published ranges on 14 inputs shift the battery by
 about ±7 K hot and ±5 K cold (D-042). The design study changes coatings, mounts,
-panels and heaters until every operating limit holds (D-047). Inspect the inputs
-and assumptions before using the model as a starting point for another design.
+panels and heaters until every part stays inside its operating limits (D-047). Inspect
+the inputs and assumptions before using the model as a starting point for another design.
 
 ## Validation at a glance
 
@@ -166,6 +166,10 @@ run = solve_periodic(m, case, dt=orbit.period / 180, loads=loads)  # the orbit t
 print(run.T[:, 0].min(), run.T[:, 0].max())  # K, about 222 and 356
 ```
 
+Tables of coatings mostly list the emissivity normal to the surface, a radiating node
+needs the hemispherical one: `hemispherical_emissivity(0.82)` gives 0.78
+([D-052](DECISIONS.md#d-052-hemispherical-emissivity)).
+
 `solve_periodic` estimates from each orbit where the repeating one starts, so three
 or four orbits are enough and `T0` does not matter. To follow the temperatures from
 a given start use `solve_transient` or `solve_mission`
@@ -202,7 +206,7 @@ minimum moves from 222.84 to 222.58 to 222.45 K. Both the load sampling
 and integration grids are refined. The printed decimals help compare
 runs. They do not establish temperature accuracy for real hardware.
 
-### Mission profiles (unreleased)
+### Mission profiles
 
 Run `python examples/cubesat_mission.py` for two startup orbits with
 standby, payload, safe and downlink modes. The example uses illustrative
@@ -263,10 +267,10 @@ balance that does not close raises an error.
 `periodic_error` estimates how far the last cycle is from the periodic
 state. A small change from one cycle to the next does not prove
 periodicity: in its eighth orbit the 3U battery changes by 0.008 K and is
-0.012 K away
+0.013 K away
 ([D-038](DECISIONS.md#d-038-heat-accounting-and-periodic-state)).
 
-### Heaters (unreleased)
+### Heaters
 
 A `Heater` reads its sensor node at fixed intervals and switches with
 hysteresis. The command holds until the next reading.
@@ -299,12 +303,12 @@ sensor interrupts the power whatever the thermostat does:
 often never repeats from orbit to orbit, so average the energy over many
 orbits. `python examples/cubesat_heater.py` does this for a 3U battery in one
 cold and one hot case. In the cold one the heater keeps the battery inside its
-limits for 2.8 Wh per orbit, while the stack stays below its own. It does
-nothing for the hot one, and stuck on would take the battery to 58 °C there.
+limits for 2.4 Wh per orbit, while the stack stays below its own. It does
+nothing for the hot one, and stuck on would take the battery to 61 °C there.
 All inputs are illustrative ([D-039](DECISIONS.md#d-039-thermostatic-heaters),
 [D-041](DECISIONS.md#d-041-the-battery-also-radiates-to-the-stack)).
 
-### Requirements and margins (unreleased)
+### Requirements and margins
 
 `assess` checks temperature limits in the modes where they apply. A limit
 passes only with an uncertainty allowance, its source and a second run with
@@ -347,23 +351,24 @@ print(result.margin_k, result.adjusted_margin_k)  # 3.7 and -1.3 K
 by a thermostat, look at the heater's duty cycle as well: its temperature
 margin says little about the power left. `python examples/cubesat_requirements.py`
 checks the 3U example against published limits. The baseline is mainly too cold:
-battery, payload, transceiver and three long faces fail
+battery, payload, transceiver and one long face fail
 ([D-043](DECISIONS.md#d-043-requirements-margins-and-verdicts),
-[D-046](DECISIONS.md#d-046-published-limits-and-required-attitudes-of-the-3u-example)).
+[D-046](DECISIONS.md#d-046-published-limits-and-required-attitudes-of-the-3u-example),
+[D-052](DECISIONS.md#d-052-hemispherical-emissivity)).
 
 `python examples/cubesat_design.py` changes one thing at a time and then adds the
-useful changes up. The selected design keeps every operating limit. Two things
-stay open: over the full input ranges its heaters need 1.0 W more than the cells
-deliver, and it cannot hold an end at the Sun in survival mode
-([D-047](DECISIONS.md#d-047-design-study-of-the-3u-example)).
+useful changes up. The selected design stays inside every operating limit. Three things
+are open: the hot battery has 7.2 K to its limit and the input ranges are worth 7.4 K,
+over the full ranges the heaters need 0.7 W more than the cells deliver, and it cannot
+hold an end at the Sun in survival mode
+([D-047](DECISIONS.md#d-047-design-study-of-the-3u-example),
+[D-052](DECISIONS.md#d-052-hemispherical-emissivity)).
 
 The [review report](examples/reports/cubesat_3u/report.md) puts this together:
 temperatures, uncertainty, heat paths, design changes, verdicts and evidence, with one
 page on what every [assumption](examples/reports/cubesat_3u/assumptions.md) is worth.
-It adds a third open point: the tables give normal emittances, and with hemispherical
-ones the hot battery could use up what is left of its margin. All numbers are in CSV
-and JSON files next to the pages, and this computes them again in four to seven
-minutes ([D-050](DECISIONS.md#d-050-review-report-of-the-3u-example)):
+All numbers are in CSV and JSON files next to the pages, and this computes them again in
+four to seven minutes ([D-050](DECISIONS.md#d-050-review-report-of-the-3u-example)):
 
 ```bash
 python examples/cubesat_report.py --check examples/reports/cubesat_3u
@@ -426,8 +431,8 @@ the stack powers onto one thermal node. See [V-20](VALIDATION.md) for the
 analytic check of facing views.
 
 In the hot case of the +y panel, a 4×4 grid gives a peak panel mean
-1.78 K below the single-node peak. Its hottest cell comes within 0.04 K
-of that peak while temperatures on the panel can differ by 5.04 K.
+1.83 K below the single-node peak. Its hottest cell comes within 0.05 K
+of that peak while temperatures on the panel can differ by 5.09 K.
 The study covers two selected orbits of an illustrative model.
 See [D-020](DECISIONS.md) for assumptions and the full envelope comparison.
 

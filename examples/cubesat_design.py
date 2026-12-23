@@ -142,7 +142,7 @@ def demand(
     heat = np.zeros(len(nodes))
     T = coldest(heat)
     slope = np.column_stack([(coldest(0.3 * unit) - T) / 0.3 for unit in np.eye(len(nodes))])
-    for _ in range(10):
+    for _ in range(20):
         if np.all((np.abs(target - T) < 0.02) | ((heat == 0) & (T > target))):
             return dict(zip(nodes, heat.tolist(), strict=True))
         active = np.flatnonzero((heat > 0) | (T < target))

@@ -7,9 +7,8 @@ tests/test_example_cubesat.py checks that no value is without one.
 Sources:
 - KAUDER: L. Kauder, "Spacecraft Thermal Control Coatings References",
   NASA/TP-2005-212792, NASA GSFC, December 2005. The tables give the solar
-  absorptance alpha_s and the NORMAL emittance eps_n; eps_n is used here as
-  the hemispherical emittance, an approximation (for dielectric coatings the
-  hemispherical value is typically a few percent lower).
+  absorptance alpha_s and the NORMAL emittance eps_n. ``coating`` converts the
+  latter to the hemispherical emittance that the network needs (D-052).
 - AFRL: I. Foster, "Small Satellite Thermal Modeling Guide", Air Force Research
   Laboratory, July 2022 (DTIC AD1170386), a 3U CubeSat. Table 4.5 (p. 55) gives
   the heat loads per unit, Table 3.21 (p. 44) the masses. The battery node gets
@@ -47,6 +46,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from thermal_network import hemispherical_emissivity
+
 ILLUSTRATIVE = "illustrative, to be verified"
 
 
@@ -54,6 +55,12 @@ ILLUSTRATIVE = "illustrative, to be verified"
 class Datum:
     value: float
     source: str
+
+
+def coating(normal: float, source: str, *, metal: bool = False) -> Datum:
+    """Hemispherical emissivity of a coating with a tabulated normal one."""
+    eps = hemispherical_emissivity(normal, metal=metal)
+    return Datum(eps, f"{source}, normal {normal}, converted (D-052)")
 
 
 def unit(name: str) -> str:
@@ -107,20 +114,20 @@ DATA: dict[str, Datum] = {
     "al_specific_heat": Datum(_nist_fit(293.15, NIST_CP_6061), NIST_SOURCE),  # J/(kg K)
     # --- optical properties
     "cell_alpha": Datum(0.86, "KAUDER Table 4.7 (p. 46), TRW Solar Cell"),
-    "cell_eps": Datum(0.82, "KAUDER Table 4.7 (p. 46), TRW Solar Cell, eps_n"),
+    "cell_eps": coating(0.82, "KAUDER Table 4.7 (p. 46), TRW Solar Cell"),
     "end_alpha": Datum(0.43, "KAUDER Table 4.4 (p. 43), clear anodize Type 2 Class 1"),
-    "end_eps": Datum(0.67, "KAUDER Table 4.4 (p. 43), clear anodize Type 2 Class 1, eps_n"),
-    "inner_eps": Datum(0.86, "KAUDER Table 4.4 (p. 43), black anodize with sealer 1.5 mils, eps_n"),
+    "end_eps": coating(0.67, "KAUDER Table 4.4 (p. 43), clear anodize Type 2 Class 1"),
+    "inner_eps": coating(0.86, "KAUDER Table 4.4 (p. 43), black anodize with sealer 1.5 mils"),
     # coatings of the design study (D-047). On p. 49 the values stand one line above
     # their names, so the first tape's values are next to the heading "Tapes".
     "white_alpha": Datum(0.26, "KAUDER Table 4.2 (p. 41), Aeroglaze A276"),
-    "white_eps": Datum(0.88, "KAUDER Table 4.2 (p. 41), Aeroglaze A276, eps_n"),
+    "white_eps": coating(0.88, "KAUDER Table 4.2 (p. 41), Aeroglaze A276"),
     "teflon_alpha": Datum(0.08, "KAUDER Table 4.9 (p. 49), Teflon, silver backing, 5 mil"),
-    "teflon_eps": Datum(0.81, "KAUDER Table 4.9 (p. 49), Teflon, silver backing, 5 mil, eps_n"),
+    "teflon_eps": coating(0.81, "KAUDER Table 4.9 (p. 49), Teflon, silver backing, 5 mil"),
     "hard_alpha": Datum(0.90, "KAUDER Table 4.4 (p. 43), Hard Anodize, Aluminum 6061-T6"),
-    "hard_eps": Datum(0.86, "KAUDER Table 4.4 (p. 43), Hard Anodize, Aluminum 6061-T6, eps_n"),
-    "bright_eps": Datum(0.14, "KAUDER Table 4.5 (p. 44), Alodyne Aluminum 6061-T2, eps_n"),
-    "foil_eps": Datum(0.03, "KAUDER Table 4.9 (p. 49), 425-3M Aluminum Foil tape, eps_n"),
+    "hard_eps": coating(0.86, "KAUDER Table 4.4 (p. 43), Hard Anodize, Aluminum 6061-T6"),
+    "bright_eps": coating(0.14, "KAUDER Table 4.5 (p. 44), Alodyne Aluminum 6061-T2", metal=True),
+    "foil_eps": coating(0.03, "KAUDER Table 4.9 (p. 49), 425-3M Aluminum Foil tape", metal=True),
     # upper limit of the electrical output (D-020, D-046)
     "cell_efficiency": Datum(0.30, "ISISPACE, solar panels, and AFRL p. 27"),
     # --- internal units
@@ -145,6 +152,7 @@ DATA: dict[str, Datum] = {
     "transceiver_mass": Datum(0.078, "AFRL Table 3.21"),
     "magnetorquer_mass": Datum(0.196, "AFRL Table 3.21"),
     "board_side": Datum(0.09, "AFRL p. 33, transceiver board of 9 x 9 cm"),  # m
+    # the guide does not say whether this is a normal or a hemispherical value
     "board_eps": Datum(0.90, "AFRL Table 3.23 (p. 45), PCB 4.6 % Cu"),
     "G_boards": Datum(0.04, "DELFT section 5.4, spacers and connector of one gap"),  # W/K
     # --- power per unit and operating mode (D-040, D-044) [W]

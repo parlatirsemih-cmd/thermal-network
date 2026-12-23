@@ -7,6 +7,25 @@ change between minor versions; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+### Added
+
+- `hemispherical_emissivity` converts the normal emissivity that coating tables list
+  into the hemispherical one that a radiating node needs, for non-metals and bare
+  metals (D-052, V-32, V-32b).
+
+### Changed
+
+- The 3U example uses hemispherical emissivities instead of the normal ones of the
+  tables. It gets 2 to 3 K warmer. In the selected design the hot battery is still inside
+  its limit, but no longer by more than the uncertainty allowance (D-052).
+- The report lists operating limits that do not pass as an open point of their own.
+
+### Fixed
+
+- `examples/cubesat_design.py` stopped with "no heater power found" for one of its
+  designs with the new values. The iteration converges slowly there and may now take
+  twenty steps instead of ten.
+
 ## [0.3.0] - 2026-12-23
 
 From a temperature history to a design review: missions with heaters, heat flows,

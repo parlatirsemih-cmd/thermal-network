@@ -146,7 +146,7 @@ def test_refined_links_match_add_enclosure() -> None:
 
 
 @pytest.mark.parametrize(
-    ("case", "beta", "expected"), [("cold_olr", 0.0, -40.715), ("hot_olr", 70.218, 61.600)]
+    ("case", "beta", "expected"), [("cold_olr", 0.0, -38.760), ("hot_olr", 70.218, 64.678)]
 )
 def test_nominal_panel_extremes(case: str, beta: float, expected: float) -> None:
     """Regression only. The V-20 reference is independent of these temperatures."""
