@@ -358,12 +358,12 @@ deliver, and it cannot hold an end at the Sun in survival mode
 ([D-047](DECISIONS.md#d-047-design-study-of-the-3u-example)).
 
 The [review report](examples/reports/cubesat_3u/report.md) puts this together:
-temperatures, uncertainty, design changes, verdicts and evidence, with one page on
-what every [assumption](examples/reports/cubesat_3u/assumptions.md) is worth. It adds a
-third open point: the tables give normal emittances, and with hemispherical ones the
-hot battery could use up what is left of its margin. All numbers are in CSV and JSON
-files next to the pages, and this computes them again in about six minutes
-([D-050](DECISIONS.md#d-050-review-report-of-the-3u-example)):
+temperatures, uncertainty, heat paths, design changes, verdicts and evidence, with one
+page on what every [assumption](examples/reports/cubesat_3u/assumptions.md) is worth.
+It adds a third open point: the tables give normal emittances, and with hemispherical
+ones the hot battery could use up what is left of its margin. All numbers are in CSV
+and JSON files next to the pages, and this computes them again in four to seven
+minutes ([D-050](DECISIONS.md#d-050-review-report-of-the-3u-example)):
 
 ```bash
 python examples/cubesat_report.py --check examples/reports/cubesat_3u

@@ -21,7 +21,7 @@ from pathlib import Path
 import cubesat_cases as cases
 import cubesat_design as design_study
 import numpy as np
-from cubesat_3u import LONG
+from cubesat_3u import FACES, LONG
 from cubesat_3u_data import value
 from cubesat_evidence import (
     COLUMNS,
@@ -35,6 +35,7 @@ from cubesat_evidence import (
     load,
     save,
 )
+from scipy.stats import binom
 
 HEATED = tuple(design_study.ON_BELOW)
 D017 = "d-017-design-environments-nasatm-2001-211221-with-a-30-km-source-sphere--accepted"
@@ -160,9 +161,42 @@ def reached(operating: Table) -> str:
                 (r for r in operating if r["node"] in nodes and side in r["requirement"]),
                 key=lambda r: float(r["reached [degC]"]),
             )
-            row += [number(found["reached [degC]"]), found["set by"]]
+            minutes = number(found["reached after noon [min]"], 0)
+            row += [number(found["reached [degC]"]), minutes, found["set by"]]
         rows.append(row)
-    return markdown(["Part", "Hottest", "Set by", "Coldest", "Set by"], rows)
+    where = ["At [min]", "Set by"]
+    return markdown(["Part", "Hottest", *where, "Coldest", *where], rows)
+
+
+def orbits(rows: Table) -> str:
+    """The orbits that set a value, with the environment of every averaging time."""
+    out: dict[str, dict[str, set[str]]] = {}
+    for r in rows:
+        if r["set by"]:
+            found = out.setdefault(r["set by"], {"names": set(), "times": set(), "beta": set()})
+            found["names"].add(f"`{r['environment']}`")
+            found["times"].add(f"{r['averaged over [s]']:g}")
+            found["beta"].add(number(r["beta [deg]"]))
+    return markdown(
+        ["Orbit", "Environment", "Averaged over [s]", "β [°]"],
+        [
+            [
+                name,
+                ", ".join(sorted(x["names"])),
+                ", ".join(sorted(x["times"], key=float)),
+                ", ".join(sorted(x["beta"])),
+            ]
+            for name, x in out.items()
+        ],
+    )
+
+
+def rank_interval(values: list[float], quantile: float, confidence: float = 0.95) -> list[float]:
+    """Interval of a quantile from the ranks of independent draws, for any distribution."""
+    x, tail = sorted(values), (1.0 - confidence) / 2.0
+    low = int(binom.ppf(tail, len(x), quantile))
+    high = int(binom.ppf(1.0 - tail, len(x), quantile)) + 1
+    return [x[max(low, 1) - 1], x[min(high, len(x)) - 1]]
 
 
 def uncertainty(e: Evidence) -> str:
@@ -172,10 +206,31 @@ def uncertainty(e: Evidence) -> str:
         p = e.facts["percentiles_degC"].get(column)
         percentiles = " / ".join(number(p[q]) for q in ("p05", "p50", "p95")) if p else "–"
         combined = f"{number(spread(e, column), digits)} {unit}"
-        rows.append([column, combined, percentiles, largest(e, column)])
-    return markdown(
-        ["Result", "Combined", "P05 / P50 / P95 [°C]", "Largest inputs, low / high end"], rows
-    )
+        interval = "–"
+        if p:
+            draws = [r[f"{column} [degC]"] for r in e.samples]
+            interval = " to ".join(number(x) for x in rank_interval(draws, 0.95))
+        rows.append([column, combined, percentiles, interval, largest(e, column)])
+    percent = ["P05 / P50 / P95 [°C]", "P95 lies in [°C]"]
+    return markdown(["Result", "Combined", *percent, "Largest inputs, low / high end"], rows)
+
+
+def heat_table(e: Evidence) -> str:
+    """Average heat into the units with a heater, by kind of path."""
+    kinds = ["own power", "heater", "mounts to panels", "radiation, panels", "other units"]
+
+    def column(row: Row) -> str:
+        if row["from"] in FACES:
+            return "mounts to panels" if row["by"] == "conduction" else "radiation, panels"
+        return row["from"] if row["from"] in kinds else "other units"
+
+    sums: dict[str, dict[str, float]] = {}
+    for r in e.heat:
+        if r["node"] in HEATED:
+            unit = sums.setdefault(f"{r['node']}, {r['case']}", dict.fromkeys(kinds, 0.0))
+            unit[column(r)] += r["heat [W]"]
+    rows = [[name, *(number(x, 2, True) for x in unit.values())] for name, unit in sums.items()]
+    return markdown(["Unit and case", *kinds], rows)
 
 
 def designs(e: Evidence) -> str:
@@ -255,6 +310,8 @@ def report_page(e: Evidence, figure: bool) -> str:
     taken = output - left
     more = spread(e, "heater demand")
     step = number(n["half_the_time_step_K"], 2)
+    startup = f["settings"]["startup_orbits_with_heaters"]
+    assessed = f["settings"]["assessed_orbits_with_heaters"]
     changes = [[CHANGES[k], *map(choice, pair)] for k, pair in f["settings"]["changes"].items()]
     heaters = [
         [h["node"], f"{h['power_W']:g}", number(h["on_degC"], 0), number(h["off_degC"], 0)]
@@ -293,9 +350,15 @@ limits are shown to hold, and {len(unknown)} nodes have no published survival li
 
 ## 1. What temperatures will the equipment reach?
 
-Hottest and coldest values in °C while operating, with heaters:
+Hottest and coldest values in °C while operating, with heaters, and the minutes after
+orbit noon at which they occur:
 
 {reached(operating)}
+
+{orbits(operating)}
+
+Every case starts from the steady state for the average loads of its orbit. The first
+{startup} orbits settle and are left out, the next {assessed} are assessed.
 
 Every part is judged in the environment that is averaged over its own time constant
 ([D-017](../../../DECISIONS.md#{D017})).
@@ -306,7 +369,8 @@ the other parts go up to {number(outside(e, operating))} K beyond the table.
 
 {len(kind(e, "input"))} inputs vary over published ranges, independent of each other.
 *Combined* is the root sum of squares of the changes at the ends of the ranges. The
-percentiles come from {f["percentiles_degC"]["samples"]} random draws.
+percentiles come from {f["percentiles_degC"]["samples"]} random draws. P95 itself lies in the
+interval given with 95 % confidence, which shows whether the draws are enough.
 
 {uncertainty(e)}
 
@@ -323,7 +387,12 @@ whole orbit minus load and heaters.
 
 {markdown(["Heater on", "Power [W]", "On below [°C]", "Off above [°C]"], heaters)}
 
-The steps in between and the alternatives are in
+Average heat into the units with a heater, in W. Negative values leave the unit:
+
+{heat_table(e)}
+
+[heat.csv](heat.csv) has every path of every node. The steps in between and the
+alternatives are in
 [D-047](../../../DECISIONS.md#d-047-design-study-of-the-3u-example).
 The input to measure first is the one that moves the heater demand most:
 {largest(e, "heater demand", 1)}.
@@ -347,13 +416,14 @@ No published survival limit: {", ".join(label(r["node"]) for r in unknown)}.
 
 | Question | Evidence |
 | --- | --- |
-| Inputs | [inputs.csv](inputs.csv), every value with its source or marked illustrative |
+| Inputs | [inputs.csv](inputs.csv), every value with unit and source, or marked illustrative |
 | Settings | [facts.json](facts.json): orbit, design, heaters, steps, seeds, versions |
 | Temperatures | [temperatures.csv](temperatures.csv), all nodes over the two orbits above |
 | Verdicts | [requirements.csv](requirements.csv), with the source of each limit |
 | Uncertainty | [assumptions.csv](assumptions.csv) and [samples.csv](samples.csv) |
 | Time step | half of it changes the results of section 2 by up to {step} K |
 | View factors | another ray seed changes them by up to {n["other_ray_seed_K"]:.1g} K |
+| Heat balance | closes at every node within {n["largest_imbalance_of_a_node_W"]:.0e} W |
 | Method | closed-form and published cases in [VALIDATION.md](../../../VALIDATION.md) |
 | Hardware | none |
 

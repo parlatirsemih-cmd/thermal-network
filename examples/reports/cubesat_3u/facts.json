@@ -203,11 +203,12 @@
     "half_the_time_step_K": 0.04869976103023532,
     "other_ray_seed_K": 0.00023173265304876622,
     "steps_per_orbit": 180,
-    "ray_seed": 2026
+    "ray_seed": 2026,
+    "largest_imbalance_of_a_node_W": 6.986890971348741e-14
   },
   "code": {
-    "thermal_network": "0.2.0",
-    "source_sha256": "36f7530ed045df2ab395eef6ab140637bc0e8a9b02b943062bfa6eb19ba5d24a",
+    "thermal_network": "0.3.0",
+    "source_sha256": "1c8e548ce816f78b2dedc00513a9e6c74b663f9324daa49f131a539e198dcef7",
     "python": "3.13.18",
     "numpy": "2.5.5",
     "scipy": "1.18.1"

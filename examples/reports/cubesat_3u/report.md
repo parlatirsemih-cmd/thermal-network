@@ -26,17 +26,27 @@ limits are shown to hold, and 9 nodes have no published survival limit.
 
 ## 1. What temperatures will the equipment reach?
 
-Hottest and coldest values in °C while operating, with heaters:
+Hottest and coldest values in °C while operating, with heaters, and the minutes after
+orbit noon at which they occur:
 
-| Part | Hottest | Set by | Coldest | Set by |
-| --- | ---: | --- | ---: | --- |
-| end faces | 29.4 | hot operating, nadir | −32.5 | cold operating, nadir |
-| long faces | 32.9 | hot operating, nadir | −35.5 | cold operating, nadir |
-| payload | 37.3 | hot operating, nadir | −8.2 | cold operating, nadir |
-| computer | 37.7 | hot transmit, nadir | −9.7 | cold operating, nadir |
-| transceiver | 49.0 | hot transmit, nadir | −17.0 | cold operating, nadir |
-| magnetorquer board | 32.6 | hot transmit, nadir | −25.6 | cold operating, nadir |
-| battery | 35.1 | hot operating, nadir | 1.8 | cold operating, nadir |
+| Part | Hottest | At [min] | Set by | Coldest | At [min] | Set by |
+| --- | ---: | ---: | --- | ---: | ---: | --- |
+| end faces | 29.4 | 18 | hot operating, nadir | −32.5 | 64 | cold operating, nadir |
+| long faces | 32.9 | 14 | hot operating, nadir | −35.5 | 66 | cold operating, nadir |
+| payload | 37.3 | 36 | hot operating, nadir | −8.2 | 59 | cold operating, nadir |
+| computer | 37.7 | 19 | hot transmit, nadir | −9.7 | 74 | cold operating, nadir |
+| transceiver | 49.0 | 18 | hot transmit, nadir | −17.0 | 66 | cold operating, nadir |
+| magnetorquer board | 32.6 | 16 | hot transmit, nadir | −25.6 | 64 | cold operating, nadir |
+| battery | 35.1 | 44 | hot operating, nadir | 1.8 | 81 | cold operating, nadir |
+
+| Orbit | Environment | Averaged over [s] | β [°] |
+| --- | --- | --- | ---: |
+| hot operating, nadir | `hot_olr` | 16, 128, 1800 | 70.2 |
+| cold operating, nadir | `cold_combined`, `cold_olr` | 16, 128, 1800 | 0.0 |
+| hot transmit, nadir | `hot_olr` | 16, 128 | 70.2 |
+
+Every case starts from the steady state for the average loads of its orbit. The first
+16 orbits settle and are left out, the next 8 are assessed.
 
 Every part is judged in the environment that is averaged over its own time constant
 ([D-017](../../../DECISIONS.md#d-017-design-environments-nasatm-2001-211221-with-a-30-km-source-sphere--accepted)).
@@ -53,14 +63,15 @@ switch.
 
 17 inputs vary over published ranges, independent of each other.
 *Combined* is the root sum of squares of the changes at the ends of the ranges. The
-percentiles come from 256 random draws.
+percentiles come from 256 random draws. P95 itself lies in the
+interval given with 95 % confidence, which shows whether the draws are enough.
 
-| Result | Combined | P05 / P50 / P95 [°C] | Largest inputs, low / high end |
-| --- | ---: | ---: | --- |
-| battery hottest | 7.3 K | 28.6 / 34.8 / 40.9 | Absorptivity of the solar cells: −5.6 / +5.3 K; Resistance of the stack and payload mounts: −4.0 / +2.9 K; Absorptivity of the silver Teflon: −1.4 / +1.4 K |
-| transceiver hottest | 7.2 K | 43.3 / 49.2 / 55.0 | Absorptivity of the solar cells: −5.1 / +4.8 K; Conductance between boards: +4.0 / −2.6 K; Power of the electronics: −2.2 / +2.1 K |
-| long faces coldest | 3.2 K | – | Absorptivity of the solar cells: −2.6 / +2.5 K; Emissivity of the solar cells: +1.1 / −1.1 K; Absorptivity of the end faces: −1.0 / +1.0 K |
-| heater demand | 1.31 W | – | Resistance of the stack and payload mounts: +1.15 / −0.51 W; Absorptivity of the solar cells: +0.53 / −0.42 W; Absorptivity of the end faces: +0.20 / −0.20 W |
+| Result | Combined | P05 / P50 / P95 [°C] | P95 lies in [°C] | Largest inputs, low / high end |
+| --- | ---: | ---: | --- | --- |
+| battery hottest | 7.3 K | 28.6 / 34.8 / 40.9 | 40.3 to 42.0 | Absorptivity of the solar cells: −5.6 / +5.3 K; Resistance of the stack and payload mounts: −4.0 / +2.9 K; Absorptivity of the silver Teflon: −1.4 / +1.4 K |
+| transceiver hottest | 7.2 K | 43.3 / 49.2 / 55.0 | 54.0 to 55.7 | Absorptivity of the solar cells: −5.1 / +4.8 K; Conductance between boards: +4.0 / −2.6 K; Power of the electronics: −2.2 / +2.1 K |
+| long faces coldest | 3.2 K | – | – | Absorptivity of the solar cells: −2.6 / +2.5 K; Emissivity of the solar cells: +1.1 / −1.1 K; Absorptivity of the end faces: −1.0 / +1.0 K |
+| heater demand | 1.31 W | – | – | Resistance of the stack and payload mounts: +1.15 / −0.51 W; Absorptivity of the solar cells: +0.53 / −0.42 W; Absorptivity of the end faces: +0.20 / −0.20 W |
 
 ## 3. What should change?
 
@@ -90,7 +101,19 @@ whole orbit minus load and heaters.
 | payload | 2.5 | −8 | −5 |
 | transceiver | 0.5 | −18 | −15 |
 
-The steps in between and the alternatives are in
+Average heat into the units with a heater, in W. Negative values leave the unit:
+
+| Unit and case | own power | heater | mounts to panels | radiation, panels | other units |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| payload, hot transmit | 0.00 | 0.00 | −0.62 | −0.04 | +0.66 |
+| transceiver, hot transmit | +4.04 | 0.00 | 0.00 | −1.66 | −2.38 |
+| battery, hot transmit | +0.13 | 0.00 | 0.00 | 0.00 | −0.13 |
+| payload, cold operating | 0.00 | +0.96 | −1.44 | −0.10 | +0.58 |
+| transceiver, cold operating | +0.52 | 0.00 | 0.00 | −0.50 | −0.02 |
+| battery, cold operating | +0.13 | +1.11 | 0.00 | 0.00 | −1.24 |
+
+[heat.csv](heat.csv) has every path of every node. The steps in between and the
+alternatives are in
 [D-047](../../../DECISIONS.md#d-047-design-study-of-the-3u-example).
 The input to measure first is the one that moves the heater demand most:
 Resistance of the stack and payload mounts: +1.15 / −0.51 W.
@@ -142,17 +165,18 @@ No published survival limit: computer, transceiver, magnetorquer board, panel +y
 
 | Question | Evidence |
 | --- | --- |
-| Inputs | [inputs.csv](inputs.csv), every value with its source or marked illustrative |
+| Inputs | [inputs.csv](inputs.csv), every value with unit and source, or marked illustrative |
 | Settings | [facts.json](facts.json): orbit, design, heaters, steps, seeds, versions |
 | Temperatures | [temperatures.csv](temperatures.csv), all nodes over the two orbits above |
 | Verdicts | [requirements.csv](requirements.csv), with the source of each limit |
 | Uncertainty | [assumptions.csv](assumptions.csv) and [samples.csv](samples.csv) |
 | Time step | half of it changes the results of section 2 by up to 0.05 K |
 | View factors | another ray seed changes them by up to 0.0002 K |
+| Heat balance | closes at every node within 7e-14 W |
 | Method | closed-form and published cases in [VALIDATION.md](../../../VALIDATION.md) |
 | Hardware | none |
 
-Made with thermal-network 0.2.0, source hash `36f7530ed045`.
+Made with thermal-network 0.3.0, source hash `1c8e548ce816`.
 This command runs everything again and compares the numbers:
 
 ```bash

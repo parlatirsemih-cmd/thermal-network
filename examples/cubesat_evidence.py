@@ -23,14 +23,18 @@ import cubesat_uncertainty as study
 import numpy as np
 import scipy
 from cubesat_3u import LONG, case_table
-from cubesat_3u_data import DATA, value
+from cubesat_3u_data import DATA, unit, value
 
 import thermal_network
 from thermal_network import (
     CircularOrbit,
+    LoadTable,
     MissionCase,
     MissionMode,
+    MissionResult,
+    Model,
     design_environments,
+    heat_flows,
     monte_carlo,
     solve_periodic,
 )
@@ -46,7 +50,7 @@ PASS_S = 600.0  # s, illustrative length of a ground station pass
 HEAT_AVERAGE = 1800.0  # s, of the environment in design_study.demand
 NONMETAL = 0.95  # lowest ratio of hemispherical to normal emittance, source below
 TOLERANCE = 1e-3  # K and W, accepted difference between two runs on other machines
-TABLES = ("requirements", "temperatures", "assumptions", "samples", "inputs")
+TABLES = ("requirements", "temperatures", "heat", "assumptions", "samples", "inputs")
 
 COLDEST_BATTERY = design_study.SETTING["battery"][2]
 HOTTEST_TRANSCEIVER = design_study.SETTING["transceiver"][1]
@@ -67,6 +71,7 @@ class Evidence:
 
     requirements: Table
     temperatures: Table
+    heat: Table
     assumptions: Table
     samples: Table
     inputs: Table
@@ -220,12 +225,17 @@ def sample(samples: int) -> tuple[Table, dict[str, Any]]:
 
 def check_limits(steps: int) -> Table:
     rows: Table = []
-    for part in design_study.SETTING:
+    for part, orbits in design_study.SETTING.items():
+        by_name = {f"{mode.name}, {attitude}": key for mode, attitude, key in orbits}
         for case, a in limits.assess_part(part, steps, design_study.SETTING, DESIGN):
             r = a.requirement
             upper = r.upper_k is not None
             limit = r.upper_k if upper else r.lower_k
             reached = a.highest_k if upper else a.lowest_k
+            averaging, environment, beta = by_name[case] if case else ("", "", "")
+            period = CircularOrbit(value("altitude"), float(beta or 0.0)).period
+            first = a.breaches[0][0] if a.breaches else None
+            worst, breach = ("" if t is None else t % period / 60.0 for t in (a.worst_at_s, first))
             rows.append(
                 {
                     "requirement": r.id,
@@ -236,30 +246,44 @@ def check_limits(steps: int) -> Table:
                     "allowance [K]": "" if a.allowance is None else a.allowance.kelvin,
                     "numerical error [K]": "" if a.numerical_k is None else a.numerical_k,
                     "beyond the limit [s]": a.breach_s,
+                    "first beyond after noon [min]": breach,
                     "verdict": a.verdict,
                     "reason": a.reason,
                     "set by": case or "",
+                    "environment": environment,
+                    "averaged over [s]": averaging,
+                    "beta [deg]": beta,
+                    "reached after noon [min]": worst,
                     "source of the limit": r.source,
                 }
             )
     return rows
 
 
-def histories(steps: int) -> Table:
-    """Last orbit of the hottest and the coldest operating case, with heaters."""
-    rows: Table = []
+def curves(steps: int) -> tuple[Table, Table, float]:
+    """The hottest transmitting and the coldest operating case, with heaters.
+
+    Temperatures of the last orbit, the average heat into every node by path, and the
+    largest imbalance of a node [W].
+    """
+    temperatures: Table = []
+    heat: Table = []
+    imbalance = 0.0
     for orbit in (HOTTEST_TRANSCEIVER, COLDEST_BATTERY):
         found = limits.simulate(orbit, DESIGN, steps)
         if found is None:
             raise RuntimeError(f"the cells cannot sustain {orbit[0].name}")
-        model, run, _, _ = found
+        model, run, loads, _ = found
+        rows, residual = heat_paths(orbit[0].name, model, run, loads)
+        heat += rows
+        imbalance = max(imbalance, residual)
         last = [s for s in run.spans if s.cycle == run.spans[-1].cycle]
         eclipses = CircularOrbit(value("altitude"), orbit[2][2]).eclipse_intervals(
             float(run.t[last[-1].last] - run.t[last[0].first])
         )
         for k in range(last[0].first, last[-1].last + 1):
             t = float(run.t[k] - run.t[last[0].first])
-            rows.append(
+            temperatures.append(
                 {
                     "case": orbit[0].name,
                     "time [s]": t,
@@ -270,7 +294,38 @@ def histories(steps: int) -> Table:
                     },
                 }
             )
-    return rows
+    return temperatures, heat, imbalance
+
+
+def heat_paths(
+    case: str, model: Model, run: MissionResult, loads: LoadTable
+) -> tuple[Table, float]:
+    """Heat [W] into every node by path, averaged over the assessed orbits."""
+    last = run.spans[-1].cycle
+    flows = [heat_flows(model, run, loads, k) for k in range(limits.STARTUP, last + 1)]
+    duration = sum(f.duration_s for f in flows)
+    rows: Table = []
+    imbalance = 0.0
+    for node in boards.NODES:
+        parts = [f.nodes[node] for f in flows]
+        joules = {
+            ("own power", ""): sum(p.internal_j for p in parts),
+            ("heater", ""): sum(p.heater_j for p in parts),
+            ("Sun and Earth, less electricity", "radiation"): sum(p.external_j for p in parts),
+        }
+        for k, link in enumerate(flows[0].links):
+            if node in (link.a, link.b):
+                other, sign = (link.a, 1.0) if node == link.b else (link.b, -1.0)
+                path = (other, link.kind)
+                into = sign * sum(f.links[k].heat_j for f in flows)
+                joules[path] = joules.get(path, 0.0) + into
+        rows += [
+            {"case": case, "node": node, "from": source, "by": how, "heat [W]": j / duration}
+            for (source, how), j in joules.items()
+        ]
+        residual = max(abs(p.residual_j) for p in parts)
+        imbalance = max(imbalance, residual / flows[0].duration_s)
+    return rows, imbalance
 
 
 def power(heat: dict[str, float]) -> dict[str, Any]:
@@ -316,6 +371,7 @@ def collect(samples: int = SAMPLES, steps: int = 360) -> Evidence:
     """Run everything, about six minutes. steps is the resolution of the assessed orbits."""
     heat = design_study.demand(DESIGN)
     rows, percentiles = sample(samples)
+    temperatures, paths, imbalance = curves(steps)
     settings: dict[str, Any] = {
         "design": DESIGN.name,
         "changes": {
@@ -345,16 +401,20 @@ def collect(samples: int = SAMPLES, steps: int = 360) -> Evidence:
     }
     return Evidence(
         requirements=check_limits(steps),
-        temperatures=histories(steps),
+        temperatures=temperatures,
+        heat=paths,
         assumptions=assumptions(heat),
         samples=rows,
-        inputs=[{"input": k, "value": d.value, "source": d.source} for k, d in DATA.items()],
+        inputs=[
+            {"input": k, "value": d.value, "unit": unit(k), "source": d.source}
+            for k, d in DATA.items()
+        ],
         facts={
             "settings": settings,
             "percentiles_degC": percentiles,
             "power": power(heat),
             "comparison": comparison(),
-            "numerics": numerics(heat),
+            "numerics": numerics(heat) | {"largest_imbalance_of_a_node_W": imbalance},
             "code": {
                 "thermal_network": thermal_network.__version__,
                 "source_sha256": source_hash(),

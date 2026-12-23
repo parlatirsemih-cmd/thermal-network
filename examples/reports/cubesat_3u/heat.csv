@@ -1,0 +1,343 @@
+case,node,from,by,heat [W]
+hot transmit,+x,own power,,0
+hot transmit,+x,heater,,0
+hot transmit,+x,"Sun and Earth, less electricity",radiation,2.3658612
+hot transmit,+x,+y,conduction,0.80798698
+hot transmit,+x,-y,conduction,-0.78059946
+hot transmit,+x,+z,conduction,-0.55930621
+hot transmit,+x,-z,conduction,0.012273349
+hot transmit,+x,magnetorquer,conduction,1.9294102
+hot transmit,+x,-x,radiation,-0.00062550362
+hot transmit,+x,+y,radiation,0.04247398
+hot transmit,+x,-y,radiation,-0.039123188
+hot transmit,+x,+z,radiation,-0.028116176
+hot transmit,+x,-z,radiation,0.00061859823
+hot transmit,+x,payload,radiation,0.0002509947
+hot transmit,+x,obc,radiation,0.0055904582
+hot transmit,+x,transceiver,radiation,0.012603776
+hot transmit,+x,magnetorquer,radiation,0.10134639
+hot transmit,+x,space,radiation,-3.8706454
+hot transmit,-x,own power,,0
+hot transmit,-x,heater,,0
+hot transmit,-x,"Sun and Earth, less electricity",radiation,2.3658612
+hot transmit,-x,+y,conduction,1.1159448
+hot transmit,-x,-y,conduction,-0.47264159
+hot transmit,-x,+z,conduction,-0.25134835
+hot transmit,-x,-z,conduction,0.32023122
+hot transmit,-x,payload,conduction,0.61942307
+hot transmit,-x,+x,radiation,0.00062550362
+hot transmit,-x,+y,radiation,0.070797341
+hot transmit,-x,-y,radiation,-0.028998925
+hot transmit,-x,+z,radiation,-0.015536954
+hot transmit,-x,-z,radiation,0.019606706
+hot transmit,-x,payload,radiation,0.0036985921
+hot transmit,-x,obc,radiation,0.007758894
+hot transmit,-x,transceiver,radiation,0.01516173
+hot transmit,-x,magnetorquer,radiation,0.0059604252
+hot transmit,-x,space,radiation,-3.7765438
+hot transmit,+y,own power,,0
+hot transmit,+y,heater,,0
+hot transmit,+y,"Sun and Earth, less electricity",radiation,28.683828
+hot transmit,+y,+z,conduction,-8.4577934
+hot transmit,+y,-z,conduction,-4.9221202
+hot transmit,+y,+x,conduction,-0.80798698
+hot transmit,+y,-x,conduction,-1.1159448
+hot transmit,+y,+x,radiation,-0.04247398
+hot transmit,+y,-x,radiation,-0.070797341
+hot transmit,+y,-y,radiation,-0.082634512
+hot transmit,+y,+z,radiation,-0.18855679
+hot transmit,+y,-z,radiation,-0.11180194
+hot transmit,+y,payload,radiation,-0.0011111224
+hot transmit,+y,obc,radiation,0.11510525
+hot transmit,+y,transceiver,radiation,0.31776538
+hot transmit,+y,magnetorquer,radiation,0.032492427
+hot transmit,+y,space,radiation,-13.34797
+hot transmit,-y,own power,,0
+hot transmit,-y,heater,,0
+hot transmit,-y,"Sun and Earth, less electricity",radiation,2.9510237
+hot transmit,-y,+z,conduction,1.3688743
+hot transmit,-y,-z,conduction,4.9045475
+hot transmit,-y,+x,conduction,0.78059946
+hot transmit,-y,-x,conduction,0.47264159
+hot transmit,-y,+x,radiation,0.039123188
+hot transmit,-y,-x,radiation,0.028998925
+hot transmit,-y,+y,radiation,0.082634512
+hot transmit,-y,+z,radiation,0.029401362
+hot transmit,-y,-z,radiation,0.10615621
+hot transmit,-y,payload,radiation,0.017355778
+hot transmit,-y,obc,radiation,0.2654111
+hot transmit,-y,transceiver,radiation,0.46793685
+hot transmit,-y,magnetorquer,radiation,0.22311876
+hot transmit,-y,space,radiation,-11.737823
+hot transmit,+z,own power,,0
+hot transmit,+z,heater,,0
+hot transmit,+z,"Sun and Earth, less electricity",radiation,2.9184567
+hot transmit,+z,+y,conduction,8.4577934
+hot transmit,+z,-y,conduction,-1.3688743
+hot transmit,+z,+x,conduction,0.55930621
+hot transmit,+z,-x,conduction,0.25134835
+hot transmit,+z,+x,radiation,0.028116176
+hot transmit,+z,-x,radiation,0.015536954
+hot transmit,+z,+y,radiation,0.18855679
+hot transmit,+z,-y,radiation,-0.029401362
+hot transmit,+z,-z,radiation,0.02910008
+hot transmit,+z,payload,radiation,0.014864694
+hot transmit,+z,obc,radiation,0.24513566
+hot transmit,+z,transceiver,radiation,0.44767954
+hot transmit,+z,magnetorquer,radiation,0.19740431
+hot transmit,+z,space,radiation,-11.955023
+hot transmit,-z,own power,,0
+hot transmit,-z,heater,,0
+hot transmit,-z,"Sun and Earth, less electricity",radiation,12.155017
+hot transmit,-z,-y,conduction,-4.9045475
+hot transmit,-z,+y,conduction,4.9221202
+hot transmit,-z,+x,conduction,-0.012273349
+hot transmit,-z,-x,conduction,-0.32023122
+hot transmit,-z,+x,radiation,-0.00061859823
+hot transmit,-z,-x,radiation,-0.019606706
+hot transmit,-z,+y,radiation,0.11180194
+hot transmit,-z,-y,radiation,-0.10615621
+hot transmit,-z,+z,radiation,-0.02910008
+hot transmit,-z,payload,radiation,0.0083614999
+hot transmit,-z,obc,radiation,0.19220484
+hot transmit,-z,transceiver,radiation,0.39479605
+hot transmit,-z,magnetorquer,radiation,0.13027447
+hot transmit,-z,space,radiation,-12.522043
+hot transmit,payload,own power,,0
+hot transmit,payload,heater,,0
+hot transmit,payload,"Sun and Earth, less electricity",radiation,0
+hot transmit,payload,-x,conduction,-0.61942307
+hot transmit,payload,obc,conduction,0.29310803
+hot transmit,payload,battery,conduction,0.11243965
+hot transmit,payload,+x,radiation,-0.0002509947
+hot transmit,payload,-x,radiation,-0.0036985921
+hot transmit,payload,+y,radiation,0.0011111224
+hot transmit,payload,-y,radiation,-0.017355778
+hot transmit,payload,+z,radiation,-0.014864694
+hot transmit,payload,-z,radiation,-0.0083614999
+hot transmit,payload,obc,radiation,0.00080387337
+hot transmit,payload,transceiver,radiation,0.0021164567
+hot transmit,payload,magnetorquer,radiation,0.00028486746
+hot transmit,payload,battery,radiation,0.25409063
+hot transmit,obc,own power,,0.4
+hot transmit,obc,heater,,0
+hot transmit,obc,"Sun and Earth, less electricity",radiation,0
+hot transmit,obc,payload,conduction,-0.29310803
+hot transmit,obc,transceiver,conduction,0.43858075
+hot transmit,obc,battery,conduction,-0.07075287
+hot transmit,obc,+x,radiation,-0.0055904582
+hot transmit,obc,-x,radiation,-0.007758894
+hot transmit,obc,+y,radiation,-0.11510525
+hot transmit,obc,-y,radiation,-0.2654111
+hot transmit,obc,+z,radiation,-0.24513566
+hot transmit,obc,-z,radiation,-0.19220484
+hot transmit,obc,payload,radiation,-0.00080387337
+hot transmit,obc,transceiver,radiation,0.52905005
+hot transmit,obc,magnetorquer,radiation,-0.0059824211
+hot transmit,obc,battery,radiation,-0.16577741
+hot transmit,transceiver,own power,,4.04
+hot transmit,transceiver,heater,,0
+hot transmit,transceiver,"Sun and Earth, less electricity",radiation,0
+hot transmit,transceiver,obc,conduction,-0.43858075
+hot transmit,transceiver,magnetorquer,conduction,-0.64780839
+hot transmit,transceiver,+x,radiation,-0.012603776
+hot transmit,transceiver,-x,radiation,-0.01516173
+hot transmit,transceiver,+y,radiation,-0.31776538
+hot transmit,transceiver,-y,radiation,-0.46793685
+hot transmit,transceiver,+z,radiation,-0.44767954
+hot transmit,transceiver,-z,radiation,-0.39479605
+hot transmit,transceiver,payload,radiation,-0.0021164567
+hot transmit,transceiver,obc,radiation,-0.52905005
+hot transmit,transceiver,magnetorquer,radiation,-0.76650104
+hot transmit,magnetorquer,own power,,1.2
+hot transmit,magnetorquer,heater,,0
+hot transmit,magnetorquer,"Sun and Earth, less electricity",radiation,0
+hot transmit,magnetorquer,+x,conduction,-1.9294102
+hot transmit,magnetorquer,transceiver,conduction,0.64780839
+hot transmit,magnetorquer,+x,radiation,-0.10134639
+hot transmit,magnetorquer,-x,radiation,-0.0059604252
+hot transmit,magnetorquer,+y,radiation,-0.032492427
+hot transmit,magnetorquer,-y,radiation,-0.22311876
+hot transmit,magnetorquer,+z,radiation,-0.19740431
+hot transmit,magnetorquer,-z,radiation,-0.13027447
+hot transmit,magnetorquer,payload,radiation,-0.00028486746
+hot transmit,magnetorquer,obc,radiation,0.0059824211
+hot transmit,magnetorquer,transceiver,radiation,0.76650104
+hot transmit,battery,own power,,0.13
+hot transmit,battery,heater,,0
+hot transmit,battery,"Sun and Earth, less electricity",radiation,0
+hot transmit,battery,payload,conduction,-0.11243965
+hot transmit,battery,obc,conduction,0.07075287
+hot transmit,battery,payload,radiation,-0.25409063
+hot transmit,battery,obc,radiation,0.16577741
+cold operating,+x,own power,,0
+cold operating,+x,heater,,0
+cold operating,+x,"Sun and Earth, less electricity",radiation,3.3204069
+cold operating,+x,+y,conduction,-0.69808298
+cold operating,+x,-y,conduction,-0.69808298
+cold operating,+x,+z,conduction,-0.53453866
+cold operating,+x,-z,conduction,-0.53488187
+cold operating,+x,magnetorquer,conduction,1.1648651
+cold operating,+x,-x,radiation,0.00017045499
+cold operating,+x,+y,radiation,-0.020544482
+cold operating,+x,-y,radiation,-0.020544482
+cold operating,+x,+z,radiation,-0.015214857
+cold operating,+x,-z,radiation,-0.015734659
+cold operating,+x,payload,radiation,0.00054586169
+cold operating,+x,obc,radiation,0.0041684753
+cold operating,+x,transceiver,radiation,0.0029004429
+cold operating,+x,magnetorquer,radiation,0.036454238
+cold operating,+x,space,radiation,-1.9918865
+cold operating,-x,own power,,0
+cold operating,-x,heater,,0
+cold operating,-x,"Sun and Earth, less electricity",radiation,3.3204069
+cold operating,-x,+y,conduction,-0.7438112
+cold operating,-x,-y,conduction,-0.7438112
+cold operating,-x,+z,conduction,-0.58026688
+cold operating,-x,-z,conduction,-0.58061009
+cold operating,-x,payload,conduction,1.439947
+cold operating,-x,+x,radiation,-0.00017045499
+cold operating,-x,+y,radiation,-0.030263461
+cold operating,-x,-y,radiation,-0.030263461
+cold operating,-x,+z,radiation,-0.023745138
+cold operating,-x,-z,radiation,-0.024380874
+cold operating,-x,payload,radiation,0.005410304
+cold operating,-x,obc,radiation,0.0047738797
+cold operating,-x,transceiver,radiation,0.0029796264
+cold operating,-x,magnetorquer,radiation,0.0013350165
+cold operating,-x,space,radiation,-2.01753
+cold operating,+y,own power,,0
+cold operating,+y,heater,,0
+cold operating,+y,"Sun and Earth, less electricity",radiation,2.0619156
+cold operating,+y,+z,conduction,1.0116514
+cold operating,+y,-z,conduction,1.0095284
+cold operating,+y,+x,conduction,0.69808298
+cold operating,+y,-x,conduction,0.7438112
+cold operating,+y,+x,radiation,0.020544482
+cold operating,+y,-x,radiation,0.030263461
+cold operating,+y,-y,radiation,-5.9900055e-19
+cold operating,+y,+z,radiation,0.01423622
+cold operating,+y,-z,radiation,0.012847752
+cold operating,+y,payload,radiation,0.023138593
+cold operating,+y,obc,radiation,0.18200939
+cold operating,+y,transceiver,radiation,0.12892448
+cold operating,+y,magnetorquer,radiation,0.095375252
+cold operating,+y,space,radiation,-6.0323293
+cold operating,-y,own power,,0
+cold operating,-y,heater,,0
+cold operating,-y,"Sun and Earth, less electricity",radiation,2.0619156
+cold operating,-y,+z,conduction,1.0116514
+cold operating,-y,-z,conduction,1.0095284
+cold operating,-y,+x,conduction,0.69808298
+cold operating,-y,-x,conduction,0.7438112
+cold operating,-y,+x,radiation,0.020544482
+cold operating,-y,-x,radiation,0.030263461
+cold operating,-y,+y,radiation,5.9900055e-19
+cold operating,-y,+z,radiation,0.01423622
+cold operating,-y,-z,radiation,0.012847752
+cold operating,-y,payload,radiation,0.023138593
+cold operating,-y,obc,radiation,0.18200939
+cold operating,-y,transceiver,radiation,0.12892448
+cold operating,-y,magnetorquer,radiation,0.095375252
+cold operating,-y,space,radiation,-6.0323293
+cold operating,+z,own power,,0
+cold operating,+z,heater,,0
+cold operating,+z,"Sun and Earth, less electricity",radiation,6.6398697
+cold operating,+z,+y,conduction,-1.0116514
+cold operating,+z,-y,conduction,-1.0116514
+cold operating,+z,+x,conduction,0.53453866
+cold operating,+z,-x,conduction,0.58026688
+cold operating,+z,+x,radiation,0.015214857
+cold operating,+z,-x,radiation,0.023745138
+cold operating,+z,+y,radiation,-0.01423622
+cold operating,+z,-y,radiation,-0.01423622
+cold operating,+z,-z,radiation,-0.00052641035
+cold operating,+z,payload,radiation,0.021932403
+cold operating,+z,obc,radiation,0.17219196
+cold operating,+z,transceiver,radiation,0.11911583
+cold operating,+z,magnetorquer,radiation,0.082924246
+cold operating,+z,space,radiation,-6.1374981
+cold operating,-z,own power,,0
+cold operating,-z,heater,,0
+cold operating,-z,"Sun and Earth, less electricity",radiation,6.6164486
+cold operating,-z,-y,conduction,-1.0095284
+cold operating,-z,+y,conduction,-1.0095284
+cold operating,-z,+x,conduction,0.53488187
+cold operating,-z,-x,conduction,0.58061009
+cold operating,-z,+x,radiation,0.015734659
+cold operating,-z,-x,radiation,0.024380874
+cold operating,-z,+y,radiation,-0.012847752
+cold operating,-z,-y,radiation,-0.012847752
+cold operating,-z,+z,radiation,0.00052641035
+cold operating,-z,payload,radiation,0.022050044
+cold operating,-z,obc,radiation,0.17314946
+cold operating,-z,transceiver,radiation,0.12007248
+cold operating,-z,magnetorquer,radiation,0.084138601
+cold operating,-z,space,radiation,-6.1272409
+cold operating,payload,own power,,0
+cold operating,payload,heater,,0.96046481
+cold operating,payload,"Sun and Earth, less electricity",radiation,0
+cold operating,payload,-x,conduction,-1.439947
+cold operating,payload,obc,conduction,-0.023583341
+cold operating,payload,battery,conduction,0.23095113
+cold operating,payload,+x,radiation,-0.00054586169
+cold operating,payload,-x,radiation,-0.005410304
+cold operating,payload,+y,radiation,-0.023138593
+cold operating,payload,-y,radiation,-0.023138593
+cold operating,payload,+z,radiation,-0.021932403
+cold operating,payload,-z,radiation,-0.022050044
+cold operating,payload,obc,radiation,-4.0924509e-05
+cold operating,payload,transceiver,radiation,-0.00038363488
+cold operating,payload,magnetorquer,radiation,-0.00092969591
+cold operating,payload,battery,radiation,0.36968408
+cold operating,obc,own power,,0.4
+cold operating,obc,heater,,0
+cold operating,obc,"Sun and Earth, less electricity",radiation,0
+cold operating,obc,payload,conduction,0.023583341
+cold operating,obc,transceiver,conduction,-0.19684644
+cold operating,obc,battery,conduction,0.24569072
+cold operating,obc,+x,radiation,-0.0041684753
+cold operating,obc,-x,radiation,-0.0047738797
+cold operating,obc,+y,radiation,-0.18200939
+cold operating,obc,-y,radiation,-0.18200939
+cold operating,obc,+z,radiation,-0.17219196
+cold operating,obc,-z,radiation,-0.17314946
+cold operating,obc,payload,radiation,4.0924509e-05
+cold operating,obc,transceiver,radiation,-0.13808478
+cold operating,obc,magnetorquer,radiation,-0.0071404595
+cold operating,obc,battery,radiation,0.39105921
+cold operating,transceiver,own power,,0.52
+cold operating,transceiver,heater,,0
+cold operating,transceiver,"Sun and Earth, less electricity",radiation,0
+cold operating,transceiver,obc,conduction,0.19684644
+cold operating,transceiver,magnetorquer,conduction,-0.21128048
+cold operating,transceiver,+x,radiation,-0.0029004429
+cold operating,transceiver,-x,radiation,-0.0029796264
+cold operating,transceiver,+y,radiation,-0.12892448
+cold operating,transceiver,-y,radiation,-0.12892448
+cold operating,transceiver,+z,radiation,-0.11911583
+cold operating,transceiver,-z,radiation,-0.12007248
+cold operating,transceiver,payload,radiation,0.00038363488
+cold operating,transceiver,obc,radiation,0.13808478
+cold operating,transceiver,magnetorquer,radiation,-0.14111705
+cold operating,magnetorquer,own power,,1.2
+cold operating,magnetorquer,heater,,0
+cold operating,magnetorquer,"Sun and Earth, less electricity",radiation,0
+cold operating,magnetorquer,+x,conduction,-1.1648651
+cold operating,magnetorquer,transceiver,conduction,0.21128048
+cold operating,magnetorquer,+x,radiation,-0.036454238
+cold operating,magnetorquer,-x,radiation,-0.0013350165
+cold operating,magnetorquer,+y,radiation,-0.095375252
+cold operating,magnetorquer,-y,radiation,-0.095375252
+cold operating,magnetorquer,+z,radiation,-0.082924246
+cold operating,magnetorquer,-z,radiation,-0.084138601
+cold operating,magnetorquer,payload,radiation,0.00092969591
+cold operating,magnetorquer,obc,radiation,0.0071404595
+cold operating,magnetorquer,transceiver,radiation,0.14111705
+cold operating,battery,own power,,0.13
+cold operating,battery,heater,,1.107385
+cold operating,battery,"Sun and Earth, less electricity",radiation,0
+cold operating,battery,payload,conduction,-0.23095113
+cold operating,battery,obc,conduction,-0.24569072
+cold operating,battery,payload,radiation,-0.36968408
+cold operating,battery,obc,radiation,-0.39105921

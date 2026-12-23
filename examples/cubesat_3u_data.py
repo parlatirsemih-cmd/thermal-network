@@ -56,6 +56,35 @@ class Datum:
     source: str
 
 
+def unit(name: str) -> str:
+    """Unit of an entry of DATA. Raises KeyError for a name without a rule."""
+    if name in UNITS:
+        return UNITS[name]
+    if name.startswith("G_"):
+        return "W/K"
+    if name.startswith("t_"):
+        return "m"
+    return "degC" if "limit_" in name else UNITS[name.rsplit("_", 1)[-1]]
+
+
+UNITS = {
+    # full names
+    "al_density": "kg/m^3",
+    "al_conductivity": "W/(m K)",
+    "al_specific_heat": "J/(kg K)",
+    "battery_specific_heat": "J/(kg K)",
+    "battery_eps_eff": "1",
+    "altitude": "m",
+    "inclination": "deg",
+    "obliquity": "deg",
+    # last words
+    **dict.fromkeys(("length", "width", "side", "size", "thickness"), "m"),
+    **dict.fromkeys(("alpha", "eps", "efficiency"), "1"),
+    "mass": "kg",
+    "power": "W",
+}
+
+
 def _nist_fit(T: float, coefficients: tuple[float, ...]) -> float:
     """NIST form: log10(y) = sum_i c_i (log10 T)^i."""
     x = math.log10(T)

@@ -13,7 +13,7 @@ ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "examples"))
 import cubesat_evidence as evidence  # noqa: E402
 import cubesat_report as report  # noqa: E402
-from cubesat_3u_data import DATA  # noqa: E402
+from cubesat_3u_data import DATA, unit  # noqa: E402
 
 FOLDER = ROOT / "examples" / "reports" / "cubesat_3u"
 PAGES = ("report.md", "assumptions.md")
@@ -35,6 +35,8 @@ def test_the_pages_come_from_the_files_next_to_them(stored: evidence.Evidence) -
 
 def test_the_report_belongs_to_the_current_design(stored: evidence.Evidence) -> None:
     """Fails if the design or its data change and the report is not made again."""
+    units = ["1" if r["unit"] == 1.0 else r["unit"] for r in stored.inputs]  # read as a number
+    assert units == [unit(name) for name in DATA]
     assert [(r["input"], r["source"]) for r in stored.inputs] == [
         (name, d.source) for name, d in DATA.items()
     ]
@@ -48,6 +50,35 @@ def test_the_report_belongs_to_the_current_design(stored: evidence.Evidence) -> 
     assert power["demand_W"] == pytest.approx(
         stored.facts["power"]["demand_W"], rel=0, abs=evidence.TOLERANCE
     )
+
+
+def test_units_of_the_inputs() -> None:
+    assert (unit("t_long_face"), unit("battery_side"), unit("G_boards")) == ("m", "m", "W/K")
+    assert (unit("obliquity"), unit("survival_limit_battery"), unit("foil_eps")) == (
+        "deg",
+        "degC",
+        "1",
+    )
+    with pytest.raises(KeyError):
+        unit("something_new")
+
+
+def test_heat_paths_of_every_node_add_up_to_zero(stored: evidence.Evidence) -> None:
+    """Averaged over orbits that repeat, a node stores nothing."""
+    sums: dict[tuple[str, str], float] = {}
+    for r in stored.heat:
+        sums[r["case"], r["node"]] = sums.get((r["case"], r["node"]), 0.0) + r["heat [W]"]
+    assert len(sums) == 2 * len(evidence.boards.NODES)
+    assert max(map(abs, sums.values())) < 0.005
+    heaters = sum(r["heat [W]"] for r in stored.heat if r["from"] == "heater")
+    assert heaters == pytest.approx(2.07, abs=0.05)  # the demand of D-047
+
+
+def test_interval_of_a_quantile_from_ranks() -> None:
+    values = [float(x) for x in range(10, 0, -1)]
+    # median of ten values: ranks 2 and 9, as in tables of the sign test
+    assert report.rank_interval(values, 0.5) == [2.0, 9.0]
+    assert report.rank_interval(values, 0.95)[1] == 10.0
 
 
 @pytest.mark.parametrize("page", PAGES)

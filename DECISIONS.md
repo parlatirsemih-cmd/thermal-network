@@ -3540,6 +3540,23 @@ Every part is judged in the environment averaged over its own time constant. In 
 environment of the battery other parts get up to 0.6 K colder than that. The report
 says so, and no verdict depends on it.
 
+**Amendment (2026-12-23).** The report was checked against the evidence that a review
+asks for under each of its five questions. Added:
+
+| Question | Added |
+|---|---|
+| Temperatures | minutes after orbit noon of every extreme, environment and β of the orbits that set them, which orbits are left out as start-up |
+| Uncertainty | a 95 % interval of the 95th percentile from the ranks of the draws: 40.3 to 42.0 °C for the hot battery with 256 draws |
+| What to change | the average heat into every node by path (`heat.csv`) |
+| Can it be defended | units of all inputs, the largest imbalance of a node |
+
+The heat paths show where the heater power goes. In the cold case the battery heater
+delivers 1.11 W on average, and 0.76 W of what leaves the battery does so by radiation to
+its two neighbours, 0.48 W through its mounts.
+
+The 3U example keeps the normal emittances of the tables for now. Hemispherical ones would
+change every published table of the example. The open point stays in the report.
+
 ## D-051 Run times and the size of a model
 
 Date: 2026-12-23.
