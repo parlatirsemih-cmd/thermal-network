@@ -12,13 +12,25 @@ change between minor versions; such changes are listed under **Changed**.
 - `hemispherical_emissivity` converts the normal emissivity that coating tables list
   into the hemispherical one that a radiating node needs, for non-metals and bare
   metals (D-052, V-32, V-32b).
+- The 3U example loses electricity between solar cells and loads. The lost part becomes
+  heat on a power board of its own (D-053).
+- Solar cells in whole numbers, also on the end faces, titanium rods under the payload and
+  a rule for the payload in the hottest orbits (D-053).
+- `examples/cubesat_design.py --options` compares the layouts that were considered.
 
 ### Changed
 
 - The 3U example uses hemispherical emissivities instead of the normal ones of the
-  tables. It gets 2 to 3 K warmer. In the selected design the hot battery is still inside
-  its limit, but no longer by more than the uncertainty allowance (D-052).
-- The report lists operating limits that do not pass as an open point of their own.
+  tables. It gets 2 to 3 K warmer (D-052).
+- The selected design of the 3U example is another one. It meets every published limit
+  with its uncertainty allowance, and the cells feed the heaters over the full input
+  ranges. In 0.3.0 the power was missing for that (D-053).
+- A node whose time constant is close to a tabulated averaging time is judged in both
+  environments (D-053).
+- In survival mode the battery keeps its charging limits, 0 to 45 °C instead of −20 to
+  60 °C. An end at the Sun does not have to last any more. The example says how long the
+  battery bridges it (D-053).
+- The report lists operating limits that do not pass, or else the two thinnest margins.
 
 ### Fixed
 

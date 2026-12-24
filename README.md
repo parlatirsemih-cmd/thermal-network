@@ -39,7 +39,7 @@ The second example computes a 302.327 K heater temperature and a 0.949 K
 first-order standard uncertainty for the stated input ranges. See
 [V-24](VALIDATION.md) for a separate calculation.
 
-On a cloud machine with two cores one orbit of the 3U example (12 nodes, 360 steps)
+On a cloud machine with two cores one orbit of the 3U example (13 nodes, 360 steps)
 takes about 0.04 s and its repeating orbit 0.13 s. A plate of 400 nodes takes 3 s, one
 of 900 nodes 25 s ([D-051](DECISIONS.md#d-051-run-times-and-the-size-of-a-model)).
 
@@ -48,7 +48,7 @@ of 900 nodes 25 s ([D-051](DECISIONS.md#d-051-run-times-and-the-size-of-a-model)
 | Run a seasonal orbit example | [SSO panel](examples/sso_panel.py) | LTAN, seasonal angle, step size |
 | Screen a design | [Full 3U sweep](examples/cubesat_3u.py) | Negative margins, cold and hot cases |
 | Compare attitudes and power modes | [3U case list](examples/cubesat_cases.py) | Setting attitude, orbits without enough power |
-| Find the hottest board | [3U stack as four units](examples/cubesat_boards.py) | Conductance between boards, transmit mode |
+| Find the hottest board | [3U stack as five units](examples/cubesat_boards.py) | Conductance between boards, transmit mode |
 | Change the design until it fits | [3U design study](examples/cubesat_design.py) | Heat demand, power left, heater faults |
 | Check temperature limits | [3U requirements](examples/cubesat_requirements.py) | Allowance, missing cases, numerical error |
 | Review a design | [3U report](examples/reports/cubesat_3u/report.md), [its script](examples/cubesat_report.py) | Open points, [assumptions](examples/reports/cubesat_3u/assumptions.md) |
@@ -62,14 +62,15 @@ against published charging limits of 0 to 45 °C under conservative averaging
 limit −40 °C) are outside their limits.
 
 That sweep keeps nadir pointing and 2.3 W. The case list adds attitudes,
-published powers per mode and a stack split into four units. While operating the
-battery then reaches 44.8 °C hot and −16.3 °C cold, and −53.9 °C in survival
-mode. The transceiver reaches 64.1 °C while it transmits, against a limit of
-60 °C (D-040, D-044, D-046, D-052). Orbits on which the cells cannot deliver the load
-are listed and left out. Published ranges on 14 inputs shift the battery by
-about ±7 K hot and ±5 K cold (D-042). The design study changes coatings, mounts,
-panels and heaters until every part stays inside its operating limits (D-047). Inspect
-the inputs and assumptions before using the model as a starting point for another design.
+published powers per mode, a stack split into five units and the losses between solar
+cells and loads. While operating the battery then reaches 47.9 °C hot and −14.6 °C cold.
+The transceiver reaches 68.6 °C while it transmits, against a limit of
+60 °C (D-040, D-044, D-046, D-053). Orbits on which the cells cannot deliver the load
+are listed and left out. Ranges on 15 inputs, mostly published, shift the battery by
+about ±8 K hot and ±6 K cold (D-042, D-053). The design study changes cells, coatings,
+mounts, panels and heaters until every limit holds, also over these ranges (D-047, D-053).
+Inspect the inputs and assumptions before using the model as a starting point for another
+design.
 
 ## Validation at a glance
 
@@ -350,19 +351,21 @@ print(result.margin_k, result.adjusted_margin_k)  # 3.7 and -1.3 K
 `governing_case` combines one requirement over several cases. For a node held
 by a thermostat, look at the heater's duty cycle as well: its temperature
 margin says little about the power left. `python examples/cubesat_requirements.py`
-checks the 3U example against published limits. The baseline is mainly too cold:
-battery, payload, transceiver and one long face fail
+checks the 3U example against published limits. The baseline is too hot with the Sun on
+one side all the time and too cold with the longest eclipse: battery and transceiver
+exceed their upper limits, battery, payload and one long face their lower ones
 ([D-043](DECISIONS.md#d-043-requirements-margins-and-verdicts),
 [D-046](DECISIONS.md#d-046-published-limits-and-required-attitudes-of-the-3u-example),
-[D-052](DECISIONS.md#d-052-hemispherical-emissivity)).
+[D-053](DECISIONS.md#d-053-power-and-survival-of-the-3u-example)).
 
 `python examples/cubesat_design.py` changes one thing at a time and then adds the
-useful changes up. The selected design stays inside every operating limit. Three things
-are open: the hot battery has 7.2 K to its limit and the input ranges are worth 7.4 K,
-over the full ranges the heaters need 0.7 W more than the cells deliver, and it cannot
-hold an end at the Sun in survival mode
+useful changes up. The selected design meets every published limit with its uncertainty
+allowance, and the cells feed the heaters over the full input ranges. Two of these margins
+are thin: 0.1 K at the transmitting transceiver and 0.09 W. Two rules belong to the design.
+The payload runs for half of the time while the angle between orbit plane and Sun is above
+65°, about 23 days a year. An end may point at the Sun for hours, not for ever
 ([D-047](DECISIONS.md#d-047-design-study-of-the-3u-example),
-[D-052](DECISIONS.md#d-052-hemispherical-emissivity)).
+[D-053](DECISIONS.md#d-053-power-and-survival-of-the-3u-example)).
 
 The [review report](examples/reports/cubesat_3u/report.md) puts this together:
 temperatures, uncertainty, heat paths, design changes, verdicts and evidence, with one
@@ -553,7 +556,7 @@ python examples/cubesat_uncertainty.py --out experiments/uq/raw/run01 --samples 
 ```
 
 This runs the three orbits that set the battery's envelope (hot transmit,
-cold operating, survival) with the same draws of 14 inputs, about five minutes.
+cold operating, survival) with the same draws of 15 inputs, about five minutes.
 Most ranges are those of the ECSS thermal analysis handbook. It also moves each
 input to both ends of its range and repeats the nominal case with half the
 time step and with other rays. For a smoke test use `--samples 8 --steps 90`

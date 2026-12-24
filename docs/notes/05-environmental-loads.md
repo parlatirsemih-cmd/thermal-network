@@ -349,9 +349,9 @@ illustrative; the workflow is the point.
 This sweep keeps one attitude and one power. Neither is a safe default. With
 a long edge to the Sun two long faces are lit at once, and the battery of the
 example gets 8 K hotter than with nadir pointing. With an end face to the Sun
-the cells see reflected light only: the battery drops to −54 °C on the
-survival load, and the operating load cannot be sustained at all.
-`examples/cubesat_cases.py` runs these combinations (D-040).
+the cells on the long faces see reflected light only. They cannot feed the heaters,
+so the battery has to bridge that attitude until the spacecraft leaves it.
+`examples/cubesat_cases.py` runs the attitudes that may last (D-040, D-053).
 
 One node for a whole stack returns its average. That is close to every board as
 long as the power is spread out. It is not once a single board takes most of it.
@@ -369,6 +369,14 @@ insulate a cold unit before you size its heater. The coldest environment is also
 not the one with least power. The cold case with the least albedo has more Earth
 infrared, so it is warmer, but its cells receive less sunlight
 (`examples/cubesat_design.py`, D-047).
+
+Converters and wires lose electricity on its way from the cells to the loads, and
+that part becomes heat inside. With an efficiency $\eta$ the cells deliver $P/\eta$ and the
+power board gets $P(1/\eta - 1)$. In the cold this heat replaces a part of the heater
+power, so the losses cost less than they seem to. In the hot orbit they warm the units
+next to the board. In the example an efficiency of 0.8 instead of 1 takes 0.3 W more from the
+cells in the cold orbit, but makes the battery 8 K hotter while the transmitter is on
+(D-053). Leaving the losses out is not on the safe side for a hot limit.
 
 The original six pairwise links accounted for only 72.4 % of the stack's
 outgoing view. The closed enclosure accounts for the full area by
