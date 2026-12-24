@@ -3,18 +3,16 @@
 from __future__ import annotations
 
 import sys
-from functools import partial
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
-import cubesat_3u as cube  # noqa: E402
 import cubesat_boards as boards  # noqa: E402
 import cubesat_cases as cases  # noqa: E402
 import cubesat_requirements as study  # noqa: E402
 
-from thermal_network import CircularOrbit, averaging_time  # noqa: E402
+from thermal_network import CircularOrbit  # noqa: E402
 
 
 def test_every_node_has_both_operating_limits_and_a_survival_entry() -> None:
@@ -25,18 +23,15 @@ def test_every_node_has_both_operating_limits_and_a_survival_entry() -> None:
     unknown = {r.id for r in rs.values() if r.lower_k is r.upper_k is None}
     known = ("battery", "payload")
     assert unknown == {f"SURVIVAL {n}" for n in boards.NODES if n not in known}
-    assert rs["SURVIVAL MIN battery"].lower_k == pytest.approx(273.15 - 20)
+    assert rs["SURVIVAL MIN battery"].lower_k == pytest.approx(273.15)
     assert rs["SURVIVAL MIN battery"].modes == ("hot survival", "cold survival")
 
 
-def test_the_orbits_use_the_averaging_time_of_their_part() -> None:
-    orbit = CircularOrbit(cube.value("altitude"), 0.0)
-    builder = partial(boards.build, power=study.HOT.power)
-    units = cases.units("nadir", 0.0)
-    local, _ = cube.time_constants(orbit, units, nodes=boards.NODES, builder=builder)
+def test_the_orbits_use_the_averaging_times_of_their_part() -> None:
+    times = cases.averaging_times()
     for part, orbits in study.SETTING.items():
         for node in cases.PARTS[part]:
-            assert {averaging_time(local[node])} == {key[0] for _, _, key in orbits}
+            assert {key[0] for _, _, key in orbits} <= set(times[node])
 
 
 @pytest.mark.parametrize(
@@ -58,22 +53,25 @@ def test_the_orbits_set_the_envelope(part: str, i: int) -> None:
     if attitude in cases.BOTH_SIGNS:
         near.append(-beta)
     others += [(averaging, environment, b) for b in near]
+    times = {t for node in cases.PARTS[part] for t in cases.averaging_times()[node]}
+    others += [(t, environment, beta) for t in times - {averaging}]
     assert extreme(key) > max(map(extreme, others)) - 0.02
 
 
 def test_battery_verdicts() -> None:
-    """Too cold, too hot with the allowance only, and far too cold in survival mode."""
+    """Too hot and too cold in both modes."""
     results = {a.requirement.id: (name, a) for name, a in study.assess_part("battery", steps=90)}
     name, a = results["MAX battery"]
-    assert name == "hot transmit, nadir" and a.verdict == "fail with allowance"
-    assert a.margin_k == pytest.approx(0.2, abs=0.1)
+    assert name == "hot transmit, nadir" and a.verdict == "fail"
+    assert a.margin_k == pytest.approx(-2.9, abs=0.1)
     name, a = results["MIN battery"]
     assert name == "cold operating, nadir" and a.verdict == "fail"
-    assert a.margin_k == pytest.approx(-16.4, abs=0.2)
+    assert a.margin_k == pytest.approx(-14.7, abs=0.2)
     assert a.breach_s == pytest.approx(CircularOrbit(400e3, 0.0).period)  # all orbit long
     name, a = results["SURVIVAL MIN battery"]
-    assert name == "cold survival, +x end to Sun" and a.margin_k == pytest.approx(-33.9, abs=0.2)
-    assert results["SURVIVAL MAX battery"][1].verdict == "pass"
+    assert name == "cold survival, nadir" and a.margin_k == pytest.approx(-19.5, abs=0.2)
+    name, a = results["SURVIVAL MAX battery"]
+    assert name == "hot survival, long edge to Sun" and a.margin_k == pytest.approx(-3.0, abs=0.1)
 
 
 def test_an_unknown_limit_stays_visible() -> None:

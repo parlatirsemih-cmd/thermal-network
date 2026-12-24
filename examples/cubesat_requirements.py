@@ -3,11 +3,11 @@
     python examples/cubesat_requirements.py   (about three minutes)
 
 The baseline has to operate in nadir pointing and with a long face to the Sun. In
-survival mode it has to survive in all five attitudes. Every limit is checked in
+survival mode a long edge to the Sun may last as well. Every limit is checked in
 the orbits that set the envelope of its part in examples/cubesat_cases.py, one
 for each power mode. A single node of a part can be a little more extreme
 elsewhere. The uncertainty allowance is computed for the same orbit from the
-ranges of D-042 and D-044.
+ranges of D-042, D-044 and D-053.
 """
 
 from __future__ import annotations
@@ -45,26 +45,34 @@ TOL_DRAW = 0.02  # W, accepted change of the average heater power between two ru
 ZERO_C = 273.15
 
 
-def operating(averaging: float, cold: str) -> tuple[study.Orbit, ...]:
-    """Hottest and coldest operating orbits, nadir pointing for every part."""
-    hot = ("nadir", (averaging, "hot_olr", 70.218))
-    return ((HOT, *hot), (TRANSMIT, *hot), (COLD, "nadir", (averaging, cold, 0.0)))
+def operating(
+    hot: float, cold: float, environment: str, beta: float = 70.218
+) -> tuple[study.Orbit, ...]:
+    """Hottest and coldest operating orbits, nadir pointing for every part. hot and cold:
+    averaging times [s] of the environments, environment: the coldest one, beta: of the
+    hottest orbit without the transmitter."""
+    return (
+        (HOT, "nadir", (hot, "hot_olr", beta)),
+        (TRANSMIT, "nadir", (hot, "hot_olr", 70.218)),
+        (COLD, "nadir", (cold, environment, 0.0)),
+    )
 
 
-def survival(averaging: float, beta: float) -> tuple[study.Orbit, ...]:
-    edge = ("long edge to Sun", (averaging, "hot_olr", -70.218))
-    return ((HOT_SURVIVAL, *edge), (SURVIVAL, "+x end to Sun", (averaging, "cold_olr", beta)))
+def survival(hot: float, cold: float, environment: str) -> tuple[study.Orbit, ...]:
+    edge = ("long edge to Sun", (hot, "hot_olr", -70.218))
+    return ((HOT_SURVIVAL, *edge), (SURVIVAL, "nadir", (cold, environment, 0.0)))
 
 
 SETTING: Setting = {
     # from the envelopes that examples/cubesat_cases.py prints
-    "battery": operating(1800.0, "cold_olr") + survival(1800.0, 60.432),
-    "payload": operating(896.0, "cold_olr") + survival(896.0, 62.16),
-    "obc": operating(128.0, "cold_combined"),
-    "transceiver": operating(128.0, "cold_combined"),
-    "magnetorquer": operating(128.0, "cold_combined"),
-    "long faces": operating(128.0, "cold_olr"),
-    "end faces": operating(16.0, "cold_olr"),
+    "battery": operating(896.0, 1800.0, "cold_olr") + survival(896.0, 1800.0, "cold_olr"),
+    "payload": operating(128.0, 128.0, "cold_combined") + survival(128.0, 128.0, "cold_combined"),
+    "converter": operating(128.0, 128.0, "cold_combined"),
+    "obc": operating(128.0, 128.0, "cold_combined"),
+    "transceiver": operating(128.0, 128.0, "cold_combined"),
+    "magnetorquer": operating(128.0, 16.0, "cold_combined"),
+    "long faces": operating(128.0, 128.0, "cold_olr"),
+    "end faces": operating(16.0, 16.0, "cold_olr"),
 }
 
 
@@ -95,8 +103,8 @@ def simulate(
 ) -> tuple[Model, MissionResult, LoadTable, dict[str, float]] | None:
     """Repeat one orbit from its mean state, with the average power [W] of each heater.
 
-    The cells deliver the electricity of the heaters too. Its average is found by
-    repeating the run. None if the cells cannot sustain the orbit.
+    The cells deliver the electricity of the heaters and its losses too. Its average is
+    found by repeating the run. None if the cells cannot sustain the orbit.
     """
     mode, attitude, key = orbit
     averaging, environment, beta = key
@@ -105,16 +113,20 @@ def simulate(
     params = design.inputs()
     repeats = STARTUP + ASSESSED if design.heaters else ORBITS
     draw = {h.name: 0.0 for h in design.heaters}
+    power = cases.power(mode, beta, design)
     model = None
     for _ in range(10):
-        load = cases.cell_load(mode, attitude, key, design, extra_w=sum(draw.values()))
+        used = sum(draw.values())
+        lost = boards.with_losses({"heaters": used})["converter"]
+        load = cases.cell_load(mode, attitude, key, design, extra_w=used + lost)
         if load is None:
             return None
         table = cube.case_table(cases.units(attitude, beta), env, params=params, load_w=load)
         if model is None:  # keep the start, so that runs with other steps can be compared
-            builder = partial(boards.build, power=mode.power, params=params)
+            builder = partial(boards.build, power=power, params=params)
             model = builder(cube.steady_start(table, period, nodes=boards.NODES, builder=builder))
-        case = MissionCase(period, (MissionMode(0.0, mode.name),), repeats=repeats)
+        heat = {"converter": power["converter"] + lost}
+        case = MissionCase(period, (MissionMode(0.0, mode.name, heat),), repeats=repeats)
         run = solve_mission(model, case, period / steps, table, design.heaters)
         previous = draw
         cycles = range(STARTUP, repeats)

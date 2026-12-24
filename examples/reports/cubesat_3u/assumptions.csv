@@ -1,21 +1,24 @@
-kind,assumption,alternative,source,"battery hottest, low","transceiver hottest, low","long faces coldest, low","heater demand, low","battery hottest, high","transceiver hottest, high","long faces coldest, high","heater demand, high"
-model,Environment averaged over the time just below the time constant,the next longer tabulated time,D-017,-0.37384085,-1.7200747,-0.18799886,-0.44474982,,,,
-model,Transmits all the time,10 minutes per orbit,illustrative,,-1.3510033,,,,,,
-model,Emissivity of the boards read as a hemispherical value,"0.85 instead of 0.90, if the table gives the normal one",AFRL Table 3.23 does not say which one it is; conversion of D-052,0.053447995,0.46648954,-0.00056537334,-0.0063279044,,,,
-input,cell_alpha,0.76 to 0.96,"ECSS-E-HB-31-03A, Table 6-2: absorptivity",-5.6844725,-5.1868947,-2.7252407,0.44703951,5.3613448,4.9389514,2.5360249,-0.43305531
-input,end_alpha,0.8 to 1,"ECSS-E-HB-31-03A, Table 6-2: absorptivity",-0.52821135,-0.39634319,-1.0822185,0.2061823,0.52627742,0.39445507,1.0457326,-0.20572905
-input,cell_eps,0.751 to 0.811,"ECSS-E-HB-31-03A, Table 6-2: emissivity",1.3331805,1.1852907,1.2282618,-0.14732854,-1.2853597,-1.1407286,-1.1855948,0.13912371
-input,end_eps,0.785 to 0.845,"ECSS-E-HB-31-03A, Table 6-2: emissivity",0.33228553,0.27942842,0.25781982,-0.038861245,-0.32892048,-0.27653388,-0.25545737,0.038480603
-input,inner_eps,0.785 to 0.845,"ECSS-E-HB-31-03A, Table 6-2: emissivity",0.16617088,0.44018496,-0.014667046,-0.024503273,-0.16058535,-0.42604484,0.014434832,0.022434294
-input,edge_resistance,0.5 to 1.5,"ECSS-E-HB-31-03A, Table 6-2: contact resistance by similarity",0.00087578524,0.021052732,0.25458471,0.031927083,-0.00258042,-0.019639134,-0.25048636,-0.030091878
-input,stack_resistance,0.5 to 1.5,"ECSS-E-HB-31-03A, Table 6-2: contact resistance by similarity",-3.9267953,-1.2713048,0.38716515,1.1228403,2.7870167,0.92815632,-0.15876692,-0.45389554
-input,battery_resistance,0.5 to 1.5,"ECSS-E-HB-31-03A, Table 6-2: contact resistance by similarity",-0.16361617,-0.12542949,-0.0064885819,0.082029226,0.079718502,0.046843306,0.0026401194,-0.032659618
-input,board_conductance,0.01 to 0.07,"D. Patadia, TU Delft 2026, section 5.4: 0.01 to 0.1 W/K, cut to a symmetric range",0.43979865,3.9902159,-0.0077164694,-0.069204281,-0.4000589,-2.5968911,0.008918667,0.071804598
-input,battery_view,0.5 to 1.5,"ECSS-E-HB-31-03A, Table 6-2: shape factor, complex geometry",0.38339485,0.17992959,0.0079120728,-0.081061902,-0.17953338,-0.14620597,-0.0050954408,0.068473981
-input,stack_capacity,0.75 to 1.25,"ECSS-E-HB-31-03A, Table 6-2: thermal capacity of equipment",0.039653531,0.044464332,-0.14580845,0.081511799,-0.021714749,-0.043163976,0.12344875,-0.055546215
-input,battery_capacity,0.75 to 1.25,"ECSS-E-HB-31-03A, Table 6-2: thermal capacity of equipment",0.049583628,-0.0039700825,0.0046562407,0.0087246692,-0.033879916,0.0035729223,-0.0034123696,-0.0052166731
-input,stack_power,0.9 to 1.1,"ECSS-E-HB-31-03A, Table 6-2: dissipation below 10 W",-1.247796,-2.1921491,-0.15699453,0.041186945,1.2428501,2.1597767,0.15539852,-0.043431502
-input,battery_power,0.9 to 1.1,"ECSS-E-HB-31-03A, Table 6-2: dissipation below 10 W",-0.13572953,-0.019200335,-0.009613121,0.012954966,0.13561233,0.01919725,0.009612724,-0.012956796
-input,rest_alpha,0.0008 to 0.159,"ECSS-E-HB-31-03A, Table 6-2: absorptivity",-1.4673696,-1.343862,-0.7010659,0.11586995,1.4449016,1.3265434,0.68619618,-0.11678229
-input,rest_eps,0.743 to 0.803,"ECSS-E-HB-31-03A, Table 6-2: emissivity",0.43893759,0.39000866,0.40453294,-0.049317464,-0.43362617,-0.38505927,-0.39989941,0.047011196
-input,foil_eps,0.00839 to 0.0684,"ECSS-E-HB-31-03A, Table 6-2: emissivity",0.65645217,0.040346905,-0.029711136,-0.090455903,-0.57474979,-0.036181614,0.027651652,0.090931318
+kind,assumption,alternative,source,"battery hottest, low","transceiver hottest, low","long faces coldest, low","power draw, low","battery hottest, high","transceiver hottest, high","long faces coldest, high","power draw, high"
+model,Environment averaged over the time just below the time constant,the next longer tabulated time,D-017,-0.93039565,-1.7454598,-0.14080002,-0.064403129,,,,
+model,Transmits all the time,10 minutes per orbit,illustrative,-1.0195356,-3.9421383,,,,,,
+model,Payload spread evenly over the orbit above a beta of 65 deg,on in one block of 50% of the orbit,D-053,0,,,,,,,
+model,Emissivity of the boards read as a hemispherical value,"0.85 instead of 0.90, if the table gives the normal one",AFRL Table 3.23 does not say which one it is; conversion of D-052,-0.0076309283,0.56816248,-0.00025516928,-0.0077481356,,,,
+input,cell_alpha,0.76 to 0.96,"ECSS-E-HB-31-03A, Table 6-2: absorptivity",-5.2886693,-4.8355408,-3.3260241,0.39157984,5.0085647,4.6110075,3.0829032,-0.35676958
+input,end_alpha,0.8 to 1,"ECSS-E-HB-31-03A, Table 6-2: absorptivity",-0.21231933,-0.16561947,-0.48119558,0.067692806,0.21191676,0.16528026,0.47325984,-0.067379808
+input,cell_eps,0.751 to 0.811,"ECSS-E-HB-31-03A, Table 6-2: emissivity",1.2370371,1.1089038,1.1993661,-0.10491349,-1.1920816,-1.0674185,-1.1568695,0.10058254
+input,end_eps,0.785 to 0.845,"ECSS-E-HB-31-03A, Table 6-2: emissivity",0.12172138,0.10709585,0.10376947,-0.011347194,-0.12120979,-0.10663696,-0.10338012,0.011299014
+input,inner_eps,0.785 to 0.845,"ECSS-E-HB-31-03A, Table 6-2: emissivity",0.44375644,0.56395148,-0.015937465,-0.029358366,-0.42655646,-0.54507653,0.016246716,0.028941093
+input,edge_resistance,0.5 to 1.5,"ECSS-E-HB-31-03A, Table 6-2: contact resistance by similarity",0.027875323,-0.0098680687,0.24770924,0.015203484,-0.027685068,0.010207828,-0.24501015,-0.014667814
+input,stack_resistance,0.5 to 1.5,"ECSS-E-HB-31-03A, Table 6-2: contact resistance by similarity",-0.73300282,-1.2932359,0.014016257,0.13722819,0.63761148,0.99418621,-0.039656947,-0.11105622
+input,battery_resistance,0.5 to 1.5,"ECSS-E-HB-31-03A, Table 6-2: contact resistance by similarity",-0.11701226,-0.07091383,-0.0061207767,0.077358197,0.065831645,0.026738542,0.0029913767,-0.017962374
+input,board_conductance,0.01 to 0.07,"D. Patadia, TU Delft 2026, section 5.4: 0.01 to 0.1 W/K, cut to a symmetric range",-0.20585223,4.7344337,0.0017292493,-0.016366724,0.11611366,-3.0297984,0.00029317897,0.032573639
+input,battery_view,0.5 to 1.5,"ECSS-E-HB-31-03A, Table 6-2: shape factor, complex geometry",0.28444282,0.10318741,0.0080759002,-0.047081174,-0.10804665,-0.082479627,-0.0049464698,0.042923887
+input,stack_capacity,0.75 to 1.25,"ECSS-E-HB-31-03A, Table 6-2: thermal capacity of equipment",0.02553382,0.051357832,-0.12798837,0.039233318,-0.015167657,-0.047130931,0.10354467,-0.025488296
+input,battery_capacity,0.75 to 1.25,"ECSS-E-HB-31-03A, Table 6-2: thermal capacity of equipment",0.033464083,-0.0026123707,0.002001866,0.0048549,-0.023165898,0.0020002478,-0.0007687772,-0.0029334125
+input,stack_power,0.9 to 1.1,"ECSS-E-HB-31-03A, Table 6-2: dissipation below 10 W",-1.3554026,-2.6883355,-0.19130138,-0.20631044,1.3398158,2.639843,0.19153415,0.20639094
+input,battery_power,0.9 to 1.1,"ECSS-E-HB-31-03A, Table 6-2: dissipation below 10 W",-0.17227607,-0.016436474,-0.011887641,-6.9276511e-06,0.17208993,0.016432789,0.011887197,6.5659031e-06
+input,path_efficiency,0.7 to 0.9,assumed around KYSAT and MEIJERING (D-053),5.6553702,1.2881369,0.45330854,0.18346543,-4.5519439,-1.020407,-0.35323446,-0.16766722
+input,rest_alpha,0.0008 to 0.159,"ECSS-E-HB-31-03A, Table 6-2: absorptivity",-2.3566075,-2.1803275,-1.2133359,0.13688801,2.2988006,2.1338271,1.1750436,-0.13521858
+input,rest_eps,0.636 to 0.696,"ECSS-E-HB-31-03A, Table 6-2: emissivity",0.63385252,0.56988978,0.62780894,-0.052705741,-0.62124541,-0.55820754,-0.61585283,0.051518413
+input,foil_eps,0.00839 to 0.0684,"ECSS-E-HB-31-03A, Table 6-2: emissivity",0.51431632,0.051619317,-0.022727781,-0.095718104,-0.43924065,-0.044589941,0.022382821,0.095968676
+input,standoff_resistance,0.85 to 1.15,assumed: length between the joints and conductivity of the alloy (D-053),-0.4979838,-0.060334303,0.026732971,0.13011941,0.44938352,0.054157702,-0.020387212,-0.10363661

@@ -2835,8 +2835,8 @@ unit. δ is one number per requirement and case and does not vary in time.
 
 Date: 2026-12-23.
 
-**Later change.** The numbers below are from normal emissivities. D-052 has the current
-tables, about 3 K warmer when hot and 2 K when cold.
+**Later change.** The numbers below are from normal emissivities and without a power board.
+D-053 has the current tables, with five units and the losses between cells and loads.
 
 **Question.** One node stood for all electronics of the 3U example. It gives an
 average. Which board is the hottest, and by how much?
@@ -3069,8 +3069,9 @@ that never opens and the energy account.
 
 Date: 2026-12-23.
 
-**Later change.** The numbers below are from normal emissivities. D-052 has the current
-tables. Three verdicts of the baseline changed.
+**Later change.** The numbers below are from normal emissivities and without losses between
+cells and loads. D-053 has the current tables. It also replaces two points: the battery keeps
+its charging limits in survival mode, and an end at the Sun does not have to last.
 
 **Question.** All limits of the example were illustrative, and it had to operate in
 every attitude. No orbit with an end at the Sun carries an operating load, so no
@@ -3183,9 +3184,9 @@ are those of one cell. In survival mode the battery has to charge as well, so
 
 Date: 2026-12-23.
 
-**Later change.** The numbers below are from normal emissivities. D-052 has the current
-tables. The hot battery of the selected design no longer passes with its allowance, and
-D-052 lists which conclusions changed.
+**Later change.** The numbers below are from normal emissivities and without losses between
+cells and loads. D-053 changes the selected design: whole solar cells, cells on the ends,
+another silver Teflon, titanium rods under the payload and a rule for the payload.
 
 **Question.** The baseline misses seven operating limits, most of them on the cold
 side (D-046). Which coatings, mounts, panels and heaters bring every part inside,
@@ -3606,12 +3607,18 @@ the power 2.6 of the number of nodes, close to the cube of a dense solution.
   part stay far below that, and an enclosure links every surface with every other.
 - *Time limits in the tests.* They would depend on the machine and fail at random.
 
+**Later change.** Since D-053 the 3U example has 13 nodes. The times stay within the scatter.
+
 **Limits.** The times belong to one machine. They say nothing about how long it takes to
 build a model, which depends on the user and has not been measured.
 
 ## D-052 Hemispherical emissivity
 
 Date: 2026-12-23.
+
+**Later change.** The conversion stays. The tables of the 3U example below have no losses
+between cells and loads and an older selected design. D-053 has the current ones and closes
+the hot battery, which is left open here.
 
 **Question.** The coating tables of the 3U example list the emissivity normal to the
 surface. The network needs the average over all directions. How large is the difference,
@@ -3859,3 +3866,240 @@ design can cause this step, so the work on the power balance has to look at both
 - With heaters two runs with different time steps switch at different times. For the
   computer in the cold orbit the difference between them went up from 0.2 to 2.1 K. It
   counts as numerical error, and no verdict depends on it.
+
+## D-053 Power and survival of the 3U example
+
+Date: 2026-12-24.
+
+**Question.** D-052 left three points of the 3U example open: the hot battery, the power over
+the ranges of the inputs, and survival with an end at the Sun. What closes them?
+
+**Physics.** On orbit average the cells have to feed the loads and the heaters,
+
+```math
+\eta\,\overline{P}_\text{cells} \ge P_\text{loads} + \sum P_\text{heat},
+```
+
+where η is the share of the electricity that converters and wires pass on. The model had
+η = 1. What gets lost is heat inside the spacecraft. In the cold it does the work of a
+heater, so it costs little power. In the hot orbit it warms the battery. The review report
+listed the missing losses as "too much power" only and missed that second part.
+
+Power and the hot battery pull in opposite directions. More cells on the long faces and a
+better insulated payload leave more power in the cold and make the battery hotter. Cells on
+the ends do not: they get half as much sunlight in the hottest orbit (β = 70.2°) as in the
+cold one (β = 0°).
+
+**Decision.**
+
+1. *Losses.* η = 0.80 with a range of 0.70 to 0.90 (`path_efficiency`). The heat goes to a
+   power board of its own next to the battery. Its mass of 100 g is that of the GomSpace P31u
+   (H. Kalita et al., IEEE Aerospace Conference 2020, p. 4). Its limits of −40 to +85 °C are
+   those of the ISISPACE ICEPS2 board without its battery (data sheet, p. 7).
+2. *Whole cells.* 75 % of a long face are 8.4 cells, so no real panel. Now a long face
+   carries 7 cells and an end 2, the numbers of the EnduroSat panels for a 3U and a 1U.
+3. *Coating.* Silver coated Teflon of 2 mil instead of 5 mil between the cells: 0.08 / 0.68
+   instead of 0.08 / 0.81. It reflects the Sun as well and loses less heat in the cold.
+4. *Payload mount.* Four titanium rods, 6 mm thick and 10 mm long, in series with the contacts:
+   0.065 W/K. The resistance of a contact is known to ±50 %. That of a rod follows from its
+   length and conductivity (NIST, Ti 6Al 4V), ±15 % assumed. In D-052 the mounts moved the
+   heater demand by 1.1 W. Contacts and rods now move the power draw by 0.14 and 0.13 W.
+5. *Rule for the payload.* Above |β| = 65° it runs for half of the time. That is 6.2 % of the
+   time in this orbit, about 23 days per year. It may run in one block of half an orbit.
+   The battery then gets 0.9 K hotter than with the heat spread evenly, which is still
+   cooler than while transmitting.
+6. *Two environments.* D-017 assigns an environment to a node by its time constant. Where the
+   uncertainty of the time constant reaches over a tabulated time, both environments count
+   and the worse value decides. The battery gets 896 and 1800 s. This costs about 1 K.
+7. *Battery limits in survival mode.* An orbit can only repeat if the battery is charged on
+   it. The charging limits of 0 to 45 °C hold there too, not the discharging limits of −20 to
+   60 °C.
+8. *An end at the Sun* is no longer an attitude that has to last. The cells then deliver up to
+   2.6 W less than loads, heaters and losses need. A full battery of 45 Wh, the pack of
+   the ISISPACE ICEPS2, bridges 17 hours, about 11 orbits.
+
+**Sources of the losses.** B. Molton's thesis on KySat-2 (Morehead State University, 2013)
+assumes 0.8 in the power budget (Table A.1). Its converters alone were measured at 0.69 and
+0.76 for 0.1 A and at 0.86 and 0.89 for 1 A (Tables 4.1 and 4.2). F. Meijering's thesis
+(TU Delft, 2024, p. 71) uses 0.9 for the converter between cells and battery. The product with
+the values at 1 A is 0.77 to 0.80.
+
+**Why an end at the Sun does not last.** A body that spins about its axis of least inertia
+and dissipates energy leaves that spin and ends up spinning about the axis of largest inertia
+(P. Likins, JPL TR 32-860, 1966, p. 4). For a 3U the axis of least inertia is the long one. In
+the final spin the ends sweep past the Sun. How long the transition takes is not computed.
+Cells on the ends cut the missing power but do not close it.
+
+**Options.** `python examples/cubesat_design.py --options`: what is left in K after the
+uncertainty allowance, and in W for the power. All with losses, heaters and the hottest
+orbits of both operating attitudes:
+
+| Option | Battery, hot | Payload, hot | Transceiver, hot | Long faces, cold | Ends, cold | Power (W) |
+|---|---:|---:|---:|---:|---:|---:|
+| D-052 design: 75 % cells, 5 mil, no cells on the ends | −5.8 | −0.8 | −4.2 | +4.1 | +7.0 | −0.41 |
+| 7 cells per long face, 5 mil, rods of 8 mm | −0.9 | +3.6 | +2.1 | −0.1 | +2.5 | −0.36 |
+| 7 cells per long face, 2 mil, rods of 10 mm | −4.6 | −0.8 | +0.1 | +1.6 | +3.5 | +0.09 |
+| **the same with the rule for the payload** | +1.2 | +7.2 | +0.1 | +1.6 | +3.5 | +0.09 |
+| 4 instead of 7 cells on +y and −y, 2 mil, rods of 14 mm, no rule | +4.0 | +7.3 | +10.1 | +1.0 | +2.4 | +0.21 |
+
+The sides +y and −y get almost no sunlight in the cold orbit and most of it in the hot one, so
+their cells mainly heat the battery. Four cells there leave more margin in the hot orbits and
+more power, without the rule of point 5. The price: the payload can then not run all the time
+near β = 0°, and only the faces with seven cells can point at the Sun. With seven cells on
+every face all panels are the same and any of them can point there. A rule for 23 days a
+year is the smaller price.
+
+**Result.** Every published limit holds with its allowance: 24 operating limits and four in
+survival mode, single nodes counted. The least is left at the transmitting transceiver, 0.1 K
+after 7.9 K of allowance. The hot battery keeps 1.2 K after 8.4 K. The cells have 0.66 W
+left where they are weakest, and 0.09 W over all input ranges. The verdicts are in the
+[report](examples/reports/cubesat_3u/report.md#4-are-the-requirements-met), the orbits behind them
+come from 2917 orbits of `python examples/cubesat_design.py --cases`. None of them lacks power.
+
+An efficiency of 0.8 instead of 1 takes 0.3 W more from the cells in the cold orbit, because
+the heaters then need 0.5 W less. While transmitting it makes the battery 8 K hotter.
+
+**Current tables.** They replace those of D-044, D-046, D-047 and D-052. °C, hottest / coldest
+where two values stand together.
+
+*Baseline against the limits,* `python examples/cubesat_requirements.py`, the node with the
+least margin of each part:
+
+| Limit | Reached | Margin | δ | Left | Numerical error | Verdict |
+|---|---:|---:|---:|---:|---:|---|
+| battery ≤ 45 | 47.9 | −2.9 | 8.0 | −10.9 | 0.03 | fail |
+| battery ≥ 0 | −14.6 | −14.6 | 5.6 | −20.2 | 0.14 | fail |
+| payload ≤ 50 | 46.9 | +3.1 | 7.4 | −4.2 | 0.07 | fail with allowance |
+| payload ≥ −10 | −25.5 | −15.5 | 4.5 | −20.0 | 0.19 | fail |
+| power board ≤ 85 | 55.9 | +29.1 | 9.2 | +19.9 | 0.03 | pass |
+| power board ≥ −40 | −16.5 | +23.5 | 6.1 | +17.4 | 0.11 | pass |
+| computer ≤ 65 | 59.7 | +5.3 | 7.5 | −2.2 | 0.05 | fail with allowance |
+| computer ≥ −25 | −17.1 | +7.9 | 4.7 | +3.2 | 0.18 | pass |
+| transceiver ≤ 60 | 68.6 | −8.6 | 8.0 | −16.6 | 0.07 | fail |
+| transceiver ≥ −20 | −18.7 | +1.3 | 4.3 | −3.0 | 0.22 | fail with allowance |
+| magnetorquer board ≤ 70 | 50.9 | +19.1 | 7.6 | +11.5 | 0.09 | pass |
+| magnetorquer board ≥ −40 | −25.7 | +14.3 | 4.2 | +10.1 | 0.30 | pass |
+| long faces ≤ 80 (+y) | 63.2 | +16.8 | 10.6 | +6.2 | 0.15 | pass |
+| long faces ≥ −40 (+z) | −40.9 | −0.9 | 3.8 | −4.7 | 0.74 | fail |
+| end faces ≤ 80 (−x) | 43.3 | +36.7 | 7.1 | +29.6 | 0.11 | pass |
+| end faces ≥ −40 (+x) | −32.6 | +7.4 | 4.1 | +3.3 | 0.50 | pass |
+| survival, battery ≤ 45 | 48.0 | −3.0 | 8.4 | −11.4 | 0.02 | fail |
+| survival, battery ≥ 0 | −19.5 | −19.5 | 5.1 | −24.6 | 0.16 | fail |
+| survival, payload ≤ 75 | 48.9 | +26.1 | 8.2 | +17.8 | 0.02 | pass |
+| survival, payload ≥ −10 | −28.0 | −18.0 | 4.5 | −22.4 | 0.20 | fail |
+
+*One node against five units* (D-044), `python examples/cubesat_boards.py`, 0.04 W/K:
+
+| Mode | Single node | Payload | Power board | Computer | Transceiver | Magnetorquer | Battery, before / after |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| hot operating | 51.7 | 51.0 | 57.0 | 56.1 | 54.8 | 51.3 | 51.8 / 54.3 |
+| hot transmit | 53.9 | 48.0 | 60.8 | 64.5 | 73.2 | 56.6 | 54.0 / 54.9 |
+| cold operating | −22.5 | −25.4 | −16.1 | −17.0 | −18.9 | −26.1 | −15.7 / −14.6 |
+| cold survival | −54.3 | −58.2 | −53.4 | −50.8 | −53.2 | −56.6 | −52.0 / −54.1 |
+
+*Case lists* (D-046), heaters off:
+
+| Part | Baseline: operating | survival | Selected: operating | survival |
+|---|---:|---:|---:|---:|
+| end faces | 43.3 / −32.5 | 47.6 / −37.4 | 25.8 / −34.5 | 26.7 / −36.1 |
+| long faces | 63.2 / −40.8 | 66.6 / −43.3 | 28.8 / −35.7 | 32.2 / −37.2 |
+| payload | 46.8 / −25.5 | 48.9 / −27.9 | 35.5 / −19.4 | 24.4 / −23.5 |
+| power board | 55.8 / −16.5 | 51.2 / −23.1 | 41.4 / −15.7 | 28.4 / −23.1 |
+| computer | 59.7 / −17.0 | 53.0 / −23.8 | 43.4 / −16.9 | 30.0 / −23.5 |
+| transceiver | 68.6 / −18.7 | 51.3 / −28.1 | 52.0 / −18.9 | 28.3 / −27.3 |
+| magnetorquer board | 50.9 / −25.6 | 49.2 / −33.2 | 31.7 / −26.0 | 27.3 / −31.8 |
+| battery | 47.9 / −14.6 | 48.0 / −19.5 | 35.4 / −15.1 | 25.4 / −21.6 |
+
+*Uncertainty of the baseline* (D-042), `--samples 256 --seed 817`, zero failures:
+
+| Case | Node | Nominal | Range shifts combined (K) | Sample std (K) | P05 / P50 / P95 |
+|---|---|---:|---:|---:|---|
+| hot transmit, maximum | battery | 47.9 | 8.0 | 4.34 | 41.2 / 47.7 / 55.4 |
+| hot transmit, maximum | transceiver | 67.1 | 8.2 | 4.43 | 60.1 / 66.9 / 73.9 |
+| cold operating, minimum | battery | −14.6 | 5.6 | 2.95 | −19.5 / −15.2 / −9.6 |
+| cold operating, minimum | magnetorquer board | −26.2 | 4.6 | 2.58 | −30.2 / −26.6 / −22.1 |
+| cold survival, minimum | battery | −19.5 | 5.1 | 2.78 | −24.0 / −20.1 / −15.1 |
+| cold survival, minimum | magnetorquer board | −33.8 | 4.2 | 2.33 | −37.5 / −34.1 / −30.0 |
+
+*One change at a time* (D-047), `python examples/cubesat_design.py`:
+
+| Design | Battery | Payload | Transceiver | Long faces, cold | End faces, cold | Heat: battery + payload + transceiver (W) | Power left (W) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 47.9 / −14.6 | 46.8 / −24.5 | 68.6 / −18.0 | −40.8 | −32.5 | 0.08 + 3.79 + 0.00 | −1.23 |
+| 6 cells per long face, rest white paint | 26.4 / −27.5 | 24.9 / −36.6 | 49.3 / −28.7 | −50.6 | −42.6 | 0.16 + 4.66 + 0.00 | −5.27 |
+| 7 cells per long face, rest silver Teflon | 28.9 / −25.5 | 27.4 / −34.3 | 51.4 / −26.4 | −47.7 | −40.1 | 0.18 + 4.37 + 0.00 | −4.33 |
+| 2 cells per end | 48.1 / −11.8 | 47.3 / −22.1 | 68.7 / −15.9 | −39.1 | −31.1 | 0.06 + 3.77 + 0.00 | −0.08 |
+| hard anodized ends | 48.3 / −9.5 | 47.5 / −20.2 | 68.6 / −14.3 | −37.9 | −30.2 | 0.00 + 3.17 + 0.00 | −0.38 |
+| bright interior | 58.0 / −9.1 | 51.4 / −19.7 | 85.6 / −7.2 | −44.7 | −32.5 | 0.00 + 1.91 + 0.00 | +0.98 |
+| battery in foil | 48.9 / −11.5 | 46.7 / −25.1 | 69.0 / −18.0 | −40.7 | −32.3 | 0.00 + 3.96 + 0.00 | −1.34 |
+| payload in foil, on standoffs | 58.7 / −10.4 | 60.0 / −15.3 | 69.6 / −20.2 | −45.5 | −38.5 | 0.68 + 0.06 + 0.01 | +2.17 |
+| transceiver strap 0.3 W/K | 46.9 / −15.8 | 46.7 / −24.7 | 54.1 / −32.4 | −40.0 | −33.9 | 0.00 + 2.92 + 1.95 | −2.24 |
+| edge contacts × 4 | 48.2 / −14.8 | 47.1 / −25.0 | 68.7 / −18.5 | −39.2 | −33.6 | 0.04 + 4.04 + 0.00 | −1.47 |
+| 4 mm panels | 47.9 / −13.3 | 46.5 / −20.8 | 67.7 / −12.5 | −31.4 | −25.6 | 0.22 + 3.34 + 0.00 | −0.88 |
+
+*Added up to the selected design:*
+
+| Design | Battery | Payload | Transceiver | Long faces, cold | End faces, cold | Heat: battery + payload + transceiver (W) | Power left (W) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 47.9 / −14.6 | 46.8 / −24.5 | 68.6 / −18.0 | −40.8 | −32.5 | 0.08 + 3.79 + 0.00 | −1.23 |
+| + hard anodized ends | 48.3 / −9.5 | 47.5 / −20.2 | 68.6 / −14.3 | −37.9 | −30.2 | 0.00 + 3.17 + 0.00 | −0.38 |
+| + 7 cells per long face, rest silver Teflon | 30.1 / −18.9 | 29.0 / −28.4 | 52.2 / −21.5 | −43.5 | −36.4 | 0.09 + 3.70 + 0.00 | −3.40 |
+| + 2 cells per end | 30.0 / −19.4 | 28.8 / −28.9 | 52.1 / −21.8 | −43.7 | −36.6 | 0.13 + 4.08 + 0.00 | −2.75 |
+| + payload in foil, on standoffs | 41.9 / −15.0 | 43.5 / −19.8 | 53.0 / −23.2 | −47.7 | −42.0 | 0.74 + 0.36 + 0.19 | +0.70 |
+| + 4 mm panels, edge contacts × 4 | 41.8 / −15.1 | 43.1 / −19.4 | 52.0 / −18.3 | −35.7 | −34.5 | 0.80 + 0.38 + 0.00 | +0.66 |
+| + payload on for half of the time above 65 deg | 35.4 / −15.1 | 35.5 / −19.4 | 52.0 / −18.3 | −35.7 | −34.5 | 0.80 + 0.38 + 0.00 | +0.66 |
+
+*Its heaters.* Demand in the coldest environment:
+
+| Heater | Demand (W) | Range (W) | Installed (W) | Duty | Duty with the range |
+|---|---:|---:|---:|---:|---:|
+| battery | 0.80 | 0.48 | 2.5 | 0.32 | 0.51 |
+| payload | 0.38 | 0.56 | 2.5 | 0.15 | 0.38 |
+| transceiver | 0.00 | 0.07 | 0.5 | 0.00 | 0.14 |
+
+*One heater fault at a time.* "Not possible" means that the cells cannot deliver the power, so
+the battery drains:
+
+| Orbit | Fault | Battery | Payload | Transceiver | Average heater power |
+|---|---|---:|---:|---:|---:|
+| hot operating | no fault | 33.8 to 34.2 | 32.8 to 33.6 | 27.3 to 28.9 | 0.00 + 0.00 + 0.00 |
+| hot operating | battery stuck on, without cutoff | 64.4 to 64.7 | 50.4 to 51.2 | 31.2 to 32.6 | 2.50 + 0.00 + 0.00 |
+| hot operating | battery stuck on, with cutoff | 33.8 to 34.2 | 32.8 to 33.6 | 27.3 to 28.9 | 0.00 + 0.00 + 0.00 |
+| hot operating | payload stuck on, without cutoff | 52.4 to 52.8 | 56.0 to 56.8 | 30.3 to 31.7 | 0.00 + 2.50 + 0.00 |
+| cold operating | no fault | 1.8 to 5.3 | −8.1 to −4.1 | −16.2 to −6.5 | 0.81 + 0.46 + 0.00 |
+| cold operating | battery stuck off | −5.5 to −4.1 | −8.1 to −4.8 | −17.2 to −7.2 | 0.00 + 1.01 + 0.00 |
+| cold operating | battery stuck on, without cutoff | not possible |  |  |  |
+| cold operating | battery stuck on, with cutoff | 5.7 to 8.3 | −8.0 to −3.2 | −15.8 to −6.3 | 1.19 + 0.16 + 0.00 |
+| cold operating | payload stuck off | 1.8 to 5.3 | −10.1 to −6.9 | −16.4 to −6.7 | 1.05 + 0.00 + 0.00 |
+| cold operating | payload stuck on, without cutoff | not possible |  |  |  |
+| cold operating | payload stuck on, with cutoff | 1.9 to 5.4 | −4.2 to −1.8 | −15.9 to −6.4 | 0.59 + 0.89 + 0.00 |
+
+Every heater keeps its cutoff. Without it a stuck one takes the hot battery above 50 °C or
+drains it in the cold orbit. If the heater of the payload fails, the payload ends 0.1 K below
+its limit.
+
+**Alternatives.**
+
+- *Four cells on +y and −y.* See the table of options. It stays the way out if the margin of
+  the transceiver or of the power turns out too thin.
+- *Leave the losses out.* Simpler, and wrong on both sides of the temperature range.
+- *Keep ±50 % on the whole payload mount.* The mount is now designed to insulate. Its
+  resistance is mostly that of the rods.
+- *Always take the shorter averaging time.* Too hard on nodes that are clearly slower.
+- *Heaters strong enough for an end at the Sun.* They would need 2.6 W more than the cells
+  deliver there. A heater moves heat, it does not add any.
+- *Relax an input until a limit holds.* Not done. Two things did become easier, each for its
+  own reason: the payload mount has a narrower range because it is another mount (point 4),
+  and an end at the Sun does not have to last (point 8). The battery limits in survival mode
+  and the losses made it harder.
+
+**Limits.**
+
+- 0.1 K and 0.09 W are thin. They hold for a transmitter that is on all the time and for 30 %
+  efficient cells. Ageing and temperature of the cells are not in the model.
+- The losses are constant. Real converters are worst at small currents.
+- In the hottest orbit there is no eclipse, so the battery is not cycled. Losses inside the
+  battery are not modelled anywhere.
+- With the payload on all the time and β near 0° the cells just cover the hot operating mode.
+- The payload rule needs an operator or software that knows β.
+- Rods of 6 mm carry the payload here. Their strength at launch has not been checked.

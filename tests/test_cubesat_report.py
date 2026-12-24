@@ -71,7 +71,8 @@ def test_heat_paths_of_every_node_add_up_to_zero(stored: evidence.Evidence) -> N
     assert len(sums) == 2 * len(evidence.boards.NODES)
     assert max(map(abs, sums.values())) < 0.005
     heaters = sum(r["heat [W]"] for r in stored.heat if r["from"] == "heater")
-    assert heaters == pytest.approx(1.77, abs=0.05)  # the demand of D-052
+    # thermostats hold a little more than the constant 1.18 W of D-053
+    assert 1.18 < heaters < 1.35
 
 
 def test_interval_of_a_quantile_from_ranks() -> None:
@@ -166,7 +167,7 @@ def test_a_model_choice_larger_than_the_margin_is_an_open_point(
 def test_curves_beyond_the_table_are_measured(stored: evidence.Evidence) -> None:
     operating = [r for r in stored.requirements if not r["requirement"].startswith("SURVIVAL")]
     before = report.outside(stored, operating)
-    assert 0.0 < before < 1.0
+    assert 0.0 < before < 2.5
     rows = [dict(r) for r in stored.temperatures]
     battery = next(r for r in operating if r["requirement"] == "MAX battery")
     rows[5]["battery [degC]"] = battery["reached [degC]"] + 4.0
@@ -200,7 +201,7 @@ def test_pages_without_matplotlib(
 
 def test_short_passes_are_cooler_than_constant_transmission(stored: evidence.Evidence) -> None:
     """The transmitter is on for PASS_S per orbit in one of the model assumptions."""
-    short = evidence.hottest_transceiver_with_short_passes()
+    short = evidence.hottest_with_short_passes(evidence.HOTTEST_TRANSCEIVER, "transceiver")
     x = evidence.design_study.nominal(evidence.DESIGN)
     always = evidence.outputs(x, {})["transceiver hottest"]
     row = next(r for r in stored.assumptions if r["assumption"] == "Transmits all the time")
@@ -208,3 +209,21 @@ def test_short_passes_are_cooler_than_constant_transmission(stored: evidence.Evi
         row["transceiver hottest, low"], rel=0, abs=evidence.TOLERANCE
     )
     assert short < always
+
+
+def test_shares_of_cells_are_shown_as_numbers_of_cells() -> None:
+    share = evidence.boards.share
+    assert report.covered("cells", share(7, "+y")) == "62 %, 7 cells"
+    assert report.covered("end_cells", share(2, "+x")) == "60 %, 2 cells"
+    assert report.covered("cells", 1.0) == "100 %"
+    assert report.covered("standoff", 0.01) is None
+
+
+def test_the_thinnest_margins_are_named(stored: evidence.Evidence) -> None:
+    operating = [r for r in stored.requirements if not r["requirement"].startswith("SURVIVAL")]
+    assert all(r["verdict"] == "pass" for r in stored.requirements if r["limit [degC]"] != "")
+    text_ = report.not_passed(operating)
+    assert "hot transceiver with 0.1 K" in text_ and "hot battery with 1.2 K" in text_
+    broken = [dict(r) for r in operating]
+    broken[0]["verdict"] = "fail"
+    assert "Hottest battery" in report.not_passed(broken)

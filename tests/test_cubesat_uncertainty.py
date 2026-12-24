@@ -34,6 +34,7 @@ OTHER = {
     "battery_capacity": 1.1,
     "stack_power": 1.05,
     "battery_power": 0.95,
+    "path_efficiency": 0.75,
 }
 
 
@@ -46,17 +47,17 @@ def test_every_input_reaches_the_model() -> None:
     assert C["battery"] == pytest.approx(1.1 * d.C_battery)
     assert sum(C[unit] for unit in boards.UNITS) == pytest.approx(0.9 * d.C_stack)
     G = {(g.a, g.b): g.G for g in model.conductors}
-    assert G["battery", "payload"] == G["battery", "obc"] == pytest.approx(d.G_battery / 2.8)
+    assert G["battery", "payload"] == G["battery", "converter"] == pytest.approx(d.G_battery / 2.8)
     assert G["-x", "payload"] == G["+x", "magnetorquer"] == pytest.approx(d.G_mount / 0.8)
     pairs = tuple(zip(boards.UNITS, boards.UNITS[1:], strict=False))
-    assert [G[pair] for pair in pairs] == [0.05] * 3
+    assert [G[pair] for pair in pairs] == [0.05] * 4
     # an edge: 1.25 times the contact resistance, unchanged plates
     before = {(a, b): g for a, b, g in cube.conductors()}
     for edge, contact in ((("+y", "+z"), "long"), (("-z", "+x"), "short")):
         added = 0.25 / cube.value(f"G_contact_{contact}_edge")
         assert 1 / G[edge] == pytest.approx(1 / before[edge] + added)
     R = {(r.a, r.b): r.R for r in model.radiative_links}
-    assert R["battery", "payload"] == R["battery", "obc"] == pytest.approx(0.6 * d.R_battery)
+    assert R["battery", "payload"] == R["battery", "converter"] == pytest.approx(0.6 * d.R_battery)
     assert R["+y", "space"] == pytest.approx(0.80 * cube.area("+y"))
     assert R["-x", "space"] == pytest.approx(0.74 * cube.area("-x"))
     units = tuple((unit, cube.value(f"{unit}_length")) for unit in boards.UNITS)
@@ -135,8 +136,9 @@ def test_a_power_range_changes_heat_and_electricity_together(
         study.response(study.SETTING["cold operating"], steps=90)(
             study.NOMINAL | {"stack_power": 1.1}
         )
-    power = study.COLD.power
-    assert seen["used"] == pytest.approx(1.1 * (2.25 - power["battery"]) + power["battery"])
+    battery = study.COLD.loads["battery"]
+    # with the losses on the way from the cells
+    assert seen["used"] == pytest.approx((1.1 * (2.25 - battery) + battery) / 0.8)
     assert seen["delivered"] == pytest.approx(seen["used"])
 
 

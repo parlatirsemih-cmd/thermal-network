@@ -21,7 +21,7 @@ HOT, TRANSMIT, COLD, HOT_SURVIVAL, SURVIVAL = study.MODES
 def test_power_modes_add_up_to_the_published_totals() -> None:
     assert [round(m.load_w, 12) for m in study.MODES] == [4.25, 5.77, 2.25, 0.59, 0.59]
     model = boards.build(dict.fromkeys(boards.NODES, 280.0), power=SURVIVAL.power)
-    assert model.loads().sum() == pytest.approx(0.59)
+    assert model.loads().sum() == pytest.approx(0.59 / 0.8) == pytest.approx(SURVIVAL.draw_w)
 
 
 @pytest.mark.parametrize("attitude", study.ATTITUDES)
@@ -78,7 +78,7 @@ def test_refinement_follows_an_extreme_to_the_edge_of_enough_power(
         return cube.Run(np.zeros(1), np.full((1, len(boards.NODES)), 300.0 - key[2]), 1, 0.0)
 
     monkeypatch.setattr(study, "solve", fake)
-    result = study.sweep(COLD, "nadir", {"battery": 1800.0}, [0.0, 15.0, 30.0, 45.0])
+    result = study.sweep(COLD, "nadir", {"battery": (1800.0,)}, [0.0, 15.0, 30.0, 45.0])
     found = result.extreme("battery")
     assert found is not None and 31.3 - cube.BETA_STEP_MIN <= found[1][2] <= 31.3
     assert result.runs[1800.0, "cold_olr", 45.0] is None
@@ -86,15 +86,17 @@ def test_refinement_follows_an_extreme_to_the_edge_of_enough_power(
 
 def test_a_mode_without_any_usable_orbit_has_no_extreme(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(study, "solve", lambda *args, **kwargs: None)
-    result = study.sweep(HOT, "nadir", {"battery": 1800.0}, [0.0, 45.0])
+    result = study.sweep(HOT, "nadir", {"battery": (1800.0,)}, [0.0, 45.0])
     assert result.extreme("battery") is None and study.step_error(result) == 0.0
 
 
 def test_required_attitudes_and_limits_of_each_mode() -> None:
     assert HOT.attitudes == TRANSMIT.attitudes == COLD.attitudes == study.OPERATING
-    assert HOT_SURVIVAL.attitudes == SURVIVAL.attitudes == tuple(study.ATTITUDES)
+    assert HOT_SURVIVAL.attitudes == SURVIVAL.attitudes == study.SURVIVING
+    assert set(study.ATTITUDES) - set(study.SURVIVING) == {"+x end to Sun", "-x end to Sun"}
     assert HOT.limit("battery") == 45 and COLD.limit("battery") == 0
-    assert HOT_SURVIVAL.limit("battery") == 60 and SURVIVAL.limit("battery") == -20
+    # the battery is charged on every orbit that repeats (D-053)
+    assert HOT_SURVIVAL.limit("battery") == 45 and SURVIVAL.limit("battery") == 0
     assert COLD.limit("long faces") == -40 and SURVIVAL.limit("obc") is None
 
 
@@ -104,7 +106,7 @@ def test_the_battery_covers_a_short_transmission_only() -> None:
     key = (study.ORBIT_AVERAGE, "hot_olr", 0.0)
     output = study.cell_output("nadir", key, half)
     assert output == pytest.approx(0.5 * study.cell_output("nadir", key))
-    assert HOT.load_w > output
+    assert HOT.draw_w > output
     assert study.cell_load(HOT, "nadir", key, half) is None
     assert study.cell_load(TRANSMIT, "nadir", key, half) == output
     assert study.solve(HOT, "nadir", key, 90, half) is None
@@ -117,7 +119,30 @@ def test_power_is_judged_over_an_orbit_not_in_a_short_extreme() -> None:
     half = boards.Design(cells=0.75)
     short, average = ((t, "cold_albedo", 0.0) for t in (128.0, study.ORBIT_AVERAGE))
     low, output = (study.cell_output("nadir", key, half) for key in (short, average))
-    extra = 0.5 * (low + output) - COLD.load_w
-    assert low < COLD.load_w + extra < output
+    extra = 0.5 * (low + output) - COLD.draw_w
+    assert low < COLD.draw_w + extra < output
     assert study.cell_load(COLD, "nadir", short, half, extra) == low
-    assert study.cell_load(COLD, "nadir", short, half, output - COLD.load_w + 0.01) is None
+    assert study.cell_load(COLD, "nadir", short, half, output - COLD.draw_w + 0.01) is None
+
+
+def test_a_node_near_a_tabulated_time_gets_both_environments() -> None:
+    """The time constant of the battery is 1832 s, but its inputs move it below 1800 s."""
+    tau = study.time_constants()
+    times = study.averaging_times()
+    assert 1800 < tau["battery"] < 1900 and times["battery"] == (896.0, 1800.0)
+    assert study.time_constants(x={"battery_capacity": 0.75})["battery"] < 1800
+    # far from the next tabulated time nothing changes
+    assert 170 < tau["obc"] < 412 and times["obc"] == (128.0,)
+    for node, chosen in times.items():
+        assert study.averaging_time(tau[node]) in chosen
+
+
+def test_the_more_extreme_of_both_environments_counts() -> None:
+    runs = {
+        (t, "hot_olr", 0.0): cube.Run(np.zeros(1), np.full((1, len(boards.NODES)), T), 1, 0.0)
+        for t, T in ((896.0, 310.0), (1800.0, 305.0), (128.0, 400.0))
+    }
+    sweep = study.Sweep(HOT, "nadir", {"battery": (896.0, 1800.0)}, runs=dict(runs))
+    found = sweep.extreme("battery")
+    assert found is not None and found[1][0] == 896.0
+    assert found[0] == pytest.approx(310.0 - 273.15)

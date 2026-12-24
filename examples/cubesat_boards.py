@@ -1,14 +1,18 @@
-"""The 3U network with the electronics stack as four units (D-044).
+"""The 3U network with the electronics stack as five units (D-044, D-053).
 
-From -x to +x: payload, battery, on-board computer, transceiver, magnetorquer
-board. Everything else is the network of cubesat_3u.py. The mass of the stack and
-its mounts to the end faces are unchanged, so the difference between the two
-networks comes from the split alone.
+From -x to +x: payload, battery, power board, on-board computer, transceiver,
+magnetorquer board. Everything else is the network of cubesat_3u.py. The mass of the
+stack and its mounts to the end faces are unchanged, so the difference between the
+two networks comes from the split alone.
 
 Neighbouring units exchange heat through spacers and connector and by radiation
-between their facing sides. The battery sits between payload and computer. Half
+between their facing sides. The battery sits between payload and power board. Half
 of its mount and half of its surface go to each of them, and the spacers of the
 gap pass by it.
+
+Converters and wires lose a part of the electricity on its way from the cells to the
+loads. The cells have to deliver it as well, and it becomes heat on the power board
+(``with_losses``).
 
     python examples/cubesat_boards.py   (half a minute)
 
@@ -29,8 +33,9 @@ from cubesat_interior import interior
 
 from thermal_network import CircularOrbit, Environment, Heater, Model, design_environments
 
-UNITS = ("payload", "obc", "transceiver", "magnetorquer")
+UNITS = ("payload", "converter", "obc", "transceiver", "magnetorquer")
 NODES = (*cube.FACES, *UNITS, "battery")
+HIGH_BETA = 65.0  # deg, above it a design can run its payload for a part of the time (D-053)
 
 
 @dataclass(frozen=True)
@@ -59,6 +64,28 @@ class Inputs(cube.ThermalInputs):
 DEFAULTS = Inputs()
 
 
+def with_losses(
+    loads: Mapping[str, float], efficiency: float = value("path_efficiency")
+) -> dict[str, float]:
+    """Heat [W] per node: the loads, and on the power board what is lost on the way to
+    them. The sum is the electricity that the cells deliver on orbit average."""
+    if not 0 < efficiency <= 1:
+        raise ValueError("path efficiency must be in (0, 1]")
+    lost = sum(loads.values()) * (1.0 / efficiency - 1.0)
+    return dict(loads) | {"converter": loads.get("converter", 0.0) + lost}
+
+
+def share(count: int, face: str) -> float:
+    """Share of a face that this number of cells covers."""
+    return count * value("cell_area") / cube.area(face)
+
+
+def standoffs(length: float) -> float:
+    """Four titanium rods side by side, without their contacts [W/K]."""
+    area = math.pi / 4 * value("standoff_diameter") ** 2
+    return 4 * value("ti_conductivity") * area / length
+
+
 def board_exchange_area(eps: float = DEFAULTS.board_eps) -> float:
     """Two facing boards with a narrow gap: grey parallel plates [m^2]."""
     return value("board_side") ** 2 / (2.0 / eps - 1.0)
@@ -74,15 +101,18 @@ class Design:
 
     name: str = "baseline"
     cells: float = 1.0  # share of the long faces covered with cells
+    side_cells: float | None = None  # the same on +y and -y only, None: as the other two
     rest: str = "white"  # coating of the share without cells
+    end_cells: float = 0.0  # share of the end faces covered with cells
     end: str = "end"  # coating of the end faces
     inner: str = "inner"  # coating of the interior
     battery_foil: bool = False
     payload_foil: bool = False
-    G_payload: float | None = None  # mount of the payload [W/K]
+    standoff: float | None = None  # length of the standoffs under the payload [m]
     G_strap: float = 0.0  # transceiver to the long faces [W/K]
     edge_joints: float = 1.0  # factor on the contacts of all panel edges
     t_long: float = value("t_long_face")  # thickness of the long faces [m]
+    payload_duty: float = 1.0  # share of the time that the payload runs above HIGH_BETA
     heaters: tuple[Heater, ...] = ()
 
     def inputs(self, x: Mapping[str, float] | None = None) -> Inputs:
@@ -95,9 +125,15 @@ class Design:
             kind = name.split("_")[1]
             return x.get(name, value(f"{coating}_{kind}"))
 
-        def face(kind: str) -> float:
-            bare = optical(f"rest_{kind}", self.rest) if self.cells < 1 else 0.0
-            return self.cells * optical(f"cell_{kind}", "cell") + (1 - self.cells) * bare
+        def face(kind: str, cells: float) -> float:
+            bare = optical(f"rest_{kind}", self.rest) if cells < 1 else 0.0
+            return cells * optical(f"cell_{kind}", "cell") + (1 - cells) * bare
+
+        def end(kind: str) -> float:
+            bare = optical(f"end_{kind}", self.end)
+            if not self.end_cells:
+                return bare
+            return self.end_cells * optical(f"cell_{kind}", "cell") + (1 - self.end_cells) * bare
 
         foil = x.get("foil_eps", value("foil_eps"))
         board = x.get("board_eps", d.board_eps)
@@ -106,15 +142,20 @@ class Design:
             pair = 1.0 / (1.0 / foil + 1.0 / board - 1.0)
             R_battery *= pair / value("battery_eps_eff")
         mounts = x.get("stack_resistance", 1.0)
+        payload = mounts / d.G_mount
+        if self.standoff:  # in series with the contacts
+            payload += x.get("standoff_resistance", 1.0) / standoffs(self.standoff)
+        side = self.side_cells
         return Inputs(
-            cell_alpha=face("alpha"),
-            cell_eps=face("eps"),
-            end_alpha=optical("end_alpha", self.end),
-            end_eps=optical("end_eps", self.end),
+            cell_alpha=face("alpha", self.cells),
+            cell_eps=face("eps", self.cells),
+            sides=None if side is None else (face("alpha", side), face("eps", side), side),
+            end_alpha=end("alpha"),
+            end_eps=end("eps"),
             inner_eps=optical("inner_eps", self.inner),
             edge_joints=self.edge_joints / x.get("edge_resistance", 1.0),
             G_mount=d.G_mount / mounts,
-            G_payload=(self.G_payload or d.G_mount) / mounts,
+            G_payload=1.0 / payload,
             G_strap=self.G_strap / mounts,
             G_battery=d.G_battery / x.get("battery_resistance", 1.0),
             R_battery=R_battery * x.get("battery_view", 1.0),
@@ -124,11 +165,18 @@ class Design:
             payload_eps=foil if self.payload_foil else None,
             t_long=self.t_long,
             board_eps=board,
+            cells_long=self.cells,
+            cells_end=self.end_cells,
         )
+
+    def loads(self, loads: Mapping[str, float], beta: float) -> dict[str, float]:
+        """Orbit-average electricity [W] per node, with the rule for the payload."""
+        duty = self.payload_duty if abs(beta) > HIGH_BETA else 1.0
+        return dict(loads) | {"payload": duty * loads.get("payload", 0.0)}
 
     def cell_output(self, u: cube.UnitTables, env: Environment) -> float:
         """Largest orbit-average electrical power of the cells [W]."""
-        return self.cells * cube.cell_output(u, env)
+        return cube.cell_output(u, env, self.inputs())
 
 
 BASELINE = Design()
@@ -211,9 +259,9 @@ def main(steps: int = 180) -> None:
             continue
         attitude, (averaging, environment, beta) = orbits[mode.name]
         env = design_environments(value("inclination"), averaging)[environment]
-        table = cube.case_table(cases.units(attitude, beta), env, load_w=mode.load_w)
+        table = cube.case_table(cases.units(attitude, beta), env, load_w=mode.draw_w)
         period = CircularOrbit(value("altitude"), beta).period
-        total = {"stack": mode.load_w - mode.power["battery"], "battery": mode.power["battery"]}
+        total = {"stack": mode.draw_w - mode.power["battery"], "battery": mode.power["battery"]}
         one = cube.periodic_run(table, period, steps, builder=partial(cube.build, power=total))
         print(f"| {mode.name} | one node | {_row(one, [6] * len(UNITS) + [7], mode.hot)} |")
         for G in (0.01, value("G_boards"), 0.1, 0.2):

@@ -24,14 +24,39 @@ Sources:
   "iMTQ Magnetorquer Board" (isispace.nl/?p=2384): -40 to +70 degC, 196 g, below 1.2 W.
   "Satellite Solar Panels" (isispace.nl/product/small-satellite-solar-panels):
   -40 to +80 degC, cells of 30 %, 1.2 to 2.0 mm thick.
+  "Compact Electrical Power System" (isispace.nl/product/compact-electrical-power-system),
+  read on 2026-12-24: 45 Wh for the pack of four cells. Its data sheet ISIS-ICEPS2-DSH-0001,
+  issue 1.2, July 2024, p. 7: -40 to +85 degC for the board without the battery. The battery
+  has the limits of GOMSPACE: 0 to 45 degC charging (up to 800 mA below 10 degC), -20 to
+  60 degC discharging.
+  isispace.nl/wp-content/uploads/2025/01/ISIS-ICEPS2-DSH-0001-ICEPS2_Datasheet-01_02.pdf
 - GOMSPACE: "NanoPower Battery 3500 mAh", data sheet DS 1076871, revision 1.0.0,
   January 2026, Table 2.1: one lithium-ion cell for small satellites.
+- KALITA: H. Kalita et al., "Design and Analysis of a Mechanical Hopping Mechanism Suited
+  for Exploring Low-gravity Environments", IEEE Aerospace Conference 2020, p. 4: 100 g for
+  the power board NanoPower P31u of GomSpace.
+  www.spacetrex.arizona.edu/IEEE_Aero_2020_kalita2x.pdf
+- ENDUROSAT: product catalogue of February 2022, table of the solar panels: 7 cells on
+  the panel of a 3U, 2 cells on that of a 1U, which has the size of an end face.
+  endurosat.com/wp-content/uploads/2022/02/Endurosat_Product_Catalogue_02_22.pdf
+- AZUR: AZUR SPACE, data sheet "TJ 3G30-Advanced (8x8)", BDB 00010892-01-00: 60.35 cm^2
+  for a cell of 80 x 80 mm (p. 2). A cell of 40 x 80 mm is half of it.
+  azurspace.com/media/uploads/file_links/file/bdb_00010892-01-00_tj3g30-advanced_8x8.pdf
+- KYSAT: B. Molton, "KySat-2 Electrical Power System Design and Analysis", MSc thesis,
+  Morehead State University, 2013. Table A.1 (p. 60): conversion efficiency of 0.8 in the
+  power budget, in sunlight and in eclipse. Tables 4.1 and 4.2 (pp. 45-46), measured: the
+  converters alone reach 0.69 and 0.76 at 0.1 A, 0.86 and 0.89 at 1 A (3.3 V and 5 V).
+  scholarworks.moreheadstate.edu/msu_theses_dissertations/83
+- MEIJERING: F. Meijering, "Modular Thermal Analysis for CubeSats and PocketQubes", MSc
+  thesis, TU Delft, 2024, p. 71: 0.9 for the converter between cells and battery.
+  repository.tudelft.nl/record/uuid:74339e69-0fdb-4ce9-96d1-a909e729fb96
 - DELFT: D. Patadia, "Reduced Thermal Modeling and Material Property Database for
   CubeSat Thermal Analysis", MSc thesis, TU Delft, April 2026, section 5.4
   (pp. 56-59): heat flow between two boards in vacuum. 0.04 W/K for four
   spacers and one connector together, 0.01 to 0.1 W/K with the measurement errors.
-- NIST: NIST Cryogenic Materials Property Database, "6061-T6 Aluminum"
-  (trc.nist.gov/cryogenics/materials), log-polynomial fits valid 4-300 K;
+- NIST: NIST Cryogenic Materials Property Database, "6061-T6 Aluminum" and "Ti 6Al 4V"
+  (trc.nist.gov/cryogenics/materials), log-polynomial fits valid 4-300 K (titanium
+  20-300 K, error 2 %);
   curve-fit error 0.5 % (conductivity) and 5 % (specific heat). Evaluated at
   293.15 K and used as constants. The specific-heat fit gives 943 J/(kg K)
   at 293 K, 5 % above pure aluminium in the NIST-JANAF tables (Al-002,
@@ -84,8 +109,11 @@ UNITS = {
     "altitude": "m",
     "inclination": "deg",
     "obliquity": "deg",
+    "ti_conductivity": "W/(m K)",
+    "cell_area": "m^2",
+    "battery_energy": "W h",
     # last words
-    **dict.fromkeys(("length", "width", "side", "size", "thickness"), "m"),
+    **dict.fromkeys(("length", "width", "side", "size", "thickness", "diameter"), "m"),
     **dict.fromkeys(("alpha", "eps", "efficiency"), "1"),
     "mass": "kg",
     "power": "W",
@@ -100,6 +128,9 @@ def _nist_fit(T: float, coefficients: tuple[float, ...]) -> float:
 
 NIST_K_6061 = (0.07918, 1.0957, -0.07277, 0.08084, 0.02803, -0.09464, 0.04179, -0.00571, 0.0)
 NIST_CP_6061 = (46.6467, -314.292, 866.662, -1298.3, 1162.27, -637.795, 210.351, -38.3094, 2.96344)
+NIST_K_TI = (
+    -5107.8774, 19240.422, -30789.064, 27134.756, -14226.379, 4438.2154, -763.07767, 55.796592,
+)  # fmt: skip
 NIST_SOURCE = "NIST cryogenic materials database, 6061-T6, fit at 293.15 K"
 
 DATA: dict[str, Datum] = {
@@ -124,30 +155,38 @@ DATA: dict[str, Datum] = {
     "white_eps": coating(0.88, "KAUDER Table 4.2 (p. 41), Aeroglaze A276"),
     "teflon_alpha": Datum(0.08, "KAUDER Table 4.9 (p. 49), Teflon, silver backing, 5 mil"),
     "teflon_eps": coating(0.81, "KAUDER Table 4.9 (p. 49), Teflon, silver backing, 5 mil"),
+    "teflon2_alpha": Datum(0.08, "KAUDER Table 4.9 (p. 49), Teflon, silver backing, 2 mil"),
+    "teflon2_eps": coating(0.68, "KAUDER Table 4.9 (p. 49), Teflon, silver backing, 2 mil"),
     "hard_alpha": Datum(0.90, "KAUDER Table 4.4 (p. 43), Hard Anodize, Aluminum 6061-T6"),
     "hard_eps": coating(0.86, "KAUDER Table 4.4 (p. 43), Hard Anodize, Aluminum 6061-T6"),
     "bright_eps": coating(0.14, "KAUDER Table 4.5 (p. 44), Alodyne Aluminum 6061-T2", metal=True),
     "foil_eps": coating(0.03, "KAUDER Table 4.9 (p. 49), 425-3M Aluminum Foil tape", metal=True),
     # upper limit of the electrical output (D-020, D-046)
     "cell_efficiency": Datum(0.30, "ISISPACE, solar panels, and AFRL p. 27"),
+    "cell_area": Datum(60.35e-4 / 2, "AZUR, half of a cell of 8 x 8 cm"),  # m^2, one cell
+    # electricity that reaches the loads / electricity that leaves the cells (D-053)
+    "path_efficiency": Datum(0.80, "KYSAT Table A.1; MEIJERING p. 71 times KYSAT Tables 4.1, 4.2"),
     # --- internal units
     "stack_mass": Datum(0.8, ILLUSTRATIVE),  # kg; specific heat taken as aluminium's
     "stack_power": Datum(2.0, ILLUSTRATIVE),  # W
     "stack_size": Datum(0.08, ILLUSTRATIVE),  # m, square cross-section
     "stack_length": Datum(0.25, ILLUSTRATIVE),  # m
-    "battery_mass": Datum(0.25, ILLUSTRATIVE),  # kg
+    "battery_mass": Datum(0.25, ILLUSTRATIVE),  # kg, about one pack of four cells
     "battery_specific_heat": Datum(1000.0, ILLUSTRATIVE),  # J/(kg K)
     "battery_power": Datum(0.3, ILLUSTRATIVE),  # W
     # battery pack inside the stack: its whole surface radiates to the boards (D-041)
     "battery_side": Datum(0.09, ILLUSTRATIVE),  # m, square pack
     "battery_thickness": Datum(0.02, ILLUSTRATIVE),  # m
     "battery_eps_eff": Datum(0.75, ILLUSTRATIVE),  # pack and boards together, view factor 1
-    # --- the stack as four units, examples/cubesat_boards.py (D-044)
+    "battery_energy": Datum(45.0, "ISISPACE, power system, four cells"),  # W h, full pack
+    # --- the stack as five units, examples/cubesat_boards.py (D-044, D-053)
     "payload_length": Datum(0.13, ILLUSTRATIVE),  # m along x, adds up to stack_length
-    "obc_length": Datum(0.04, ILLUSTRATIVE),
-    "transceiver_length": Datum(0.04, ILLUSTRATIVE),
-    "magnetorquer_length": Datum(0.04, ILLUSTRATIVE),
+    "converter_length": Datum(0.03, ILLUSTRATIVE),
+    "obc_length": Datum(0.03, ILLUSTRATIVE),
+    "transceiver_length": Datum(0.03, ILLUSTRATIVE),
+    "magnetorquer_length": Datum(0.03, ILLUSTRATIVE),
     "payload_mass": Datum(1.000, "AFRL Table 3.21"),  # kg, only the proportions are used
+    "converter_mass": Datum(0.100, "KALITA, power board P31u"),
     "obc_mass": Datum(0.096, "AFRL Table 3.21"),
     "transceiver_mass": Datum(0.078, "AFRL Table 3.21"),
     "magnetorquer_mass": Datum(0.196, "AFRL Table 3.21"),
@@ -181,6 +220,9 @@ DATA: dict[str, Datum] = {
     "G_contact_short_edge": Datum(0.15, ILLUSTRATIVE),  # joint along a 0.10 m edge
     "G_stack_end_face": Datum(0.3, ILLUSTRATIVE),  # stack to each end face (mounting)
     "G_battery_stack": Datum(0.05, ILLUSTRATIVE),  # weak on purpose: a slow mode
+    # four standoffs under the payload (D-053)
+    "ti_conductivity": Datum(_nist_fit(293.15, NIST_K_TI), "NIST, Ti 6Al 4V, fit at 293.15 K"),
+    "standoff_diameter": Datum(6e-3, ILLUSTRATIVE),  # m, solid rod
     # --- operating limits (D-046) [degC]
     "limit_long_face": Datum(-40.0, "ISISPACE, solar panels, and AFRL Table 4.6"),
     "limit_long_face_max": Datum(80.0, "ISISPACE, solar panels"),
@@ -188,6 +230,8 @@ DATA: dict[str, Datum] = {
     "limit_end_face_max": Datum(80.0, "AFRL Table 4.6, structure"),
     "limit_payload": Datum(-10.0, "AFRL Table 4.6, payload, chosen arbitrarily there"),
     "limit_payload_max": Datum(50.0, "AFRL Table 4.6, payload, chosen arbitrarily there"),
+    "limit_converter": Datum(-40.0, "ISISPACE, power system, p. 7"),
+    "limit_converter_max": Datum(85.0, "ISISPACE, power system, p. 7"),
     "limit_obc": Datum(-25.0, "ISISPACE, computer, and AFRL Table 4.6"),
     "limit_obc_max": Datum(65.0, "ISISPACE, computer, and AFRL Table 4.6"),
     "limit_transceiver": Datum(-20.0, "ISISPACE, transceiver, and AFRL Table 4.6"),
@@ -201,8 +245,9 @@ DATA: dict[str, Datum] = {
     # --- survival limits, where one is published [degC]
     "survival_limit_payload": Datum(-10.0, "AFRL Table 4.6, payload, chosen arbitrarily there"),
     "survival_limit_payload_max": Datum(75.0, "AFRL Table 4.6, payload, chosen arbitrarily there"),
-    "survival_limit_battery": Datum(-20.0, "GOMSPACE Table 2.1, discharging"),
-    "survival_limit_battery_max": Datum(60.0, "GOMSPACE Table 2.1, discharging"),
+    # an orbit that repeats charges the battery every time, so the charging limits hold (D-053)
+    "survival_limit_battery": Datum(0.0, "GOMSPACE Table 2.1, charging"),
+    "survival_limit_battery_max": Datum(45.0, "GOMSPACE Table 2.1, charging"),
     # --- orbit
     "altitude": Datum(400e3, ILLUSTRATIVE),  # m
     "inclination": Datum(51.6, ILLUSTRATIVE),  # deg

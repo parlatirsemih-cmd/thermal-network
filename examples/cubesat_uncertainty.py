@@ -34,9 +34,9 @@ HOT, TRANSMIT, COLD, HOT_SURVIVAL, SURVIVAL = cases.MODES
 Orbit = tuple[cases.Mode, str, cases.Key]  # power mode, attitude, environment and beta
 SETTING: dict[str, Orbit] = {
     # the orbits that set the battery's envelope in examples/cubesat_cases.py
-    "hot transmit": (TRANSMIT, "nadir", (1800.0, "hot_olr", 70.218)),
+    "hot transmit": (TRANSMIT, "nadir", (896.0, "hot_olr", 70.218)),
     "cold operating": (COLD, "nadir", (1800.0, "cold_olr", 0.0)),
-    "cold survival": (SURVIVAL, "+x end to Sun", (1800.0, "cold_olr", 60.432)),
+    "cold survival": (SURVIVAL, "nadir", (1800.0, "cold_olr", 0.0)),
 }
 RAY_SEED = 2026
 ECSS = "ECSS-E-HB-31-03A, Table 6-2: "
@@ -66,6 +66,9 @@ INPUTS = {
     "battery_capacity": _factor(0.25, "thermal capacity of equipment"),
     "stack_power": _factor(0.10, "dissipation below 10 W"),
     "battery_power": _factor(0.10, "dissipation below 10 W"),
+    "path_efficiency": UniformInput(
+        DATA["path_efficiency"].value, 0.10, "1", "assumed around KYSAT and MEIJERING (D-053)"
+    ),
 }
 NOMINAL = {name: p.nominal for name, p in INPUTS.items()}
 Values = dict[str, float]
@@ -84,12 +87,27 @@ def inputs_of(design: boards.Design) -> dict[str, UniformInput]:
     out["end_alpha"] = around("end_alpha", design.end, 0.10, "absorptivity")
     out["end_eps"] = around("end_eps", design.end, 0.03, "emissivity")
     out["inner_eps"] = around("inner_eps", design.inner, 0.03, "emissivity")
-    if design.cells < 1:
+    if min(design.cells, design.side_cells or 1.0) < 1:
         out["rest_alpha"] = around("rest_alpha", design.rest, 0.10, "absorptivity")
         out["rest_eps"] = around("rest_eps", design.rest, 0.03, "emissivity")
     if design.battery_foil or design.payload_foil:
         out["foil_eps"] = around("foil_eps", "foil", 0.03, "emissivity")
+    if design.standoff:
+        source = "assumed: length between the joints and conductivity of the alloy (D-053)"
+        out["standoff_resistance"] = UniformInput(1.0, 0.15, "1", source)
     return out
+
+
+def power(
+    orbit: Orbit, design: boards.Design, x: Values, heat: dict[str, float] | None = None
+) -> dict[str, float]:
+    """Heat [W] per node with the inputs x, the heaters and the losses of both. The sum
+    is what the cells have to deliver."""
+    mode, _, (_, _, beta) = orbit
+    loads = design.loads(mode.loads, beta)
+    factor = dict.fromkeys(loads, x["stack_power"]) | {"battery": x["battery_power"]}
+    used = {n: P * factor[n] + (heat or {}).get(n, 0.0) for n, P in loads.items()}
+    return boards.with_losses(used, x["path_efficiency"])
 
 
 def response(
@@ -104,21 +122,18 @@ def response(
 
     heat adds a constant heater power [W] per unit, which the cells deliver too.
     """
-    heat = heat or {}
-    mode, attitude, (averaging, environment, beta) = orbit
+    _, attitude, (averaging, environment, beta) = orbit
     u = cases.units(attitude, beta)
     env = design_environments(value("inclination"), averaging)[environment]
     period = CircularOrbit(value("altitude"), beta).period
 
     def evaluate(x: Values) -> Values:
         params = design.inputs(x)
-        power = {unit: mode.power[unit] * x["stack_power"] for unit in boards.UNITS}
-        power["battery"] = mode.power["battery"] * x["battery_power"]
-        power = {name: P + heat.get(name, 0.0) for name, P in power.items()}
+        heating = power(orbit, design, x, heat)
         # the battery covers what the cells cannot deliver in a short extreme
-        load = min(sum(power.values()), design.cell_output(u, env))
+        load = min(sum(heating.values()), design.cell_output(u, env))
         table = cube.case_table(u, env, params=params, load_w=load)
-        builder = partial(boards.build, params=params, ray_seed=ray_seed, power=power)
+        builder = partial(boards.build, params=params, ray_seed=ray_seed, power=heating)
         run = cube.periodic_run(table, period, steps, nodes=boards.NODES, builder=builder)
         if not abs(run.energy_residual) < 1e-8:
             raise RuntimeError(f"energy balance residual {run.energy_residual!r}")

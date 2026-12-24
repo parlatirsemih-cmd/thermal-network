@@ -22,10 +22,10 @@ def test_every_value_has_a_source_or_is_marked_illustrative() -> None:
         assert datum.source.strip(), name
         assert np.isfinite(datum.value), name
         if datum.source != ILLUSTRATIVE:
-            assert any(
-                key in datum.source
-                for key in ("AFRL", "DELFT", "GOMSPACE", "ISISPACE", "KAUDER", "NIST", "IAU")
-            ), name
+            known = (
+                "AFRL AZUR DELFT GOMSPACE IAU ISISPACE KALITA KAUDER KYSAT MEIJERING NIST".split()
+            )
+            assert any(key in datum.source for key in known), name
 
 
 def test_nist_fits_at_room_temperature() -> None:

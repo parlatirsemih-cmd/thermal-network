@@ -90,7 +90,7 @@ def spacecraft(repeats: int) -> None:
     units = cases.units(attitude, beta)
     geometry = time.perf_counter() - start
     model = boards.build(dict.fromkeys(boards.NODES, 290.0), power=mode.power, params=params)
-    table = case_table(units, env, params=params, load_w=mode.load_w)
+    table = case_table(units, env, params=params, load_w=mode.draw_w)
     case = MissionCase(orbit.period, (MissionMode(0.0, mode.name),))
     dt = orbit.period / STEPS
     rows = {

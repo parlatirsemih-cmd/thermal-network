@@ -1,6 +1,6 @@
 """Review report of the selected 3U design as Markdown pages with their evidence (D-050).
 
-    python examples/cubesat_report.py --out DIR      (about six minutes)
+    python examples/cubesat_report.py --out DIR      (about seven minutes)
     python examples/cubesat_report.py --check examples/reports/cubesat_3u
     python examples/cubesat_report.py --pages examples/reports/cubesat_3u
 
@@ -18,6 +18,7 @@ import re
 import tempfile
 from pathlib import Path
 
+import cubesat_boards as boards
 import cubesat_cases as cases
 import cubesat_design as design_study
 import numpy as np
@@ -40,6 +41,7 @@ from scipy.stats import binom
 HEATED = tuple(design_study.ON_BELOW)
 D017 = "d-017-design-environments-nasatm-2001-211221-with-a-30-km-source-sphere--accepted"
 NODES = {
+    "converter": "power board",
     "obc": "computer",
     "magnetorquer": "magnetorquer board",
     **{face: f"panel {face}" for face in ("+x", "-x", "+y", "-y", "+z", "-z")},
@@ -59,6 +61,8 @@ INPUTS = {
     "battery_capacity": "Heat capacity of the battery (factor)",
     "stack_power": "Power of the electronics (factor)",
     "battery_power": "Heat of the battery (factor)",
+    "path_efficiency": "Efficiency between cells and loads",
+    "standoff_resistance": "Resistance of the standoffs under the payload (factor)",
     "rest_alpha": "Absorptivity of the silver Teflon",
     "rest_eps": "Emissivity of the silver Teflon",
     "foil_eps": "Emissivity of the aluminium foil",
@@ -66,15 +70,17 @@ INPUTS = {
 CHANGES = {
     "cells": "Share of the long faces covered with cells",
     "rest": "Coating of the rest of the long faces",
+    "end_cells": "Share of the end faces covered with cells",
     "end": "Coating of the end faces",
     "payload_foil": "Payload wrapped in aluminium foil",
-    "G_payload": "Conductance of the payload mount [W/K]",
+    "standoff": "Length of the titanium standoffs under the payload [m]",
     "edge_joints": "Contacts of the panel edges (factor)",
     "t_long": "Thickness of the long faces [m]",
+    "payload_duty": f"Share of the time that the payload runs, β beyond ±{boards.HIGH_BETA:g}°",
 }
 VALUES: dict[object, str] = {
     "white": "white paint",
-    "teflon": "silver Teflon",
+    "teflon2": "silver Teflon, 2 mil",
     "end": "clear anodize",
     "hard": "hard anodize",
     None: "as the stack",
@@ -82,7 +88,8 @@ VALUES: dict[object, str] = {
 NOT_QUANTIFIED = (
     ("One temperature per board", "a part on a board is hotter than its board", "too cool"),
     ("Payload without cables and opening", "both are further heat paths", "too little heat"),
-    ("No losses in converters and harness, no ageing of the cells", "all three", "too much power"),
+    ("Constant losses between cells and loads", "they follow the current", "either way"),
+    ("Efficiency of the cells is 30 %", "ageing, temperature, low Sun", "too much power"),
     ("Exact pointing", "tumbling, other attitudes after a fault", "either way"),
     ("Material values do not vary with temperature", "k(T), c(T), emittance(T)", "either way"),
     ("Constant heat of the battery", "charge and discharge over the orbit", "either way"),
@@ -110,7 +117,7 @@ def label(node: object) -> str:
 
 
 def digits_and_unit(column: str) -> tuple[int, str]:
-    return (2, "W") if column == "heater demand" else (1, "K")
+    return (2, "W") if column == "power draw" else (1, "K")
 
 
 def ends(row: Row, column: str) -> list[float]:
@@ -150,6 +157,16 @@ def choice(x: object) -> str:
     if isinstance(x, bool):
         return "yes" if x else "no"
     return f"{x:g}" if isinstance(x, (int, float)) else VALUES.get(x, str(x))
+
+
+def covered(name: str, share: float) -> str | None:
+    """Share of a face with solar cells, and their number. None for other choices."""
+    face = {"cells": "+y", "side_cells": "+y", "end_cells": "+x"}.get(name)
+    if face is None:
+        return None
+    count = share / boards.share(1, face)
+    whole = f", {count:.0f} cells" if abs(count - round(count)) < 1e-6 and count > 0.5 else ""
+    return f"{100 * share:.0f} %{whole}"
 
 
 def reached(operating: Table) -> str:
@@ -288,7 +305,17 @@ def not_passed(operating: Table) -> str:
         for r in operating
         if r["verdict"] != "pass"
     ]
-    return " ".join(out) or "All of them hold with their allowance."
+    if out:
+        return " ".join(out)
+    left = {
+        f"{'hot' if 'MAX' in r['requirement'] else 'cold'} {label(r['node'])}": r["margin [K]"]
+        - r["allowance [K]"]
+        for r in operating
+        if r["allowance [K]"]
+    }
+    least = sorted(left, key=lambda name: left[name])[:2]
+    close = " and ".join(f"the {name} with {number(left[name])} K" for name in least)
+    return f"All of them hold with their allowance. The least is\n   left at {close}."
 
 
 def beyond_the_allowance(e: Evidence) -> str:
@@ -320,11 +347,24 @@ def report_page(e: Evidence, figure: bool) -> str:
     p, n, code = f["power"], f["numerics"], f["code"]
     left, output = p["left_W"], p["output_W"]
     taken = output - left
-    more = spread(e, "heater demand")
+    more = spread(e, "power draw")
+    enough = (
+        f"Then {number(left - more, 2)} W are left, so the lower limits of units with a heater\n"
+        "   hold over the ranges too."
+        if left > more
+        else f"That is {number(more - left, 2)} W too much, so the lower limits of units with a\n"
+        "   heater hold with nominal inputs only."
+    )
+    short = max(x["missing_W"] for x in f["end_to_sun"])
+    hours = min(x["battery_h"] for x in f["end_to_sun"])
+    others = f" Orbits without enough power: {'; '.join(missing)}." if missing else ""
     step = number(n["half_the_time_step_K"], 2)
     startup = f["settings"]["startup_orbits_with_heaters"]
     assessed = f["settings"]["assessed_orbits_with_heaters"]
-    changes = [[CHANGES[k], *map(choice, pair)] for k, pair in f["settings"]["changes"].items()]
+    changes = [
+        [CHANGES[k], *(covered(k, x) or choice(x) for x in pair)]
+        for k, pair in f["settings"]["changes"].items()
+    ]
     heaters = [
         [h["node"], f"{h['power_W']:g}", number(h["on_degC"], 0), number(h["off_degC"], 0)]
         for h in f["settings"]["heaters"]
@@ -350,13 +390,14 @@ limits are shown to hold, and {len(unknown)} nodes have no published survival li
 
 1. *Operating limits.* {not_passed(operating)}
 2. *Power.* In the environment that leaves the least power (`{p["environment"]}`) the
-   cells deliver {number(output, 2)} W over an orbit. Load and heaters take {number(taken, 2)} W,
-   so {number(left, 2)} W or {number(100 * left / output, 0)} % are left. The model has no losses in
-   converters and harness and no ageing of the cells. Over the input ranges the heaters
-   can need {number(more, 2)} W more, which is {number(more - left, 2)} W too much. The lower
-   limits of {", ".join(HEATED)} therefore hold with nominal inputs only.
-3. *Survival.* The cells cannot sustain: {"; ".join(missing) or "none"}. Such an attitude
-   has to be excluded from safe mode, or the survival limits stay open.
+   cells deliver {number(output, 2)} W over an orbit. Loads, heaters and the losses on the way
+   to them take {number(taken, 2)} W, so {number(left, 2)} W are left. Over the input ranges the
+   draw can grow by {number(more, 2)} W. {enough}
+3. *An end at the Sun.* In survival mode the cells then deliver up to {number(short, 1)} W too
+   little for the heaters. A full battery bridges about {number(hours, 0)} hours. The attitude
+   must not last longer. A slender body does not keep spinning about its long axis, but
+   nothing here shows how fast it leaves it
+   ([D-053](../../../DECISIONS.md#d-053-power-and-survival-of-the-3u-example)).{others}
 4. *Choices of the model.* {beyond_the_allowance(e)}
    The [assumptions page](assumptions.md) gives the size of every assumption and lists
    those without a number.
@@ -380,7 +421,7 @@ the other parts go up to {number(outside(e, operating))} K beyond the table.
 {picture if figure else ""}
 ## 2. How uncertain is the prediction?
 
-{len(kind(e, "input"))} inputs vary over published ranges, independent of each other.
+{len(kind(e, "input"))} inputs vary over ranges, most of them published, independent of each other.
 *Combined* is the root sum of squares of the changes at the ends of the ranges. The
 percentiles come from {f["percentiles_degC"]["samples"]} random draws. P95 itself lies in the
 interval given with 95 % confidence, which shows whether the draws are enough.
@@ -392,7 +433,7 @@ interval given with 95 % confidence, which shows whether the draws are enough.
 Hottest / coldest values in °C without heaters, with twice the time step of the other
 sections. *Heat* keeps {", ".join(HEATED)} at their switch-on
 temperatures in the coldest half hour. *Power left* is what the cells deliver over a
-whole orbit minus load and heaters.
+whole orbit minus loads, heaters and losses.
 
 {designs(e)}
 
@@ -405,21 +446,22 @@ Average heat into the units with a heater, in W. Negative values leave the unit:
 {heat_table(e)}
 
 [heat.csv](heat.csv) has every path of every node. The steps in between are in
-[D-052](../../../DECISIONS.md#d-052-hemispherical-emissivity), the reasons and the
-alternatives in [D-047](../../../DECISIONS.md#d-047-design-study-of-the-3u-example).
-The input to measure first is the one that moves the heater demand most:
-{largest(e, "heater demand", 1)}.
+[D-053](../../../DECISIONS.md#d-053-power-and-survival-of-the-3u-example), the reasons of
+the other changes in [D-047](../../../DECISIONS.md#d-047-design-study-of-the-3u-example).
+The input to measure first is the one that moves the power draw most:
+{largest(e, "power draw", 1)}.
 
 ## 4. Are the requirements met?
 
 Limits and temperatures in °C, the other numbers in K. *Allowance* is the combined
 effect of the input ranges and *left* the margin after it. A limit that a heater holds
-has no allowance in kelvin, its uncertainty is the heater demand of section 2.
+has no allowance in kelvin, its uncertainty is the power draw of section 2.
 *Numerical* is the error estimated from a run with half the time step.
 
 {verdicts(operating)}
 
-Survival. The values are those of the orbits that the cells can sustain:
+Survival, in every attitude that may last. The battery is charged on every orbit, so its
+charging limits hold here too:
 
 {verdicts(known)}
 
@@ -451,7 +493,7 @@ python examples/cubesat_report.py --check examples/reports/cubesat_3u
 
 def assumptions_page(e: Evidence, least_k: float = 0.5, least_w: float = 0.1) -> str:
     def shows(row: Row) -> bool:
-        return max(map(abs, ends(row, "heater demand"))) >= least_w or any(
+        return max(map(abs, ends(row, "power draw"))) >= least_w or any(
             abs(x) >= least_k for column in OUTPUTS for x in ends(row, column)
         )
 
@@ -468,7 +510,7 @@ def assumptions_page(e: Evidence, least_k: float = 0.5, least_w: float = 0.1) ->
     return f"""# Assumptions of the 3U review
 
 What each assumption is worth for the selected design. The numbers are changes against
-the [report](report.md): positive means hotter, or more heat needed, than reported. The
+the [report](report.md): positive means hotter, or more power needed, than reported. The
 heaters keep their nominal power in the three temperature columns.
 
 ## Choices of the model
@@ -484,7 +526,7 @@ Changes at the low / high end:
 {markdown(["Input and range", *header], ranges)}
 
 The other {len(inputs) - len(shown)} inputs change these temperatures by less than {least_k:g} K
-and the heater demand by less than {least_w:g} W. [assumptions.csv](assumptions.csv) has all of
+and the power draw by less than {least_w:g} W. [assumptions.csv](assumptions.csv) has all of
 them with the sources of the ranges and alternatives.
 
 ## Without a number

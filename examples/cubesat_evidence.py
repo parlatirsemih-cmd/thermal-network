@@ -48,21 +48,22 @@ DESIGN = design_study.SELECTED
 ZERO_C = 273.15
 SEED, SAMPLES = 817, 256
 PASS_S = 600.0  # s, illustrative length of a ground station pass
-HEAT_AVERAGE = 1800.0  # s, of the environment in design_study.demand
+HEAT_AVERAGE = 1800.0  # s, of the environment in design_study.cold_orbit
 TOLERANCE = 1e-3  # K and W, accepted difference between two runs on other machines
 TABLES = ("requirements", "temperatures", "heat", "assumptions", "samples", "inputs")
 
 COLDEST_BATTERY = design_study.SETTING["battery"][2]
 HOTTEST_TRANSCEIVER = design_study.SETTING["transceiver"][1]
+HOTTEST_BATTERY = design_study.SETTING["battery"][1]  # while transmitting
 OUTPUTS = {
-    "battery hottest": (design_study.SETTING["battery"][0], ("battery_max_K",)),
+    "battery hottest": (HOTTEST_BATTERY, ("battery_max_K",)),
     "transceiver hottest": (HOTTEST_TRANSCEIVER, ("transceiver_max_K",)),
     "long faces coldest": (
         design_study.SETTING["long faces"][2],
         tuple(f"{face}_min_K" for face in LONG),
     ),
 }
-COLUMNS = (*OUTPUTS, "heater demand")  # [K], the last one [W]
+COLUMNS = (*OUTPUTS, "power draw")  # [K], the last one [W]
 
 
 @dataclass(frozen=True)
@@ -108,29 +109,47 @@ def next_average(averaging: float) -> float:
     return AVERAGING_TIMES[AVERAGING_TIMES.index(averaging) + 1]
 
 
-def hottest_transceiver_with_short_passes() -> float:
-    """Hottest transceiver [K] if it transmits for PASS_S per orbit instead of always."""
-    _, attitude, (averaging, environment, beta) = HOTTEST_TRANSCEIVER
+def with_two_modes(
+    orbit: study.Orbit, node: str, first: dict[str, float], then: dict[str, float], share: float
+) -> float:
+    """Hottest value [K] of a node if the power changes within every orbit. first and then:
+    heat [W] per node, share: part of the orbit that first lasts."""
+    _, attitude, (averaging, environment, beta) = orbit
     period = CircularOrbit(value("altitude"), beta).period
-    on, off = design_study.TRANSMIT, design_study.HOT
-    average = off.load_w + (on.load_w - off.load_w) * PASS_S / period
+    average = share * sum(first.values()) + (1.0 - share) * sum(then.values())
     env = design_environments(value("inclination"), averaging)[environment]
     table = case_table(cases.units(attitude, beta), env, params=DESIGN.inputs(), load_w=average)
-    model = boards.build(
-        dict.fromkeys(boards.NODES, 280.0), params=DESIGN.inputs(), power=off.power
-    )
-    case = MissionCase(
-        period, (MissionMode(0.0, "transmit", on.power), MissionMode(PASS_S, "receive"))
-    )
-    run = solve_periodic(model, case, period / 360, table)
-    return float(run.T[:, model.index("transceiver")].max())
+    model = boards.build(dict.fromkeys(boards.NODES, 280.0), params=DESIGN.inputs(), power=then)
+    modes = (MissionMode(0.0, "first", first), MissionMode(share * period, "then"))
+    run = solve_periodic(model, MissionCase(period, modes), period / 360, table)
+    return float(run.T[:, model.index(node)].max())
+
+
+def hottest_with_short_passes(orbit: study.Orbit, node: str) -> float:
+    """Hottest value [K] of a node if the transceiver sends for PASS_S per orbit only."""
+    beta = orbit[2][2]
+    on, off = (cases.power(m, beta, DESIGN) for m in (design_study.TRANSMIT, design_study.HOT))
+    share = PASS_S / CircularOrbit(value("altitude"), beta).period
+    return with_two_modes(orbit, node, on, off, share)
+
+
+def hottest_battery_with_one_block() -> float:
+    """Hottest battery [K] while operating above HIGH_BETA if the payload runs in one block
+    from orbit noon instead of evenly spread."""
+    orbit = design_study.SETTING["battery"][0]
+    on = boards.with_losses(orbit[0].loads)
+    off = boards.with_losses(orbit[0].loads | {"payload": 0.0})
+    return with_two_modes(orbit, "battery", on, off, DESIGN.payload_duty)
 
 
 def assumptions(heat: dict[str, float]) -> Table:
-    """What every assumption is worth: changes [K], and [W] for the heater demand."""
+    """What every assumption is worth: changes [K], and [W] of the draw from the cells in
+    the environment that leaves the least power."""
     x = design_study.nominal(DESIGN)
     centre = outputs(x, heat)
-    total = sum(heat.values())
+    _, environment = design_study.power_left(DESIGN)
+    orbit = design_study.cold_orbit(environment)
+    total = design_study.draw(DESIGN, orbit=orbit)
     rows: Table = []
 
     def add(
@@ -143,15 +162,15 @@ def assumptions(heat: dict[str, float]) -> Table:
         rows.append(row)
 
     def change(y: dict[str, float], need: float) -> dict[str, float]:
-        return {k: y[k] - centre[k] for k in centre} | {"heater demand": need - total}
+        return {k: y[k] - centre[k] for k in centre} | {"power draw": need - total}
 
-    longer = sum(design_study.demand(DESIGN, averaging=next_average(HEAT_AVERAGE)).values())
+    milder = design_study.cold_orbit(environment, next_average(HEAT_AVERAGE))
     add(
         "model",
         "Environment averaged over the time just below the time constant",
         "the next longer tabulated time",
         "D-017",
-        ("low", change(outputs(x, heat, longer=True), longer)),
+        ("low", change(outputs(x, heat, longer=True), design_study.draw(DESIGN, orbit=milder))),
     )
     add(
         "model",
@@ -161,11 +180,24 @@ def assumptions(heat: dict[str, float]) -> Table:
         (
             "low",
             {
-                "transceiver hottest": hottest_transceiver_with_short_passes()
-                - centre["transceiver hottest"]
+                name: hottest_with_short_passes(orbit, node) - centre[name]
+                for name, orbit, node in (
+                    ("battery hottest", HOTTEST_BATTERY, "battery"),
+                    ("transceiver hottest", HOTTEST_TRANSCEIVER, "transceiver"),
+                )
             },
         ),
     )
+    if DESIGN.payload_duty < 1:
+        # zero as long as the battery is hotter while transmitting
+        block = max(hottest_battery_with_one_block() - centre["battery hottest"], 0.0)
+        add(
+            "model",
+            f"Payload spread evenly over the orbit above a beta of {boards.HIGH_BETA:g} deg",
+            f"on in one block of {DESIGN.payload_duty:.0%} of the orbit",
+            "D-053",
+            ("low", {"battery hottest": block}),
+        )
     board = hemispherical_emissivity(value("board_eps"))
     converted = x | {"board_eps": board}
     add(
@@ -175,16 +207,16 @@ def assumptions(heat: dict[str, float]) -> Table:
         "AFRL Table 3.23 does not say which one it is; conversion of D-052",
         (
             "low",
-            change(outputs(converted, heat), sum(design_study.demand(DESIGN, converted).values())),
+            change(outputs(converted, heat), design_study.draw(DESIGN, converted, orbit)),
         ),
     )
-    watts = design_study.demand_shifts(DESIGN)
+    watts = design_study.shifts(DESIGN, environment)
     for name, p in study.inputs_of(DESIGN).items():
         ends = []
         for side, label in enumerate(("low", "high")):
             at = p.nominal + (2 * side - 1) * p.half_width
             y = outputs(x | {name: at}, heat)
-            ends.append((label, change(y, total + watts[name][side]["total"])))
+            ends.append((label, change(y, total + watts[name][side]["draw"])))
         span = f"{p.nominal - p.half_width:.3g} to {p.nominal + p.half_width:.3g}"
         add("input", name, span, p.source, *ends)
     return rows
@@ -330,14 +362,16 @@ def heat_paths(
 
 def power(heat: dict[str, float]) -> dict[str, Any]:
     left, environment = design_study.power_left(DESIGN)
-    need = sum(design_study.demand(DESIGN, environment=environment).values())
-    load = design_study.COLD.load_w
+    orbit = design_study.cold_orbit(environment)
+    need = sum(design_study.demand(DESIGN, orbit=orbit).values())
+    load, draw = design_study.COLD.load_w, design_study.draw(DESIGN, orbit=orbit)
     return {
         "environment": environment,
         "load_W": load,
         "heater_demand_W": need,
+        "losses_W": draw - load - need,
         "left_W": left,
-        "output_W": load + need + left,
+        "output_W": draw + left,
         "installed_W": {h.name: h.power_w for h in DESIGN.heaters},
         "demand_W": {h.name: heat[h.node] for h in DESIGN.heaters},
     }
@@ -413,6 +447,16 @@ def collect(samples: int = SAMPLES, steps: int = 360) -> Evidence:
             "settings": settings,
             "percentiles_degC": percentiles,
             "power": power(heat),
+            "end_to_sun": [
+                dict(
+                    zip(
+                        ("attitude", "missing_W", "battery_h", "environment", "beta_deg"),
+                        row,
+                        strict=True,
+                    )
+                )
+                for row in design_study.end_to_sun(DESIGN)
+            ],
             "comparison": comparison(),
             "numerics": numerics(heat) | {"largest_imbalance_of_a_node_W": imbalance},
             "code": {

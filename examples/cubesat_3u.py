@@ -81,6 +81,7 @@ FACES = {
     "-z": (0.0, 0.0, -1.0),
 }
 LONG = ("+y", "-y", "+z", "-z")  # body-mounted cells
+SIDES = ("+y", "-y")
 END = ("+x", "-x")  # clear anodize
 NODES = (*FACES, "stack", "battery")
 SPACE_T = 3.0  # K
@@ -120,10 +121,19 @@ class ThermalInputs:
     C_stack: float = value("stack_mass") * value("al_specific_heat")  # [J/K]
     C_battery: float = value("battery_mass") * value("battery_specific_heat")  # [J/K]
     t_long: float = value("t_long_face")  # thickness of the long faces [m]
+    # share of a face covered with cells. cell_alpha to end_eps are means of the whole face.
+    cells_long: float = 1.0
+    cells_end: float = 0.0
+    # absorptivity, emissivity and share of cells of +y and -y, None: as the other long faces
+    sides: tuple[float, float, float] | None = None
 
     def __post_init__(self) -> None:
-        if not value("cell_efficiency") <= self.cell_alpha <= 1 or not 0 <= self.end_alpha <= 1:
-            raise ValueError("require cell efficiency <= cell alpha <= 1 and 0 <= end alpha <= 1")
+        for face in FACES:
+            alpha, _, share = self.outside(face)
+            if not (0 <= share <= 1 and value("cell_efficiency") * share <= alpha <= 1):
+                raise ValueError(
+                    "require 0 <= share of cells <= 1, share * efficiency <= alpha <= 1"
+                )
         if not all(0 < eps <= 1 for eps in (self.cell_eps, self.end_eps, self.inner_eps)):
             raise ValueError("every emittance must be in (0, 1]")
         positive = (
@@ -138,6 +148,14 @@ class ThermalInputs:
         for name in positive:
             if not (math.isfinite(getattr(self, name)) and getattr(self, name) > 0):
                 raise ValueError(f"{name} must be positive and finite")
+
+    def outside(self, face: str) -> tuple[float, float, float]:
+        """Absorptivity, emissivity and share of cells of one face."""
+        if face in END:
+            return self.end_alpha, self.end_eps, self.cells_end
+        if face in SIDES and self.sides is not None:
+            return self.sides
+        return self.cell_alpha, self.cell_eps, self.cells_long
 
 
 DEFAULTS = ThermalInputs()
@@ -181,12 +199,11 @@ def internal_radiation(
 def outer_surfaces(params: ThermalInputs = DEFAULTS, electric: float = 0.0) -> list[Surface]:
     """Outer sides. ``electric`` is the fraction of the sunlight on the cells
     (direct and albedo) that leaves them as electricity, so
-    alpha_eff = alpha - electric (``electric_fraction``)."""
+    alpha_eff = alpha - electric * share of cells (``electric_fraction``)."""
     out = []
     for f, n in FACES.items():
-        alpha = params.cell_alpha - electric if f in LONG else params.end_alpha
-        eps = params.cell_eps if f in LONG else params.end_eps
-        out.append(Surface(f, area(f), alpha, eps, n))
+        alpha, eps, cells = params.outside(f)
+        out.append(Surface(f, area(f), alpha - electric * cells, eps, n))
     return out
 
 
@@ -250,32 +267,36 @@ def unit_tables(orbit: CircularOrbit, attitude: Attitude | None = None) -> UnitT
     return UnitTables(solar.times, rows(solar), rows(albedo, solar), rows(sza, solar), rows(ir))
 
 
-def cell_sunlight(u: UnitTables, env: Environment) -> float:
+def cell_sunlight(u: UnitTables, env: Environment, params: ThermalInputs = DEFAULTS) -> float:
     """Orbit-average sunlight on all cells, direct and reflected [W]."""
     rows = {}
-    for f in LONG:
-        reflected = env.albedo * u.albedo[f] + (u.sza[f] if env.sza_correction else 0.0)
-        rows[f] = env.solar_flux * (u.solar[f] + reflected)
+    for f in FACES:
+        share = params.outside(f)[2]
+        if share:
+            reflected = env.albedo * u.albedo[f] + (u.sza[f] if env.sza_correction else 0.0)
+            rows[f] = share * env.solar_flux * (u.solar[f] + reflected)
     return float(LoadTable(u.times, rows).mean(0.0, float(u.times[-1])).sum())
 
 
-def cell_output(u: UnitTables, env: Environment) -> float:
+def cell_output(u: UnitTables, env: Environment, params: ThermalInputs = DEFAULTS) -> float:
     """Largest orbit-average electrical power of the cells [W]."""
-    return value("cell_efficiency") * cell_sunlight(u, env)
+    return value("cell_efficiency") * cell_sunlight(u, env, params)
 
 
-def electric_fraction(u: UnitTables, env: Environment, load_w: float) -> float:
+def electric_fraction(
+    u: UnitTables, env: Environment, load_w: float, params: ThermalInputs = DEFAULTS
+) -> float:
     """Fraction of the sunlight on the cells that has to leave as electricity
     so that the orbit average equals ``load_w`` (D-020). Sunlight the cells
     could convert but nobody uses stays in them as heat. The battery carries
     the load through eclipse without losses."""
-    limit = cell_output(u, env)
+    limit = cell_output(u, env, params)
     if not 0.0 <= load_w <= limit:
         raise ValueError(
             f"the load of {load_w:.2f} W must be between 0 and the {limit:.2f} W "
             "that the cells can deliver on orbit average"
         )
-    return load_w / cell_sunlight(u, env)
+    return load_w / cell_sunlight(u, env, params)
 
 
 def case_table(
@@ -284,7 +305,7 @@ def case_table(
     """External loads of one case. ``load_w`` is the orbit-average electrical
     load, which the cells deliver and the panels therefore do not get as heat."""
     loads = {}
-    for s in outer_surfaces(params, electric_fraction(u, env, load_w)):
+    for s in outer_surfaces(params, electric_fraction(u, env, load_w, params)):
         f = s.node
         reflected = env.albedo * u.albedo[f] + (u.sza[f] if env.sza_correction else 0.0)
         loads[f] = s.absorptivity * env.solar_flux * (u.solar[f] + reflected)
