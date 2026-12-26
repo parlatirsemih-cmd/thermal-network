@@ -37,6 +37,8 @@ change between minor versions; such changes are listed under **Changed**.
 - `examples/cubesat_design.py` stopped with "no heater power found" for one of its
   designs with the new values. The iteration converges slowly there and may now take
   twenty steps instead of ten.
+- `solve_transient` rejected some runs of `n * dt` with `dt = P / n` and a load table over
+  `[0, P]`, because `n * dt` can exceed `P` by a rounding error (D-011).
 
 ## [0.3.0] - 2026-12-23
 

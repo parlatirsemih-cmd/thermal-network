@@ -290,6 +290,20 @@ closer and increases $\mathbf C/\Delta t$, which makes each step more linear.
 **Not done.** Adaptive steps or automatic step halving on non-convergence;
 time-varying loads.
 
+**Amendment (2026-12-26): a run may end with its load table.** If the load
+table ends before `t_end` by a relative 1e-12 or less, the run ends at the
+last time of the table, and `t[-1]` is that time. Longer runs are rejected as
+before. The reason is rounding, not physics: with $\Delta t = P/n$ (D-018),
+`n * dt` exceeds $P$ by 9e-13 s at 600 and 700 km ($n$ = 180 and 360), but not
+at 400 km ($n$ = 360), so a valid run over a table on $[0, P]$ was rejected.
+The threshold is the one of the cooling check (D-029). For an orbit it is
+about 6e-9 s. The result is identical to that of a run with
+$t_\text{end} = P$ (tested).
+
+Alternatives: extending the table slightly, which changes the data; relaxing
+the check in `_load_rows`, after which `LoadTable.mean` still rejects the last
+step. Both checks stay strict.
+
 ---
 
 ## D-012 Validation without a physical experiment — accepted

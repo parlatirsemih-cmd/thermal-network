@@ -5,7 +5,7 @@ import pytest
 from models import make_mixed_model
 
 import thermal_network.solvers as solvers
-from thermal_network import LoadTable, Model, solve_transient
+from thermal_network import CircularOrbit, LoadTable, Model, solve_transient
 
 
 def test_float_multiple_accepted_and_end_time_exact() -> None:
@@ -117,6 +117,52 @@ def test_constant_table_equals_constant_load() -> None:
 def test_bad_load_tables_rejected(loads: LoadTable, match: str) -> None:
     with pytest.raises(ValueError, match=match):
         solve_transient(make_mixed_model(), t_end=10.0, dt=1.0, loads=loads)
+
+
+def radiator_with_table(period: float) -> tuple[Model, LoadTable]:
+    """One node radiating to space, with a constant 4 W table over [0, period]."""
+    m = Model()
+    m.add_node("plate", capacitance=100.0, T0=300.0)
+    m.add_boundary("space", T=3.0)
+    m.add_radiative_link("plate", "space", R=0.01)
+    return m, LoadTable([0.0, period], {"plate": [4.0, 4.0]})
+
+
+@pytest.mark.parametrize(
+    ("altitude_km", "n", "T_end"),
+    [
+        (400, 360, 290.2672),
+        (600, 180, 290.2148),
+        (600, 360, 290.2090),
+        (700, 180, 290.1882),
+        (700, 360, 290.1825),
+    ],
+)
+def test_run_ends_with_its_load_table_despite_rounding(
+    altitude_km: int, n: int, T_end: float
+) -> None:
+    """n * (P / n) exceeds P by 9e-13 s at 600 and 700 km, not at 400 km."""
+    period = CircularOrbit(altitude_km * 1e3, 0.0).period
+    dt = period / n
+    m, loads = radiator_with_table(period)
+
+    t, T = solve_transient(m, t_end=n * dt, dt=dt, loads=loads)
+
+    assert t[-1] == period
+    assert T[-1, 0] == pytest.approx(T_end, abs=5e-5)
+    t_exact, T_exact = solve_transient(m, t_end=period, dt=dt, loads=loads)
+    np.testing.assert_array_equal(t, t_exact)
+    np.testing.assert_array_equal(T, T_exact)
+
+
+@pytest.mark.parametrize("steps", [361, 360 * (1.0 + 1e-10)])
+def test_run_longer_than_its_load_table_rejected(steps: float) -> None:
+    """One step too many, and a relative 1e-10: both are more than rounding."""
+    period = CircularOrbit(600e3, 0.0).period
+    dt = period / 360
+    m, loads = radiator_with_table(period)
+    with pytest.raises(ValueError, match="covers"):
+        solve_transient(m, t_end=steps * dt, dt=dt, loads=loads)
 
 
 @pytest.mark.filterwarnings("ignore::thermal_network.InputWarning")

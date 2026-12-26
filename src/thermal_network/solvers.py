@@ -450,11 +450,14 @@ def solve_transient(
             relative tolerance of 1e-9).
         dt: Time step [s], > 0.
         loads: Optional time-dependent loads, added to the model's constant
-            loads. Must cover [0, t_end] and name only diffusion nodes.
+            loads. Must cover [0, t_end] and name only diffusion nodes. A table
+            that ends before ``t_end`` by a relative 1e-12 or less (rounding of
+            ``n * dt``) ends the run at the table's last time.
 
     Returns:
         ``(t, T)`` with ``t`` of shape (n_steps + 1,) starting at 0 and ending at
-        ``t_end``, and ``T`` of shape (n_steps + 1, n_nodes) in kelvin.
+        ``t_end`` (or at the end of the table, see ``loads``), and ``T`` of shape
+        (n_steps + 1, n_nodes) in kelvin.
 
     Raises:
         ValueError: If ``dt`` or ``t_end`` is not finite and positive,
@@ -475,6 +478,14 @@ def solve_transient(
         raise ValueError(f"t_end = {t_end!r} s is not an integer multiple of dt = {dt!r} s")
 
     _check_emission(model, loads, 2)
+    # n * (P / n) can exceed P by one rounding error. A table over [0, P] then
+    # ends just before t_end: end the run with the table (D-011).
+    if (
+        loads is not None
+        and loads.t_end < t_end
+        and math.isclose(loads.t_end, t_end, rel_tol=1e-12)
+    ):
+        t_end = loads.t_end
     # The time grid is built from t_end, so t[-1] == t_end exactly; the step
     # actually taken differs from dt by at most the 1e-9 checked above.
     t = np.linspace(0.0, t_end, n_steps + 1)
