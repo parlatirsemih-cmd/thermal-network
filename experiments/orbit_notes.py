@@ -48,7 +48,7 @@ def sso_beta_over_year(inclination_deg: float, ltan_h: float) -> np.ndarray:
 
 def main() -> None:
     print("## Note 04, table 4.1: circular orbits\n")
-    print("| Altitude | Period | Critical β | Longest eclipse (β = 0) |")
+    print("| Altitude | Period | Critical beta | Longest eclipse (beta = 0) |")
     print("|---|---|---|---|")
     for h_km in (400, 600, 800):
         o = CircularOrbit(h_km * 1e3, 0.0)
@@ -58,7 +58,7 @@ def main() -> None:
         )
 
     print("\n## Note 04, table 4.3: eclipse duration at 400 km\n")
-    print("| β | Eclipse | Fraction of the orbit |")
+    print("| beta | Eclipse | Fraction of the orbit |")
     print("|---|---|---|")
     for beta in (0.0, 30.0, 50.0, 60.0, 65.0, 69.0, 70.0, 71.0):
         o = CircularOrbit(400e3, beta)
@@ -68,17 +68,17 @@ def main() -> None:
     for i in (51.6, 97.4):
         i_folded = min(i, 180.0 - i)
         bound = min(90.0, i_folded + 23.44)
-        print(f"β bound for i = {i}°: min(90°, {i_folded:.1f}° + 23.44°) = {bound:.1f}°")
+        print(f"beta bound for i = {i}°: min(90°, {i_folded:.1f}° + 23.44°) = {bound:.1f}°")
 
-    print("\n## Note 04, table 4.2: β of a sun-synchronous orbit over a year\n")
+    print("\n## Note 04, table 4.2: beta of a sun-synchronous orbit over a year\n")
     print("i = 97.4°; Earth's orbit circular; the orbit plane follows the mean Sun.")
-    print("| LTAN | β over a year | Swing |")
+    print("| LTAN | beta over a year | Swing |")
     print("|---|---|---|")
     for ltan in (12.0, 10.5, 6.0):
         b = sso_beta_over_year(97.4, ltan)
         print(f"| {ltan:05.2f} h | {b.min():.1f}° … {b.max():.1f}° | {b.max() - b.min():.1f}° |")
     print("\nDawn–dusk SSO, inclination from J2 at each altitude:")
-    print("| Altitude | SSO inclination | Smallest |β| | Critical β |")
+    print("| Altitude | SSO inclination | Smallest |beta| | Critical beta |")
     print("|---|---|---|---|")
     for h_km in (400, 500, 800, 1200, 1400):
         i_sso = sso_inclination(h_km * 1e3)
@@ -97,7 +97,7 @@ def main() -> None:
 
     print("\n## Note 05, table 5.1: radiative equilibrium of a sun-facing plate\n")
     print("Front facing the Sun, back insulated: alpha S = eps sigma T^4, S = mean.")
-    print("| Coating | α | ε normal | ε | α/ε | T |")
+    print("| Coating | alpha | eps normal | eps | alpha/eps | T |")
     print("|---|---|---|---|---|---|")
     coatings = (
         ("TRW solar cell", 0.86, 0.82),
@@ -151,7 +151,7 @@ def main() -> None:
     albedo_mean, olr_mean = MEANS[inclination_band(51.6)]
     print(f"\nMeans of the band: albedo {albedo_mean}, OLR {olr_mean} W/m^2")
 
-    print("\n## Note 05: SZA albedo correction c(θ_ss)\n")
+    print("\n## Note 05: SZA albedo correction c(theta_ss)\n")
     angles = (0.0, 30.0, 60.0, 90.0)
     print(
         ", ".join(

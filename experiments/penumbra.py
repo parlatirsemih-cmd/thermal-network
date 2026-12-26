@@ -131,7 +131,7 @@ def main() -> None:
     )
     print(f"Check: cap-overlap formula vs disk sampling, worst difference {worst:.1e}\n")
 
-    print("| Orbit | β | Penumbra transit | Sunlit-time difference per orbit | % of period |")
+    print("| Orbit | beta | Penumbra transit | Sunlit-time difference per orbit | % of period |")
     print("|---|---|---|---|---|")
     for altitude, betas in CASES.items():
         period = CircularOrbit(altitude=altitude, beta_deg=0.0).period

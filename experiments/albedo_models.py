@@ -54,7 +54,15 @@ def theta_sweep() -> None:
     exact = albedo_view_factor(sun, normals, H)
     simple = albedo_view_factor(sun, normals, H, model="simple")
     error = 100.0 * (simple - exact) / exact.max(axis=0)
-    header = ["θ_ss", "nadir", "error", "side, facing Sun", "error", "side, back to Sun", "error"]
+    header = [
+        "theta_ss",
+        "nadir",
+        "error",
+        "side, facing Sun",
+        "error",
+        "side, back to Sun",
+        "error",
+    ]
     print("| " + " | ".join(header) + " |")
     print("|---|---|---|---|---|---|---|")
     for i, t in enumerate(np.degrees(th)):
@@ -80,7 +88,7 @@ def face_errors(beta: float) -> tuple[NDArray[np.float64], NDArray[np.float64], 
 
 
 def orbit_averages() -> None:
-    print("| Face | β | Mean error | Worst instant |")
+    print("| Face | beta | Mean error | Worst instant |")
     print("|---|---|---|---|")
     ratios = {}
     for beta in (0.0, 60.0):
@@ -96,7 +104,7 @@ def sza_correction_placement() -> None:
     a0 = 0.30
     names = ["nadir", "ram", "+normal (Sun side)", "-normal (shade side)"]
     normals = np.array([FACES[n] for n in names])
-    print("| β | " + " | ".join(names) + " |")
+    print("| beta | " + " | ".join(names) + " |")
     print("|---|" + "---|" * len(names))
     for beta in (0.0, 60.0):
         orbit = CircularOrbit(altitude=ALTITUDE, beta_deg=beta)

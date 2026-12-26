@@ -39,6 +39,8 @@ change between minor versions; such changes are listed under **Changed**.
   twenty steps instead of ten.
 - `solve_transient` rejected some runs of `n * dt` with `dt = P / n` and a load table over
   `[0, P]`, because `n * dt` can exceed `P` by a rounding error (D-011).
+- Some scripts stopped with a `UnicodeEncodeError` on Windows when their output went to a
+  file. They now print Greek letters as words.
 
 ## [0.3.0] - 2026-12-23
 

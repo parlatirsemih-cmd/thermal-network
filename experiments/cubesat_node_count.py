@@ -155,7 +155,7 @@ def main(steps: int, seed: int, plot: str | None = None) -> None:
     envs = design_environments(value("inclination"), 128.0)
     print(f"+y, 128 s, P/{steps}, seed {seed}, 200000 rays per surface")
     print(
-        "| Case | Grid | Mean extreme °C | Cell extreme °C | Δ mean K | Δ cell K "
+        "| Case | Grid | Mean extreme °C | Cell extreme °C | delta mean K | delta cell K "
         "| Max spread K | Orbits | Energy residual |"
     )
     print("|---|---|---|---|---|---|---|---|---|")

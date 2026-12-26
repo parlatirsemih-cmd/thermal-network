@@ -825,7 +825,7 @@ def main(check: bool = False) -> None:
             changed.append(case_id)
         cells[6:9] = computed
         lines[i] = "|".join(cells) + "\n"
-        print(f"{case_id}: {obtained}, error {error_text} -> {status}")
+        print(f"{case_id}: error {error:.3g} -> {status}")
 
     problems = []
     if not check:

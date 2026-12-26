@@ -539,7 +539,7 @@ def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
     local, modal = time_constants(orbit0, unit(0.0))
     tau_sys = float(modal[0])
     print("## Time constants\n")
-    print("| Node | local τ_i [s] | averaging time, conservative [s] | STEM rule [s] |")
+    print("| Node | local tau_i [s] | averaging time, conservative [s] | STEM rule [s] |")
     print("|---|---|---|---|")
     t_cons = {n: averaging_time(local[n]) for n in NODES}
     t_stem = {n: averaging_time(local[n], rule="stem") for n in NODES}
@@ -636,7 +636,7 @@ def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
     }
     heading = "PREVIEW ONLY (reduced beta grid)" if quick else "Envelope"
     print(f"## {heading} (conservative averaging time, STEM rule in brackets)\n")
-    print("| Node | T min [°C] | case, β | margin | T max [°C] | case, β | margin |")
+    print("| Node | T min [°C] | case, beta | margin | T max [°C] | case, beta | margin |")
     print("|---|---|---|---|---|---|---|")
     for n in NODES:
         lo, lo_case, lo_b, hi, hi_case, hi_b = cons[n]
@@ -650,7 +650,7 @@ def main(quick: bool = False, plot: str | None = None) -> dict[str, object]:
     orbits = [r.orbits for r in results.values()]
     residual = max(abs(r.energy_residual) for r in results.values())
     print(f"\nRuns: {len(results)}; orbits to periodic state: {min(orbits)} to {max(orbits)}.")
-    print("±β are mirror images (±y swapped); for a tie the first β is listed.")
+    print("±beta are mirror images (±y swapped); for a tie the first beta is listed.")
     print(f"Energy consistency of the last orbit (not a validation): worst {residual:.1e}.")
     print(
         f"Timing: load tables {t_tables:.2f} s per beta (4 unit tables), one orbit "
