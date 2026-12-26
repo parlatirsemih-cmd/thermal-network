@@ -61,5 +61,5 @@ jobs:
         run: |
           python -c "import skfem"
           python -m pytest -q tests/test_enclosure_example.py tests/test_reference_plate.py tests/test_s01.py tests/test_s01_fit.py tests/test_correlation.py
-      - name: Check computed tolerances
-        run: python scripts/update_validation.py
+      - name: Compare VALIDATION.md with the computed values
+        run: python scripts/update_validation.py --check

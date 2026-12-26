@@ -4117,3 +4117,33 @@ its limit.
 - With the payload on all the time and β near 0° the cells just cover the hot operating mode.
 - The payload rule needs an operator or software that knows β.
 - Rods of 6 mm carry the payload here. Their strength at launch has not been checked.
+
+## D-054 Check of the validation table in CI
+
+Date: 2026-12-26.
+
+**Question.** CI computed the validation cases again but did not compare them with
+`VALIDATION.md`. After a change of the code a number there could be out of date, and nobody
+noticed as long as the error stayed within its tolerance. How does CI find that?
+
+**Decision.** `python scripts/update_validation.py --check` computes every row, writes nothing
+and fails if a cell under "Obtained", "Error" or "Status" differs from the table. It names the
+rows. A missed tolerance fails as before.
+
+**Rule.** Text and integers must be identical. Decimals may differ by one unit of the last
+written digit or by 1e-12, whichever is larger. If two numbers end at different digits, the
+finer unit counts.
+
+- *One unit of the last digit.* A value close to a rounding boundary can be printed either way
+  when the last bits of a calculation change.
+- *1e-12.* The errors of V-16, V-21 and V-22 are nothing but rounding, 1e-15 to 5e-14, and
+  depend on the processor and the operating system. V-22 gives 2.220e-15 on the Linux machine
+  of the CI and 2.331e-15 on a Windows PC. The smallest error with another cause is 2.3e-08
+  (V-15).
+
+**Alternatives.**
+
+- *`git diff --exit-code` after an update.* It depends on the processor, as V-22 shows.
+- *A tolerance of its own for every row.* Hard to maintain with 41 rows.
+
+**Limits.** The script does not compute R-01c and S-01, so their rows are not checked.

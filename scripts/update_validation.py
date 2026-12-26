@@ -36,13 +36,17 @@ R-02 compares four patch histories to a frozen FEM result. Regeneration
 is a separate step. The other cases use the definitions in tests/models.py.
 
 Run:  python scripts/update_validation.py
+With --check it writes nothing and fails if a stored cell differs from the computed
+one by more than rounding (D-054).
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from collections.abc import Callable
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
@@ -762,9 +766,35 @@ CASES: dict[str, Callable[[], Result]] = {
 }
 
 
-def main() -> None:
+NUMBER = re.compile(r"[-+]?\d+(?:\.\d+)?(?:e[-+]?\d+)?")
+ROUNDING = Decimal("1e-12")
+
+
+def same(old: str, new: str) -> bool:
+    """Whether two table cells agree up to rounding (D-054).
+
+    Text and integers must be identical. Decimals may differ by one unit of the last
+    written digit or by 1e-12, whichever is larger. The finer unit counts if the two
+    differ in it, or "0.0e+00" would match everything up to 0.1.
+    """
+    if NUMBER.split(old) != NUMBER.split(new):
+        return False
+    for a, b in zip(NUMBER.findall(old), NUMBER.findall(new), strict=True):
+        if a == b:
+            continue
+        if a.lstrip("+-").isdigit() or b.lstrip("+-").isdigit():
+            return False
+        x, y = Decimal(a), Decimal(b)
+        unit = Decimal(10) ** min(x.as_tuple().exponent, y.as_tuple().exponent)
+        if abs(x - y) > max(unit, ROUNDING):
+            return False
+    return True
+
+
+def main(check: bool = False) -> None:
+    """Compute every case, then rewrite its row or, with ``check``, only compare it."""
     lines = VALIDATION.read_text(encoding="utf-8").splitlines(keepends=True)
-    failed = []
+    failed, changed = [], []
     for case_id, run in CASES.items():
         prefix = f"| {case_id} |"
         rows = [i for i, line in enumerate(lines) if line.startswith(prefix)]
@@ -790,14 +820,27 @@ def main() -> None:
         status = "pass" if error <= tolerance else "FAIL"
         if status != "pass":
             failed.append(case_id)
-        cells[6:9] = [f" {obtained} ", f" {error_text} ", f" {status} "]
+        computed = [f" {obtained} ", f" {error_text} ", f" {status} "]
+        if not all(map(same, cells[6:9], computed)):
+            changed.append(case_id)
+        cells[6:9] = computed
         lines[i] = "|".join(cells) + "\n"
         print(f"{case_id}: {obtained}, error {error_text} -> {status}")
 
-    VALIDATION.write_text("".join(lines), encoding="utf-8")
+    problems = []
+    if not check:
+        VALIDATION.write_text("".join(lines), encoding="utf-8")
+    elif changed:
+        problems.append("VALIDATION.md differs from the computed values: " + ", ".join(changed))
     if failed:
-        raise SystemExit("validation limits exceeded: " + ", ".join(failed))
+        problems.append("validation limits exceeded: " + ", ".join(failed))
+    if problems:
+        raise SystemExit("\n".join(problems))
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--check", action="store_true", help="compare with the stored table, write nothing"
+    )
+    main(check=parser.parse_args().check)

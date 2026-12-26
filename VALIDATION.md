@@ -11,7 +11,8 @@
 | Synthetic S-01 | Can the two fitted parameters predict a new pulse sequence? | Separate fit, prediction and audit commands in the [README](README.md#fit-a-thermal-model-and-predict-a-second-run) |
 
 The update script rewrites the computed rows and exits with an error on
-a missed tolerance. R-01c and S-01 require separate runs. Each threshold
+a missed tolerance. CI computes these rows again and compares them with the
+table (D-054). R-01c and S-01 require separate runs. Each threshold
 belongs to that test case. Hardware and mission requirements need their
 own evidence. No hardware validation is claimed.
 
