@@ -472,7 +472,7 @@ def solve_transient(
         raise ValueError(f"dt must be finite and > 0, got {dt!r}")
     if not (math.isfinite(t_end) and t_end > 0.0):
         raise ValueError(f"t_end must be finite and > 0, got {t_end!r}")
-    # 1.0 / 0.1 is 9.999999999999998 in floating point: round, then check.
+    # 0.3 / 0.1 is 2.9999999999999996 in floating point: round, then check.
     n_steps = round(t_end / dt)
     if n_steps < 1 or not math.isclose(n_steps * dt, t_end, rel_tol=1e-9):
         raise ValueError(f"t_end = {t_end!r} s is not an integer multiple of dt = {dt!r} s")

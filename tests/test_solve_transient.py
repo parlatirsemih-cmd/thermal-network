@@ -9,11 +9,11 @@ from thermal_network import CircularOrbit, LoadTable, Model, solve_transient
 
 
 def test_float_multiple_accepted_and_end_time_exact() -> None:
-    """1.0 / 0.1 is not exactly 10 in floating point; it must still be accepted."""
-    t, T = solve_transient(make_mixed_model(), t_end=1.0, dt=0.1)
-    assert t.size == 11
-    assert t[0] == 0.0 and t[-1] == 1.0
-    assert T.shape == (11, 3)
+    """0.3 / 0.1 is not exactly 3 in floating point; it must still be accepted."""
+    t, T = solve_transient(make_mixed_model(), t_end=0.3, dt=0.1)
+    assert t.size == 4
+    assert t[0] == 0.0 and t[-1] == 0.3
+    assert T.shape == (4, 3)
 
 
 @pytest.mark.parametrize(

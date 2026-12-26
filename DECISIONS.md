@@ -277,7 +277,7 @@ that transient; the limit then only costs iterations, it does not change
 the converged result. At exactly 0 K the relative limit would pin the node
 ($2 \cdot 0 = 0$), hence the exception.
 
-(4) `1.0 / 0.1` is 9.999999999999998, so an exact test would reject a valid
+(4) `0.3 / 0.1` is 2.9999999999999996, so an exact test would reject a valid
 grid. A 0 K initial state and a closed system (no boundary) are physical:
 backward Euler then conserves $\sum_i C_i T_i$ exactly (tested).
 
