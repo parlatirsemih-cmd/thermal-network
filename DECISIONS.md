@@ -1896,6 +1896,23 @@ discretisation bias from sensor noise and reserve a separate excitation
 for prediction. A patch average does not model a specific sensor, and this
 plate comparison does not establish accuracy on an orbiting spacecraft.
 
+**Amendment (2026-12-26): closer regression limits.** With twice the resistance
+of the half-cell at the mount the largest difference is 0.1110 K instead of
+0.1077 K, so the 0.15 K budget did not notice it. The budget stays, and the test
+now also limits each patch and both losses:
+
+| Quantity | Value | Limit |
+|---|---:|---:|
+| mount, largest difference | 0.0130 K | 0.02 K |
+| heater, largest difference | 0.1077 K | 0.12 K |
+| upper, largest difference | 0.0185 K | 0.03 K |
+| far, largest difference | 0.0325 K | 0.05 K |
+| heat to the mount | 117.348 J | ± 0.5 J |
+| heat to the enclosure | 36.067 J | ± 0.3 J |
+
+These are regression limits. They sit close to the present values to reveal a
+change of the model and claim nothing about its accuracy.
+
 ---
 
 ## D-034 Synthetic plate observations

@@ -22,8 +22,11 @@ def test_r02_frozen_fem_vs_network():
     assert np.allclose(expected.max(axis=0), [284.27, 291.13, 287.34, 290.54], atol=0.03, rtol=0)
     assert np.argmax(expected[:, 1]) == 60
     assert np.argmax(expected[:, 0]) > 60  # delayed response at the cold edge
-    assert 115 < network.mount_J < 120
-    assert 35 < network.radiation_J < 37
+    # Regression limits a little above today's differences, not a claim of accuracy (D-033).
+    for patch, limit in {"mount": 0.02, "heater": 0.12, "upper": 0.03, "far": 0.05}.items():
+        assert result["patch_max_abs_K"][patch] <= limit, patch
+    assert network.mount_J == pytest.approx(117.348, abs=0.5)
+    assert network.radiation_J == pytest.approx(36.067, abs=0.3)
     assert network.stored_J + network.mount_J + network.radiation_J == pytest.approx(360, abs=1e-6)
 
 
