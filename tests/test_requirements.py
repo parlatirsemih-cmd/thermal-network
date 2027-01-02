@@ -496,6 +496,19 @@ def test_the_governing_case_decides() -> None:
     assert governing_case(r, {"x": None, "c": failed}) == ("c", failed)
 
 
+def test_an_unresolved_case_governs_over_a_pass_with_less_margin() -> None:
+    passed, unresolved = result("pass", 3.0), result("unresolved", 9.0, ("cold",))
+    cases = {"p": passed, "u": unresolved}
+    assert governing_case(passed.requirement, cases) == ("u", unresolved)
+
+
+def test_the_margin_left_after_the_allowance_decides_between_equal_verdicts() -> None:
+    plain = result("pass", 5.0)
+    uncertain = replace(result("pass", 6.0, ("cold",)), allowance=Allowance(4.0, "test"))
+    cases = {"plain": plain, "uncertain": uncertain}
+    assert governing_case(plain.requirement, cases) == ("uncertain", uncertain)
+
+
 def test_a_missing_case_or_mode_prevents_a_pass() -> None:
     r = result("pass", 5.0).requirement
     hot, cold = result("pass", 5.0), result("pass", 3.0, ("cold",))

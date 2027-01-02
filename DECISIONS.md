@@ -2801,9 +2801,9 @@ verdict uses the samples only. A breach that starts and ends between two samples
 missed. It can be about h² |T''| / 8 high, of second order in the step.
 
 **Several cases.** `governing_case` takes every case in which the requirement
-has to hold. The worst verdict decides, the smallest margin among equal ones.
-A case without a result, or a mode that was never run, prevents a pass. This
-is how an orbit without enough power (D-040) stays visible.
+has to hold. The worst verdict decides, among equal ones the smallest margin left
+after δ. A case without a result, or a mode that was never run, prevents a pass.
+This is how an orbit without enough power (D-040) stays visible.
 
 **Alternatives.**
 
@@ -2860,6 +2860,81 @@ hot transmit mode. D-046 repeats it with published limits.
 
 **Limits.** Only temperature limits: no rates of change, no gradients within a
 unit. δ is one number per requirement and case and does not vary in time.
+
+**Amendment (2027-01-02): the numerical error and the start of a mode.** The
+temperatures were right, but `assess` could pass a limit it should have left
+unresolved, and fail one that is met. Three rules change. The table of verdicts, the
+factor 3 and the rule that the largest distance in the network counts for every node
+stay.
+
+1. *The distance from the periodic state is exact.* `periodic_error` is linear in the
+   distance. A box that cools by radiation alone is 44.06 K away where it says 35.25 K
+   (V-27b). The last cycle T and the periodic cycle T + d see the same loads, so these
+   drop out of the difference. In a backward Euler step
+
+   ```math
+   \frac{C\,(d_k - d_{k-1})}{h} = Q(T_k + d_k) - Q(T_k), \qquad
+   (T + d)^4 - T^4 = 4 S^3 d, \quad S^3 = \frac{(2T + d)\,(T^2 + (T + d)^2)}{4}
+   ```
+
+   This is the linearised step with the Jacobian at S instead of T. Start with d = 0,
+   solve (I − M) d₀ = T(end) − T(start), renew S and repeat until d changes by less than
+   a relative 1e-6. The largest |d| over all nodes and all times of the cycle counts. If
+   50 iterations are not enough, the error is infinite and the verdict unresolved.
+   `periodic_error` and `solve_periodic` do not change.
+2. *The time-step error comes from the times at which the limit holds.* If both runs
+   switch at the same times, the whole histories are compared as before. Otherwise the
+   extremes are taken only from the samples where this limit holds. At a switch-on, half
+   the step can move the thermostat and change the temperature by 1.4 K, while the
+   extremes of the whole run change by 0.01 K. The two halves of a thermostat that never
+   repeats are compared in the same way. If the limit holds only in some modes or at
+   switch-on, at least 32 cycles have to be assessed (`MIN_CYCLES`). With fewer the error
+   is infinite. A node without a path to a boundary is rejected, as it is without a
+   thermostat. Judged as it is (`periodic=False`), a run needs none of this.
+3. *A mode that goes on has not started again.* In repeated operation the mode before
+   the first sample is the one at the last sample. A radio that transmits over the end of
+   the cycle was judged at 315.5 K in the middle of its pass instead of 290.8 K at
+   switch-on. With `periodic=False` the first sample is a switch-on.
+
+**How far the estimates can be trusted.** `python experiments/verdict_errors.py`:
+
+```text
+## Distance from the periodic state, 1000 random networks
+
+Linear estimate too small in 372, by up to 90 K.
+Estimate inside assess: within 4.6e-04 K of the true distance.
+No estimate in 18, all at least 141 K away.
+
+## Thermostats, 200 random missions, 200 cycles as the truth
+
+Missions in which the two halves miss more than 0.05 K, and the most they miss.
+
+| Cycles | at switch-on | in one mode | all the time |
+|---:|---:|---:|---:|
+| 2 | 105, 3.83 K | 48, 2.14 K | 28, 0.38 K |
+| 4 | 37, 3.01 K | 22, 2.08 K | 8, 0.33 K |
+| 8 | 27, 2.21 K | 6, 1.66 K | 3, 0.16 K |
+| 12 | 14, 1.75 K | 6, 1.80 K | 1, 0.16 K |
+| 16 | 7, 0.79 K | 3, 1.31 K | 1, 0.09 K |
+| 24 | 3, 0.68 K | 1, 1.07 K | 0, 0.01 K |
+| 32 | 0, 0.00 K | 0, 0.03 K | 0, 0.00 K |
+```
+
+- *32 is a choice from this sample, not a guarantee.* A thermostat can meet a mode at any
+  moment of its own cycle, and a few cycles show only a few of these moments. Another
+  mission can need more.
+- *A limit that holds all the time needs no number of cycles.* With two cycles the halves
+  sometimes make the error too small: they missed more than 0.05 K in 28 of the 200
+  missions, by up to 0.38 K. Assess more cycles if the margin is that small.
+
+**Alternatives.**
+
+- *32 cycles for every limit.* Would make the runs of the 3U with heaters, which assess
+  8 orbits, longer for no reason. Their limits hold all the time.
+- *A safety factor on the linear distance.* How much it falls short depends on the
+  network, so no factor is right.
+- *16 cycles.* Leaves 7 missions at switch-on and 3 in one mode with a miss of more than
+  0.05 K, by up to 0.79 K and 1.31 K.
 
 
 ## D-044 The electronics stack as four units

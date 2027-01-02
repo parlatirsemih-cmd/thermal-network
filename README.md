@@ -345,7 +345,7 @@ print(result.margin_k, result.adjusted_margin_k)  # 3.7 and -1.3 K
 | pass | Margin left after the allowance and the numerical error |
 | fail | Beyond the limit, with the time and duration of every breach |
 | fail with allowance | Inside the limit, but by less than the allowance |
-| unresolved | Too close for the numerical error, or no finer run |
+| unresolved | Too close for the numerical error, no finer run or too few cycles |
 | not assessed | No limit, no allowance, or a required case is missing |
 
 `governing_case` combines one requirement over several cases. For a node held

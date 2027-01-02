@@ -407,9 +407,9 @@ def governing_case(
 
     cases maps every required case to its assessment, or to None if there is
     no result, for example because the orbit is not repeatable. Returns the
-    case with the worst verdict, the smallest margin among equal ones, and its
-    assessment. The verdict becomes "not assessed" if nothing failed although
-    a case or a mode is missing.
+    case with the worst verdict, among equal ones the one with the least margin
+    left after the allowance, and its assessment. The verdict becomes "not assessed"
+    if nothing failed although a case or a mode is missing.
     """
     if not cases:
         raise ValueError("name at least one case")
