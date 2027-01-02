@@ -69,6 +69,7 @@ error of a cosine sampled every 30 s, $(\omega \Delta t)^2/12 \approx 1\times10^
 | V-25 | Board pulse from 2.35 to 2.60 s | Off-grid switching, internal heat and transient peak | Piecewise exponential response (D-037) | 0.008 K | 280.933198 K at 2.60 s, 2 J | 6.827e-03 K | pass |
 | V-26 | Two nodes and a sink in a conductive loop, pulsed and ramped loads, 200 s cycle, 25 s steps | Heat through every link over a periodic cycle | Steady equations of the cycle means (D-038) | 1e-9 relative | -70.7692 J (a to b), 250.7692 J (a to sink), 429.2308 J (b to sink) | 1.6e-14 (relative, worst of 3 links) | pass |
 | V-27 | One node with τ = 10 cycles, tenth cycle after a cold start | Distance from the periodic state | Exact exponential decay towards the periodic state (D-038) | 0.001 K | 7.8098 K from periodic (exact 7.8094 K), while the last cycle changed by 0.7432 K | 3.7e-04 K | pass |
+| V-27b | One node that only radiates, 20 000 J/K, second 5400 s cycle after a start at 293.15 K, 30 s steps | Distance from the periodic state as `assess` counts it (with minus without `periodic`) | Constant load, so the periodic state is the balance at 248 K (D-043) | 1e-4 K | 44.0638 K from periodic (exact 44.0638 K), linear estimate 35.25 K | 3.3e-06 K | pass |
 | V-28 | One node with a 5 W heater, 290 to 292 K, read every 10 s, 0.5 s steps | Switching decisions and temperatures of a sampled thermostat | Exact exponentials with their own switching decisions (D-039) | 0.02 K | 26 switches at the same readings | 2.3e-03 K | pass |
 | V-28b | Same node, read every 0.1 s | Duty cycle over whole on-off cycles | Continuous sensing, tau ln(20/18) on and tau ln(32/30) off (D-039) | 0.01 relative | duty cycle 0.62013 (continuous 0.62014) | 3.2e-06 (relative) | pass |
 | V-29 | One node, 10 W for 600 s of every 2000 s, limits 300 and 320 K, 1 s steps, twelfth cycle | Margins to both limits of a periodic temperature | Exact periodic exponentials (D-043) | 0.05 K | -7.126 K to the lower and -12.170 K to the upper limit (exact -7.132, -12.181), estimated error 0.033 K | 1.1e-02 K | pass |
@@ -177,6 +178,10 @@ V-27 heats a 1000 J/K node for 200 s of each 1000 s cycle at 10 W, with a
 0.1 W/K link to the sink. A cycle removes 9.5 % of the distance to the
 periodic state. The change over a cycle is therefore about ten times
 smaller than the distance that remains.
+
+V-27b has an εA of 0.02 m² to space at 3 K and a load that balances the radiation at
+248 K. The node starts each cycle at its largest distance. Radiation weakens
+towards 248 K, so an estimate linearised at the temperatures of the run is too small.
 
 V-28 uses C = 100 J/K and G = 0.1 W/K to a 260 K sink, so tau = 1000 s and
 the heater drives the node towards 310 K. The reference steps from reading

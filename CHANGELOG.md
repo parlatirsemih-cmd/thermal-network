@@ -41,6 +41,17 @@ change between minor versions; such changes are listed under **Changed**.
   `[0, P]`, because `n * dt` can exceed `P` by a rounding error (D-011).
 - Some scripts stopped with a `UnicodeEncodeError` on Windows when their output went to a
   file. They now print only characters that a Windows code page can show.
+- `assess` took a radiating node that is still cooling down for closer to its periodic
+  state than it is, and could pass it. The distance is now exact (D-043, V-27b).
+- `assess` estimated the numerical error from all temperatures of a node, also if the
+  limit holds only in some modes or at switch-on. It now uses the times at which the
+  limit holds (D-043).
+- Next to a thermostat that never repeats its pattern, such a limit could pass after two
+  cycles. It now needs 32 assessed cycles and is unresolved before (D-043).
+- A mode that lasts from the end of a periodic run to its start no longer counts as
+  switched on at the start, unless `periodic=False` (D-043).
+- A node without a path to a boundary passed if such a thermostat was in the model. It is
+  now rejected with a `ValueError` (D-043).
 
 ## [0.3.0] - 2026-12-23
 

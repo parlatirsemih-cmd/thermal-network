@@ -11,9 +11,10 @@ import numpy as np
 from numpy.typing import NDArray
 
 from thermal_network._checks import check_kelvin
-from thermal_network.heat_flows import _cycle, _cycle_map, _repeats, periodic_error
+from thermal_network.heat_flows import _cycle, _cycle_map, _periodic_distance, _repeats
 from thermal_network.mission import MissionResult
 from thermal_network.model import Model
+from thermal_network.solvers import _check_paths_to_boundary
 
 Verdict = Literal[
     "pass", "fail", "fail with allowance", "unresolved", "not assessed", "not applicable"
@@ -31,6 +32,10 @@ SEVERITY: tuple[Verdict, ...] = (
 STEP_SAFETY: float = 3.0
 """Factor on the time-step error estimated from two runs. Two runs cannot show
 that the error really falls with the first power of the step (D-043)."""
+
+MIN_CYCLES: int = 32
+"""Cycles to assess if a thermostat never repeats its pattern and the limits hold
+only part of the time. A choice from a random sample, not a guarantee (D-043)."""
 
 CLOSED_K: float = 1e-3
 """Largest difference between end and start of a run that repeats itself [K]."""
@@ -150,9 +155,13 @@ def assess(
     step divided. Without both a requirement cannot pass.
 
     periodic claims that the run stands for repeated operation. The estimated
-    distance from the periodic state then counts as numerical error. Set it to
-    False to judge the run as it is, for example a start-up. A pass then holds
-    for its initial temperatures only.
+    distance from the periodic state then counts as numerical error, and a mode
+    that lasts from the end of the run to its start is not switched on there.
+    Set it to False to judge the run as it is, for example a start-up. A pass
+    then holds for its initial temperatures only.
+
+    If a thermostat never repeats its pattern, limits that hold in some modes or
+    at switch-on only need MIN_CYCLES assessed cycles to pass for repeated operation.
     """
     cycles = run.spans[-1].cycle + 1
     if type(startup_cycles) is not int or not 0 <= startup_cycles < cycles:
@@ -168,25 +177,32 @@ def assess(
     for r in requirements:
         if r.node not in free:
             raise ValueError(f"{r.node!r} in {r.id!r} is not a diffusion node of the model")
+    assessed = range(startup_cycles, cycles)
     numerical = (
         None
         if finer is None
-        else _numerical_error(model, run, finer, startup_cycles, periodic=periodic)
+        else _numerical_error(model, run, finer, requirements, assessed, periodic=periodic)
     )
     return tuple(
-        _assess(run, r, allowances.get(r.id), numerical, startup_cycles) for r in requirements
+        _assess(run, r, allowances.get(r.id), numerical, assessed, periodic) for r in requirements
     )
 
 
-def _blocks(run: MissionResult, r: Requirement, startup: int) -> tuple[list[list[int]], set[str]]:
-    """Sample ranges [first, last] in which the limits hold, joined where they touch."""
+def _blocks(
+    run: MissionResult, r: Requirement, cycles: range, periodic: bool
+) -> tuple[list[list[int]], set[str]]:
+    """Sample ranges [first, last] in which the limits hold, joined where they touch.
+
+    In repeated operation the last span of the run comes before the first one.
+    """
     blocks: list[list[int]] = []
     seen = set()
     for i, span in enumerate(run.spans):
-        if span.cycle < startup or (r.modes and span.mode.name not in r.modes):
+        if span.cycle not in cycles or (r.modes and span.mode.name not in r.modes):
             continue
         if r.at_start:
-            if i == 0 or run.spans[i - 1].mode.name != span.mode.name:
+            before = run.spans[i - 1].mode.name if i > 0 or periodic else None
+            if before != span.mode.name:
                 blocks.append([span.first, span.first])
                 seen.add(span.mode.name)
             continue
@@ -219,9 +235,10 @@ def _assess(
     r: Requirement,
     allowance: Allowance | None,
     numerical: Mapping[str, float] | None,
-    startup: int,
+    cycles: range,
+    periodic: bool,
 ) -> Assessment:
-    blocks, seen = _blocks(run, r, startup)
+    blocks, seen = _blocks(run, r, cycles, periodic)
     if not blocks:
         what = "no switch-on of" if r.at_start else "no time in"
         modes = ", ".join(r.modes) or "any mode"
@@ -242,7 +259,7 @@ def _assess(
             breaches += _beyond(t, r.lower_k - x)
         if r.upper_k is not None:
             breaches += _beyond(t, x - r.upper_k)
-    error = None if numerical is None else numerical[r.node]
+    error = None if numerical is None else numerical[r.id]
 
     verdict: Verdict
     if worst is None:
@@ -257,6 +274,8 @@ def _assess(
         verdict, reason = "fail with allowance", "the allowance uses up the margin"
     elif error is None:
         verdict, reason = "unresolved", "no finer run to estimate the numerical error"
+    elif error == math.inf:
+        verdict, reason = "unresolved", "too few cycles to estimate the numerical error"
     elif margin - allowance.kelvin < error:
         verdict, reason = "unresolved", "the numerical error exceeds the remaining margin"
     else:
@@ -278,27 +297,34 @@ def _assess(
 
 
 def _numerical_error(
-    model: Model, run: MissionResult, finer: MissionResult, startup: int, *, periodic: bool
+    model: Model,
+    run: MissionResult,
+    finer: MissionResult,
+    requirements: Iterable[Requirement],
+    cycles: range,
+    *,
+    periodic: bool,
 ) -> dict[str, float]:
-    """Time-step error plus distance from the periodic state [K] per node."""
+    """Time-step error plus distance from the periodic state [K] of every limit that applies."""
     ratio = _step_ratio(model, run, finer)
-    first = next(s.first for s in run.spans if s.cycle == startup)
+    applied = [r for r in requirements if _blocks(run, r, cycles, periodic)[0]]
+    first = next(s.first for s in run.spans if s.cycle == cycles.start)
     t = run.t[first:]
-    if _switches(run) == _switches(finer):
-        # Same switching: compare the histories, which leaves no room for
-        # errors that cancel in the extremes.
-        change = {
-            name: float(np.abs(np.interp(t, finer.t, finer.T[:, j]) - run.T[first:, j]).max())
-            for j, name in enumerate(run.nodes)
-        }
-    else:
-        last = run.spans[-1].cycle
-        a, b = _extremes(run, startup, last), _extremes(finer, startup, last)
-        change = dict(zip(run.nodes, map(float, np.abs(a - b).max(axis=0)), strict=True))
-    # First order in the step: the change is the share (1 - ratio) of the error.
-    error = {name: STEP_SAFETY * x / (1.0 - ratio) for name, x in change.items()}
+    alike = _switches(run) == _switches(finer)
+    error = {}
+    for r in applied:
+        if alike:
+            # Same switching: compare the histories, which leaves no room for
+            # errors that cancel in the extremes.
+            j = run.nodes.index(r.node)
+            change = np.interp(t, finer.t, finer.T[:, j]) - run.T[first:, j]
+        else:
+            a, b = (_extremes(x, r, cycles, periodic) for x in (run, finer))
+            change = a - b
+        # First order in the step: the change is the share (1 - ratio) of the error.
+        error[r.id] = STEP_SAFETY * float(np.abs(change).max()) / (1.0 - ratio)
     if periodic:
-        settling = _settling_error(model, run, startup)
+        settling = _settling_error(model, run, applied, cycles)
         error = {name: x + settling[name] for name, x in error.items()}
     return error
 
@@ -334,37 +360,44 @@ def _switches(run: MissionResult) -> list[tuple[float, tuple[str, ...]]]:
     return [(float(run.t[s.first]), s.heaters_on) for s in run.spans]
 
 
-def _extremes(run: MissionResult, first: int, last: int) -> NDArray[np.float64]:
-    """Lowest and highest temperature of every node in cycles first to last."""
-    spans = [s for s in run.spans if first <= s.cycle <= last]
-    T = run.T[spans[0].first : spans[-1].last + 1]
-    return np.array([T.min(axis=0), T.max(axis=0)])
+def _extremes(
+    run: MissionResult, r: Requirement, cycles: range, periodic: bool
+) -> NDArray[np.float64]:
+    """Lowest and highest temperature of the node while the limits hold in these cycles."""
+    column = run.T[:, run.nodes.index(r.node)]
+    T = np.concatenate([column[a : b + 1] for a, b in _blocks(run, r, cycles, periodic)[0]])
+    return np.array([T.min(), T.max()])
 
 
-def _settling_error(model: Model, run: MissionResult, startup: int) -> dict[str, float]:
-    """Distance of the assessed cycles from repeated operation [K] per node.
+def _settling_error(
+    model: Model, run: MissionResult, requirements: list[Requirement], cycles: range
+) -> dict[str, float]:
+    """Distance of the assessed cycles from repeated operation [K] per requirement.
 
     A heater whose switching never repeats has no periodic state. Compare the
     extremes of the first and second half of the assessed cycles instead.
     """
     if _repeats(run):
         # An error spreads to other nodes but does not grow, so the largest counts.
-        worst = max(map(abs, periodic_error(model, run).values()), default=0.0)
-        return dict.fromkeys(run.nodes, worst)
-    last = run.spans[-1].cycle
-    half = (last + 1 - startup) // 2
-    if half == 0:
-        return dict.fromkeys(run.nodes, math.inf)
-    a = _extremes(run, startup, startup + half - 1)
-    b = _extremes(run, last + 1 - half, last)
-    change = np.abs(a - b).max(axis=0)
+        return dict.fromkeys((r.id for r in requirements), _periodic_distance(model, run))
+    _check_paths_to_boundary(model)
+    half = len(cycles) // 2
     # A slow drift changes little from half to half. If a fraction q of it
     # survives one half, q / (1 - q) times the change is still to come.
     spans = _cycle(model, run, -1)
     M = _cycle_map(model, run, spans[0].first, spans[-1].last)
     q = float(np.abs(np.linalg.eigvals(M)).max()) ** half
-    factor = max(1.0, q / (1.0 - q)) if q < 1 else math.inf
-    return dict(zip(run.nodes, map(float, factor * change), strict=True))
+    first = next(s.first for s in run.spans if s.cycle == cycles.start)
+    error = {}
+    for r in requirements:
+        # Few cycles show few of the moments at which a mode can meet the thermostat.
+        always = _blocks(run, r, cycles, True)[0] == [[first, len(run.t) - 1]]
+        if len(cycles) < (2 if always else MIN_CYCLES) or q >= 1.0:
+            error[r.id] = math.inf
+            continue
+        a, b = (_extremes(run, r, part, True) for part in (cycles[:half], cycles[-half:]))
+        error[r.id] = max(1.0, q / (1.0 - q)) * float(np.abs(a - b).max())
+    return error
 
 
 def governing_case(
@@ -374,9 +407,9 @@ def governing_case(
 
     cases maps every required case to its assessment, or to None if there is
     no result, for example because the orbit is not repeatable. Returns the
-    case with the worst verdict, the smallest margin among equal ones, and its
-    assessment. The verdict becomes "not assessed" if nothing failed although
-    a case or a mode is missing.
+    case with the worst verdict, among equal ones the one with the least margin
+    left after the allowance, and its assessment. The verdict becomes "not assessed"
+    if nothing failed although a case or a mode is missing.
     """
     if not cases:
         raise ValueError("name at least one case")
