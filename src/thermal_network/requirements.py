@@ -11,7 +11,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from thermal_network._checks import check_kelvin
-from thermal_network.heat_flows import _cycle, _cycle_map, _repeats, periodic_error
+from thermal_network.heat_flows import _cycle, _cycle_map, _periodic_distance, _repeats
 from thermal_network.mission import MissionResult
 from thermal_network.model import Model
 
@@ -349,8 +349,7 @@ def _settling_error(model: Model, run: MissionResult, startup: int) -> dict[str,
     """
     if _repeats(run):
         # An error spreads to other nodes but does not grow, so the largest counts.
-        worst = max(map(abs, periodic_error(model, run).values()), default=0.0)
-        return dict.fromkeys(run.nodes, worst)
+        return dict.fromkeys(run.nodes, _periodic_distance(model, run))
     last = run.spans[-1].cycle
     half = (last + 1 - startup) // 2
     if half == 0:

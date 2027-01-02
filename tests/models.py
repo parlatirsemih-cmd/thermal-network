@@ -37,6 +37,7 @@ from thermal_network import (
     Requirement,
     assess,
     net_heat,
+    periodic_error,
     solve_mission,
     solve_periodic,
     solve_steady,
@@ -996,6 +997,37 @@ def v27_distance() -> tuple[float, float, float]:
     first = next(s.first for s in run.spans if s.cycle == cycles - 1)
     change = float(run.T[-1, 0] - run.T[first, 0])
     return periodic_error(m, run)["slow"], float(exact), change
+
+
+V27B_TOL = 1e-4  # K
+
+
+def v27b_runs(T0: float = 293.15) -> tuple[Model, MissionResult, MissionResult]:
+    """A box that only radiates, with its balance at 248 K, in 30 and 15 s steps."""
+    m = Model()
+    m.add_node("box", 20000.0, T0, q=SIGMA * 0.02 * (248.0**4 - 3.0**4))
+    m.add_boundary("space", 3.0)
+    m.add_radiative_link("box", "space", 0.02)
+    case = MissionCase(5400.0, (MissionMode(0.0, "on"),), repeats=2)
+    return m, solve_mission(m, case, 30.0), solve_mission(m, case, 15.0)
+
+
+def v27b_distance() -> tuple[float, float, float]:
+    """Distance inside assess, exact distance and linear estimate [K] of the second cycle.
+
+    The load is constant, so the periodic state is the balance at 248 K. The
+    distance is largest at the start of the cycle.
+    """
+    m, run, finer = v27b_runs()
+    limit = Requirement("MIN", "box", "V-27b", lower_k=253.15)
+    repeated, alone = (
+        assess(m, run, [limit], {}, finer=finer, startup_cycles=1, periodic=periodic)[0]
+        for periodic in (True, False)
+    )
+    assert repeated.numerical_k is not None and alone.numerical_k is not None
+    first = next(s.first for s in run.spans if s.cycle == 1)
+    exact = float(run.T[first, 0]) - 248.0
+    return repeated.numerical_k - alone.numerical_k, exact, abs(periodic_error(m, run)["box"])
 
 
 # --- V-28: sampled thermostat on one node (D-039) -----------------------------

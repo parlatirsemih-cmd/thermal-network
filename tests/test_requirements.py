@@ -7,7 +7,17 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
-from models import V29, V29_TOL, V29B_TOL, v29_assessment, v29_exact, v29_runs
+from models import (
+    V27B_TOL,
+    V29,
+    V29_TOL,
+    V29B_TOL,
+    v27b_distance,
+    v27b_runs,
+    v29_assessment,
+    v29_exact,
+    v29_runs,
+)
 
 from thermal_network import (
     Allowance,
@@ -22,6 +32,7 @@ from thermal_network import (
     assess,
     governing_case,
     solve_mission,
+    solve_periodic,
 )
 
 ONE = {"T-1": Allowance(1.0, "test")}
@@ -153,6 +164,70 @@ def test_an_unsettled_run_cannot_pass_for_repeated_operation() -> None:
     assert close.verdict == "fail" and "less than the numerical error" in close.reason
     alone = assess(m, run, r, ONE, finer=finer, periodic=False)[0]
     assert alone.verdict == "pass" and alone.numerical_k < 1
+
+
+def test_v27b_a_radiating_box_is_farther_away_than_the_linear_estimate() -> None:
+    computed, exact, linear = v27b_distance()
+    assert computed == pytest.approx(exact, abs=V27B_TOL)
+    assert linear < 36 < 44 < exact
+    m, run, finer = v27b_runs()
+    r = Requirement("BOX", "box", "test", 253.15)
+    two = {"BOX": Allowance(2.0, "test")}
+    a = assess(m, run, [r], two, finer=finer, startup_cycles=1)[0]
+    assert a.lowest_k == pytest.approx(291.010, abs=1e-3)
+    assert a.numerical_k == pytest.approx(44.064, abs=1e-3)
+    assert a.verdict == "unresolved"  # it passed with the linear 35 K
+
+
+def test_the_distance_is_that_of_the_farthest_node() -> None:
+    """The panel follows the sunlight, the box behind it is still 66 K too warm."""
+    m = Model()
+    m.add_node("panel", 100.0, 300.0)
+    m.add_node("box", 20000.0, 330.0)
+    m.add_boundary("space", 3.0)
+    m.add_boundary("carrier", 240.0)
+    m.add_conductor("panel", "box", 0.1)
+    m.add_conductor("box", "carrier", 0.1)
+    m.add_radiative_link("panel", "space", 0.02)
+    modes = (
+        MissionMode(0.0, "sunlight", {"panel": 14.0}),
+        MissionMode(1620.0, "eclipse", {"panel": 0.7}),
+        MissionMode(3780.0, "sunlight", {"panel": 14.0}),
+    )
+    case = MissionCase(5400.0, modes, repeats=3)
+    run, finer = (solve_mission(m, case, dt) for dt in (10.0, 5.0))
+    r = Requirement("PANEL", "panel", "test", 236.0)
+    given = {"PANEL": Allowance(0.0, "test")}
+    a, alone = (
+        assess(m, run, [r], given, finer=finer, startup_cycles=2, periodic=periodic)[0]
+        for periodic in (True, False)
+    )
+    first = next(s.first for s in run.spans if s.cycle == 2)
+    true = np.abs(solve_periodic(m, case, 10.0).T - run.T[first:]).max()
+    assert true == pytest.approx(66.459, abs=1e-3)
+    assert a.numerical_k - alone.numerical_k == pytest.approx(true, abs=1e-3)
+    assert a.numerical_k == pytest.approx(67.181, abs=1e-3)
+    assert a.lowest_k == pytest.approx(270.541, abs=1e-3) and a.verdict == "unresolved"
+
+
+def test_a_distance_that_cannot_be_found_prevents_a_pass() -> None:
+    """Far below its balance the box hardly radiates, and the iteration does not settle."""
+    m, run, finer = v27b_runs(T0=90.0)
+    r = Requirement("BOX", "box", "test", upper_k=253.15)
+    a = assess(m, run, [r], {"BOX": Allowance(0.0, "test")}, finer=finer, startup_cycles=1)[0]
+    assert a.numerical_k == math.inf and a.verdict == "unresolved"
+
+
+@pytest.mark.filterwarnings("ignore::thermal_network.InputWarning")
+def test_a_plate_at_rest_at_0_k_has_settled() -> None:
+    m, *_ = constant()
+    m.add_node("plate", 10.0, 0.0)
+    m.add_boundary("space", 0.0)
+    m.add_radiative_link("plate", "space", 0.01)
+    case = MissionCase(10.0, (MissionMode(0.0, "on"),), repeats=2)
+    run, finer = (solve_mission(m, case, dt) for dt in (1.0, 0.5))
+    a = assess(m, run, [limits(290.0, 310.0)], ONE, finer=finer)[0]
+    assert a.verdict == "pass" and a.numerical_k < 1e-9
 
 
 # --- modes, start-up and switch-on

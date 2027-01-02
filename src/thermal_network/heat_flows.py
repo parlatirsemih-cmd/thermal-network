@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Literal
 
@@ -23,6 +23,12 @@ BALANCE_TOL: float = 1e-6
 
 MIN_DECAY: float = 1e-10
 """Smallest singular value of I - M that periodic_error can resolve (D-038)."""
+
+DISTANCE_MAX_ITER: int = 50
+"""Iterations allowed for the exact distance from the periodic state (D-043)."""
+
+DISTANCE_TOL: float = 1e-6
+"""Relative change of that distance at which the iteration stops (D-043)."""
 
 
 @dataclass(frozen=True)
@@ -285,3 +291,40 @@ def periodic_error(model: Model, result: MissionResult) -> dict[str, float]:
                     f"t={result.t[k] - result.t[first]:.8g} s: {predicted[idx]:.8g} K, {advice}"
                 )
     return dict(zip(names, map(float, error), strict=True))
+
+
+def _periodic_distance(model: Model, result: MissionResult) -> float:
+    """Largest distance of the last cycle from the periodic state [K], over nodes and times.
+
+    Both cycles see the same loads, so the loads drop out of the difference d:
+    C (d_k - d_(k-1)) / h = flow(T_k + d_k) - flow(T_k). Since (T + d)^4 - T^4 = 4 S^3 d,
+    this is the linearised step with the Jacobian at S instead of T. S depends on d, so
+    repeat both until d stays. The first pass is the estimate of ``periodic_error``.
+
+    Returns infinity if d does not settle. A run without a periodic state raises the
+    ValueError of ``periodic_error``.
+    """
+    periodic_error(model, result)  # rejects a run without a periodic state
+    spans = _cycle(model, result, -1)
+    cycle = slice(spans[0].first, spans[-1].last + 1)
+    t, T = result.t[cycle], result.T[cycle]
+    free = ~model.boundary_mask()
+    links, block = _Links(model), np.ix_(free, free)
+    C = model.capacitances()[free]
+    d = np.zeros_like(T)
+    for _ in range(DISTANCE_MAX_ITER):
+        S = np.cbrt((2.0 * T + d) * (T**2 + (T + d) ** 2) / 4.0)
+        M = _cycle_map(model, replace(result, t=t, T=S), 0, len(t) - 1)
+        new = np.zeros_like(T)
+        # Least squares leaves a radiating node at rest at 0 K where it is (D-038).
+        new[0, free] = np.linalg.lstsq(np.eye(len(C)) - M, (T[-1] - T[0])[free], rcond=None)[0]
+        # A second pass instead of storing the matrix of every step.
+        for k in range(1, len(t)):
+            C_over_h = C / (t[k] - t[k - 1])
+            A = np.diag(C_over_h) - links.jacobian(S[k])[block]
+            new[k, free] = np.linalg.solve(A, C_over_h * new[k - 1, free])
+        largest = float(np.abs(new).max())
+        if np.abs(new - d).max() <= DISTANCE_TOL * largest:
+            return largest
+        d = new
+    return math.inf

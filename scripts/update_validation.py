@@ -23,7 +23,8 @@ and sampled standard uncertainties to their separate analytic references.
 V-23b repeats the sampling where the exact and linear values differ by 7 %.
 V-24 checks a mixed conduction and enclosure example against implicit derivatives.
 V-25 checks a switched board against its analytic pulse response.
-V-26 compares link heat over a periodic cycle, V-27 the distance from a periodic state.
+V-26 compares link heat over a periodic cycle, V-27 the distance from a periodic state,
+V-27b the same for a node that only radiates, as `assess` counts it.
 V-28 checks a sampled thermostat against exact exponentials, V-28b its duty cycle.
 V-29 checks the margins of a periodic temperature, V-29b the times beyond a limit.
 V-30 checks a heater that is stuck on behind its cutoff.
@@ -155,6 +156,7 @@ from models import (  # noqa: E402
     v23_uncertainty,
     v26_heat,
     v27_distance,
+    v27b_distance,
     v28_errors,
     v28b_duty,
     v29_assessment,
@@ -572,6 +574,16 @@ def v27() -> Result:
     )
 
 
+def v27b() -> Result:
+    computed, exact, linear = v27b_distance()
+    error = abs(computed - exact)
+    return (
+        f"{computed:.4f} K from periodic (exact {exact:.4f} K), linear estimate {linear:.2f} K",
+        error,
+        f"{error:.1e} K",
+    )
+
+
 def v28() -> Result:
     error, switches = v28_errors()
     return f"{switches} switches at the same readings", error, f"{error:.1e} K"
@@ -752,6 +764,7 @@ CASES: dict[str, Callable[[], Result]] = {
     "V-25": v25,
     "V-26": v26,
     "V-27": v27,
+    "V-27b": v27b,
     "V-28": v28,
     "V-28b": v28b,
     "V-29": v29,
