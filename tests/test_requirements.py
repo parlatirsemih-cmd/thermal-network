@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from functools import cache
 
 import numpy as np
 import pytest
@@ -36,6 +37,7 @@ from thermal_network import (
 )
 
 ONE = {"T-1": Allowance(1.0, "test")}
+ZERO = {"T-1": Allowance(0.0, "test")}
 
 
 def constant(T: float = 300.0) -> tuple[Model, MissionResult, MissionResult]:
@@ -216,6 +218,7 @@ def test_a_distance_that_cannot_be_found_prevents_a_pass() -> None:
     r = Requirement("BOX", "box", "test", upper_k=253.15)
     a = assess(m, run, [r], {"BOX": Allowance(0.0, "test")}, finer=finer, startup_cycles=1)[0]
     assert a.numerical_k == math.inf and a.verdict == "unresolved"
+    assert a.reason == "too few cycles to estimate the numerical error"
 
 
 @pytest.mark.filterwarnings("ignore::thermal_network.InputWarning")
@@ -321,7 +324,95 @@ def test_a_slow_drift_next_to_a_thermostat_is_not_overlooked() -> None:
     a = assess(m, run, [r], {"S": Allowance(0.0, "t")}, finer=finer, startup_cycles=2)[0]
     still = 380.0 - a.highest_k
     assert a.margin_k > 0 and a.verdict == "unresolved"
-    assert a.numerical_k > 0.95 * still
+    assert 0.95 * still < a.numerical_k < 1.5 * still
+
+
+@cache
+def battery(period: float, cycles: int) -> tuple[Model, MissionResult, MissionResult]:
+    """The heater of the README and a payload that starts at 2000 s, after two more cycles."""
+    m = Model()
+    m.add_node("part", 250.0, 276.0)
+    m.add_boundary("structure", 250.0)
+    m.add_conductor("part", "structure", 0.05)
+    h = Heater("h", "part", "part", 3.0, 275.0, 278.0, sample_s=60.0)
+    modes = (
+        MissionMode(0.0, "idle"),
+        MissionMode(2000.0, "payload", {"part": 0.3}),
+        MissionMode(2600.0, "idle"),
+    )
+    case = MissionCase(period, modes, repeats=2 + cycles)
+    return m, solve_mission(m, case, 20.0, None, [h]), solve_mission(m, case, 10.0, None, [h])
+
+
+PAYLOAD = {"modes": ("payload",)}
+SWITCH_ON = {"modes": ("payload",), "at_start": True}
+
+
+def test_the_numerical_error_comes_from_where_the_limit_holds() -> None:
+    """Half the step moves the switching. The payload then starts 1.4 K colder."""
+    m, run, finer = battery(5740.0, 2)
+    r = [limits(276.0, **SWITCH_ON)]
+    kw = {"startup_cycles": 2, "periodic": False}
+    a = assess(m, run, r, ZERO, finer=finer, **kw)[0]
+    assert a.lowest_k == pytest.approx(276.412, abs=1e-3)
+    assert a.numerical_k == pytest.approx(8.256, abs=1e-3)
+    assert a.verdict == "unresolved"
+    whole = assess(m, run, [limits(270.0)], ZERO, finer=finer, **kw)[0]
+    assert whole.numerical_k == pytest.approx(0.0785, abs=1e-4)  # 0.013 K between the runs
+    fine = assess(m, finer, r, ZERO, **kw)[0]
+    assert fine.lowest_k == pytest.approx(275.036, abs=1e-3) and fine.verdict == "fail"
+
+
+@pytest.mark.parametrize(
+    "cycles,lower,where,lowest,numerical,verdict",
+    [
+        (2, 276.0, SWITCH_ON, 277.403, math.inf, "unresolved"),
+        (31, 276.0, SWITCH_ON, 274.991, math.inf, "fail"),
+        (32, 276.0, SWITCH_ON, 274.991, 0.3453, "fail"),
+        (31, 270.0, PAYLOAD, 274.869, math.inf, "unresolved"),
+        (32, 270.0, PAYLOAD, 274.869, 0.0183, "pass"),
+        (2, 270.0, {}, 274.704, 0.1543, "pass"),
+        (32, 270.0, {}, 274.704, 0.0183, "pass"),
+    ],
+)
+def test_limits_that_hold_for_a_part_of_the_time_need_more_cycles(
+    cycles, lower, where, lowest, numerical, verdict
+) -> None:
+    """The thermostat drifts through the cycle and meets the payload differently each time."""
+    m, run, finer = battery(5560.0, cycles)
+    a = assess(m, run, [limits(lower, **where)], ZERO, finer=finer, startup_cycles=2)[0]
+    assert a.lowest_k == pytest.approx(lowest, abs=1e-3)
+    assert a.numerical_k == pytest.approx(numerical, abs=1e-4)
+    assert a.verdict == verdict
+    if verdict == "unresolved":
+        assert a.reason == "too few cycles to estimate the numerical error"
+
+
+def test_a_node_without_a_path_next_to_a_thermostat_is_rejected() -> None:
+    m, *_ = heated(3)
+    m.add_node("loose", 100.0, 300.0)
+    h = Heater("h", "part", "part", 5.0, 290.0, 292.0, sample_s=20.0)
+    case = MissionCase(990.0, (MissionMode(0.0, "on"),), repeats=3)
+    run, finer = (solve_mission(m, case, dt, None, [h]) for dt in (10.0, 5.0))
+    r = [Requirement("T-1", "loose", "test", 270.0)]
+    with pytest.raises(ValueError, match="'loose' have no conductive or radiative path"):
+        assess(m, run, r, ZERO, finer=finer)
+    assert assess(m, run, r, ZERO, finer=finer, periodic=False)[0].verdict == "pass"
+
+
+@pytest.mark.filterwarnings("ignore::thermal_network.InputWarning")
+def test_a_drift_that_does_not_decay_prevents_a_pass() -> None:
+    """A radiating plate at rest at 0 K has no conductance, so nothing bounds its drift."""
+    m, *_ = heated(3)
+    m.add_node("plate", 10.0, 0.0)
+    m.add_boundary("space", 0.0)
+    m.add_radiative_link("plate", "space", 0.01)
+    h = Heater("h", "part", "part", 5.0, 290.0, 292.0, sample_s=20.0)
+    case = MissionCase(990.0, (MissionMode(0.0, "on"),), repeats=3)
+    run, finer = (solve_mission(m, case, dt, None, [h]) for dt in (10.0, 5.0))
+    r = [Requirement("T-1", "plate", "test", upper_k=100.0)]
+    a = assess(m, run, r, ZERO, finer=finer)[0]
+    assert a.numerical_k == math.inf and a.verdict == "unresolved"
 
 
 # --- the finer run has to be one
