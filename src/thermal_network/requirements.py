@@ -155,9 +155,10 @@ def assess(
     step divided. Without both a requirement cannot pass.
 
     periodic claims that the run stands for repeated operation. The estimated
-    distance from the periodic state then counts as numerical error. Set it to
-    False to judge the run as it is, for example a start-up. A pass then holds
-    for its initial temperatures only.
+    distance from the periodic state then counts as numerical error, and a mode
+    that lasts from the end of the run to its start is not switched on there.
+    Set it to False to judge the run as it is, for example a start-up. A pass
+    then holds for its initial temperatures only.
 
     If a thermostat never repeats its pattern, limits that hold in some modes or
     at switch-on only need MIN_CYCLES assessed cycles to pass for repeated operation.
@@ -182,18 +183,26 @@ def assess(
         if finer is None
         else _numerical_error(model, run, finer, requirements, assessed, periodic=periodic)
     )
-    return tuple(_assess(run, r, allowances.get(r.id), numerical, assessed) for r in requirements)
+    return tuple(
+        _assess(run, r, allowances.get(r.id), numerical, assessed, periodic) for r in requirements
+    )
 
 
-def _blocks(run: MissionResult, r: Requirement, cycles: range) -> tuple[list[list[int]], set[str]]:
-    """Sample ranges [first, last] in which the limits hold, joined where they touch."""
+def _blocks(
+    run: MissionResult, r: Requirement, cycles: range, periodic: bool
+) -> tuple[list[list[int]], set[str]]:
+    """Sample ranges [first, last] in which the limits hold, joined where they touch.
+
+    In repeated operation the last span of the run comes before the first one.
+    """
     blocks: list[list[int]] = []
     seen = set()
     for i, span in enumerate(run.spans):
         if span.cycle not in cycles or (r.modes and span.mode.name not in r.modes):
             continue
         if r.at_start:
-            if i == 0 or run.spans[i - 1].mode.name != span.mode.name:
+            before = run.spans[i - 1].mode.name if i > 0 or periodic else None
+            if before != span.mode.name:
                 blocks.append([span.first, span.first])
                 seen.add(span.mode.name)
             continue
@@ -227,8 +236,9 @@ def _assess(
     allowance: Allowance | None,
     numerical: Mapping[str, float] | None,
     cycles: range,
+    periodic: bool,
 ) -> Assessment:
-    blocks, seen = _blocks(run, r, cycles)
+    blocks, seen = _blocks(run, r, cycles, periodic)
     if not blocks:
         what = "no switch-on of" if r.at_start else "no time in"
         modes = ", ".join(r.modes) or "any mode"
@@ -297,7 +307,7 @@ def _numerical_error(
 ) -> dict[str, float]:
     """Time-step error plus distance from the periodic state [K] of every limit that applies."""
     ratio = _step_ratio(model, run, finer)
-    applied = [r for r in requirements if _blocks(run, r, cycles)[0]]
+    applied = [r for r in requirements if _blocks(run, r, cycles, periodic)[0]]
     first = next(s.first for s in run.spans if s.cycle == cycles.start)
     t = run.t[first:]
     alike = _switches(run) == _switches(finer)
@@ -309,7 +319,8 @@ def _numerical_error(
             j = run.nodes.index(r.node)
             change = np.interp(t, finer.t, finer.T[:, j]) - run.T[first:, j]
         else:
-            change = _extremes(run, r, cycles) - _extremes(finer, r, cycles)
+            a, b = (_extremes(x, r, cycles, periodic) for x in (run, finer))
+            change = a - b
         # First order in the step: the change is the share (1 - ratio) of the error.
         error[r.id] = STEP_SAFETY * float(np.abs(change).max()) / (1.0 - ratio)
     if periodic:
@@ -349,10 +360,12 @@ def _switches(run: MissionResult) -> list[tuple[float, tuple[str, ...]]]:
     return [(float(run.t[s.first]), s.heaters_on) for s in run.spans]
 
 
-def _extremes(run: MissionResult, r: Requirement, cycles: range) -> NDArray[np.float64]:
+def _extremes(
+    run: MissionResult, r: Requirement, cycles: range, periodic: bool
+) -> NDArray[np.float64]:
     """Lowest and highest temperature of the node while the limits hold in these cycles."""
     column = run.T[:, run.nodes.index(r.node)]
-    T = np.concatenate([column[a : b + 1] for a, b in _blocks(run, r, cycles)[0]])
+    T = np.concatenate([column[a : b + 1] for a, b in _blocks(run, r, cycles, periodic)[0]])
     return np.array([T.min(), T.max()])
 
 
@@ -378,12 +391,12 @@ def _settling_error(
     error = {}
     for r in requirements:
         # Few cycles show few of the moments at which a mode can meet the thermostat.
-        always = _blocks(run, r, cycles)[0] == [[first, len(run.t) - 1]]
+        always = _blocks(run, r, cycles, True)[0] == [[first, len(run.t) - 1]]
         if len(cycles) < (2 if always else MIN_CYCLES) or q >= 1.0:
             error[r.id] = math.inf
             continue
-        change = _extremes(run, r, cycles[:half]) - _extremes(run, r, cycles[-half:])
-        error[r.id] = max(1.0, q / (1.0 - q)) * float(np.abs(change).max())
+        a, b = (_extremes(run, r, part, True) for part in (cycles[:half], cycles[-half:]))
+        error[r.id] = max(1.0, q / (1.0 - q)) * float(np.abs(a - b).max())
     return error
 
 

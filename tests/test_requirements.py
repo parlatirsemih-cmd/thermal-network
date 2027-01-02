@@ -275,7 +275,31 @@ def test_a_mode_that_goes_on_in_the_next_cycle_does_not_start_again() -> None:
     r = limits(290.0, modes=("on",), at_start=True)
     kw = {"finer": finer, "startup_cycles": 1}
     assert assess(m, run, [r], ONE, **kw)[0].verdict == "not applicable"
-    assert assess(m, run, [r], ONE, finer=finer)[0].verdict == "pass"
+    assert assess(m, run, [r], ONE, finer=finer)[0].verdict == "not applicable"
+    assert assess(m, run, [r], ONE, finer=finer, periodic=False)[0].verdict == "pass"
+
+
+def test_a_mode_over_the_end_of_a_periodic_cycle_starts_once() -> None:
+    """A radio that transmits from 5000 s of one cycle to 1200 s of the next is hot at 0 s."""
+    m = Model()
+    m.add_node("part", 200.0, 290.0)
+    m.add_boundary("frame", 290.0)
+    m.add_conductor("part", "frame", 0.2)
+    on = {"part": 8.0}
+    modes = (
+        MissionMode(0.0, "downlink", on),
+        MissionMode(1200.0, "idle"),
+        MissionMode(5000.0, "downlink", on),
+    )
+    run, finer = (solve_periodic(m, MissionCase(6000.0, modes), dt) for dt in (5.0, 2.5))
+    r = [limits(None, 300.0, modes=("downlink",), at_start=True)]
+    a, alone = (
+        assess(m, run, r, ONE, finer=finer, periodic=periodic)[0] for periodic in (True, False)
+    )
+    assert a.highest_k == pytest.approx(290.805, abs=1e-3) and a.verdict == "pass"
+    assert alone.highest_k == pytest.approx(315.545, abs=1e-3) and alone.verdict == "fail"
+    assert a.numerical_k == pytest.approx(0.100, abs=1e-3)
+    assert alone.numerical_k == pytest.approx(0.100, abs=1e-3)
 
 
 def test_startup_cycles_are_left_out() -> None:
